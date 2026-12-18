@@ -155,6 +155,7 @@ class FabaUtilizationController extends ApiController
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);
+        app(\App\Services\GeoService::class)->capture($movement, 'utilization');
 
         $movement->load([
             'vendor:id,name',
@@ -194,7 +195,9 @@ class FabaUtilizationController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat movement pemanfaatan FABA.', 'FORBIDDEN', status: 403);
         }
 
-        return $this->success($this->serializeMovement($this->findMovementOrFail($utilization), $user));
+        $movement = $this->findMovementOrFail($utilization);
+
+        return $this->success($this->serializeMovement($movement, $user) + ['locations' => app(\App\Services\GeoService::class)->detail($movement, 'utilization')]);
     }
 
     public function update(FabaUtilizationMovementRequest $request, string $utilization): JsonResponse

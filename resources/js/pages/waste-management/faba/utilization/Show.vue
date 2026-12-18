@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import FabaTransactionDecision from '@/components/waste-management/FabaTransactionDecision.vue';
+import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
@@ -327,6 +328,6 @@ const breadcrumbItems: BreadcrumbItem[] = [
                 />
             </div>
         </div>
-        <ActivityTimeline
+        <GeoHistory /><ActivityTimeline
     /></WasteManagementLayout>
 </template>

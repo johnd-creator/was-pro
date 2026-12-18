@@ -113,6 +113,7 @@ class WasteHaulingController extends ApiController
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);
+        app(\App\Services\GeoService::class)->capture($hauling, 'hauling');
 
         return $this->success($this->serializeHauling($hauling, $user), 'Pengajuan pengangkutan berhasil dibuat.', status: 201);
     }
@@ -126,7 +127,7 @@ class WasteHaulingController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat pengajuan ini.', 'FORBIDDEN', status: 403);
         }
 
-        return $this->success($this->serializeHauling($hauling, $user));
+        return $this->success($this->serializeHauling($hauling, $user) + ['locations' => app(\App\Services\GeoService::class)->detail($hauling, 'hauling')]);
     }
 
     public function attachment(Request $request, string $wasteHauling): \Symfony\Component\HttpFoundation\StreamedResponse

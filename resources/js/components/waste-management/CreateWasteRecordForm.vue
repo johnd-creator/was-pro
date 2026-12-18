@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { formatLocalDate } from '@/lib/date';
+import type { GeoInput } from '@/lib/geo';
 
 interface WasteType {
     id: string;
@@ -48,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 const form = useForm({
+    geotag: null as GeoInput | null,
     date: formatLocalDate(),
     waste_type_id: '',
     quantity: '',
@@ -426,7 +429,11 @@ const { scopedUrl } = useOrganizationContext();
                 </CardContent>
             </Card>
 
-            <!-- Actions -->
+            <GeoCapture
+                v-model="form.geotag"
+                :errors="form.errors"
+                event="record"
+            /><!-- Actions -->
             <div class="flex items-center justify-end gap-3 pt-2">
                 <p class="mr-auto text-xs text-muted-foreground">
                     Setelah disimpan, catatan limbah akan berstatus draf dan

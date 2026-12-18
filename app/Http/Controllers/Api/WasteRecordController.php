@@ -85,6 +85,7 @@ class WasteRecordController extends ApiController
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);
+        app(\App\Services\GeoService::class)->capture($record, 'record');
 
         $record->load(['wasteType.category', 'wasteType.characteristic', 'submittedByUser', 'approvedByUser', 'createdBy']);
 
@@ -104,7 +105,7 @@ class WasteRecordController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat waste record ini.', 'FORBIDDEN', status: 403);
         }
 
-        return $this->success($this->serializeWasteRecord($record, $user));
+        return $this->success($this->serializeWasteRecord($record, $user) + ['locations' => app(\App\Services\GeoService::class)->detail($record, 'record')]);
     }
 
     public function update(WasteRecordRequest $request, string $wasteRecord): JsonResponse
@@ -199,6 +200,7 @@ class WasteRecordController extends ApiController
             return $this->error('Waste record ini tidak dapat disubmit pada status saat ini.', 'CONFLICT', status: 409);
         }
 
+        app(\App\Services\GeoService::class)->requireRecord($record);
         $record->submitForApproval($user->id);
         $record->load(['wasteType.category', 'wasteType.characteristic', 'submittedByUser', 'approvedByUser', 'createdBy']);
 

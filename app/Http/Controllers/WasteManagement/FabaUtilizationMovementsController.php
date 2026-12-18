@@ -59,6 +59,7 @@ class FabaUtilizationMovementsController extends Controller
             ->map(fn (FabaMovement $movement): array => $this->transformMovement($movement));
 
         return Inertia::render('waste-management/faba/utilization/Index', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'entries' => $entries,
             'vendors' => Vendor::query()->active()->orderBy('name')->get(['id', 'name', 'license_number', 'license_expiry_date'])->map(fn ($vendor) => [...$vendor->toArray(), 'license_expiry_date' => $vendor->license_expiry_date?->format('Y-m-d')]),
             'internalDestinations' => FabaInternalDestination::query()->active()->orderBy('name')->get(['id', 'name']),
@@ -74,6 +75,7 @@ class FabaUtilizationMovementsController extends Controller
     public function create(): Response
     {
         return Inertia::render('waste-management/faba/utilization/Create', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'vendors' => Vendor::query()->active()->orderBy('name')->get(['id', 'name', 'license_number', 'license_expiry_date'])->map(fn ($vendor) => [...$vendor->toArray(), 'license_expiry_date' => $vendor->license_expiry_date?->format('Y-m-d')]),
             'internalDestinations' => FabaInternalDestination::query()->active()->orderBy('name')->get(['id', 'name']),
             'purposes' => FabaPurpose::query()->active()->orderBy('name')->get(['id', 'name']),
@@ -160,6 +162,7 @@ class FabaUtilizationMovementsController extends Controller
             'created_by' => Auth::id(),
             'updated_by' => Auth::id(),
         ]);
+        app(\App\Services\GeoService::class)->capture($movement, 'utilization');
 
         $movement->load([
             'vendor:id,name',
@@ -193,7 +196,8 @@ class FabaUtilizationMovementsController extends Controller
     {
         $movement = $this->findMovementOrFail($utilization);
 
-        return Inertia::render('waste-management/faba/utilization/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
+        return Inertia::render('waste-management/faba/utilization/Show', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(), 'locations' => app(\App\Services\GeoService::class)->detail($movement, 'utilization'), 'activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
             'entry' => $this->transformMovement($movement),
         ]);
     }

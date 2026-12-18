@@ -24,8 +24,10 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
+import BatchProgress from '@/components/waste-management/BatchProgress.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
+import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -47,6 +49,8 @@ interface WasteRecord {
     operational_status: 'not_hauled' | 'partially_hauled' | 'completed';
     operational_status_label: string;
     approved_hauled_quantity: number;
+    pending_actual_quantity?: number;
+    plan_reserved_quantity?: number;
     remaining_quantity: number;
     hauling_action?: 'plan' | 'actual' | null;
     has_simulated_hauling: boolean;
@@ -299,7 +303,9 @@ const { scopedUrl } = useOrganizationContext();
         :breadcrumbs="breadcrumbItems"
         title="Detail Catatan Limbah"
     >
-        <Head :title="`${wasteRecord.record_number} - Catatan Limbah`" />
+        <Head
+            :title="`${wasteRecord.record_number} - Catatan Limbah`" /><BatchProgress
+            :record="wasteRecord" />
 
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
@@ -965,6 +971,6 @@ const { scopedUrl } = useOrganizationContext();
                 </Card>
             </div>
         </div>
-        <ActivityTimeline
+        <GeoHistory /><ActivityTimeline journey
     /></WasteManagementLayout>
 </template>

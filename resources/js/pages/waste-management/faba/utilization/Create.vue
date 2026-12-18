@@ -16,12 +16,14 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import VendorLicenseNotice from '@/components/VendorLicenseNotice.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
 import { formatFabaMaterial, formatFabaMovementType } from '@/lib/faba';
+import type { GeoInput } from '@/lib/geo';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -65,6 +67,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const form = useForm({
+    geotag: null as GeoInput | null,
     transaction_date: formatLocalDate(),
     material_type: '',
     movement_type: props.initialMovementType,
@@ -190,6 +193,11 @@ const { scopedUrl } = useOrganizationContext();
                     class="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_input]:min-h-11"
                     @submit.prevent="submit"
                 >
+                    <GeoCapture
+                        v-model="form.geotag"
+                        :errors="form.errors"
+                        event="utilization"
+                    />
                     <Card class="rounded-xl border-border bg-card shadow-sm">
                         <CardContent class="space-y-4 px-4 py-0">
                             <div

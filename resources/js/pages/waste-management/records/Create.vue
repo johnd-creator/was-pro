@@ -26,9 +26,11 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
+import type { GeoInput } from '@/lib/geo';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -65,6 +67,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const form = useForm({
+    geotag: null as GeoInput | null,
     date: formatLocalDate(),
     waste_type_id: '',
     quantity: '',
@@ -499,7 +502,11 @@ const { scopedUrl } = useOrganizationContext();
                         </CardContent>
                     </Card>
 
-                    <!-- Actions Card -->
+                    <GeoCapture
+                        v-model="form.geotag"
+                        :errors="form.errors"
+                        event="record"
+                    /><!-- Actions Card -->
                     <Card
                         class="border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:bg-slate-950"
                     >

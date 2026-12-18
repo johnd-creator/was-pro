@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
+import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -561,6 +562,6 @@ const { scopedUrl } = useOrganizationContext();
                 </CardContent>
             </Card>
         </div>
-        <ActivityTimeline
+        <GeoHistory /><ActivityTimeline
     /></WasteManagementLayout>
 </template>

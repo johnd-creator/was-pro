@@ -29,6 +29,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/waste-records/export/csv', [\App\Http\Controllers\WasteManagement\WasteRecordsController::class, 'exportCsv'])->middleware('permission:waste_records.view_all|waste_records.view_own');
         Route::get('/faba/production/export/csv', [\App\Http\Controllers\WasteManagement\FabaProductionMovementsController::class, 'exportCsv'])->middleware('permission:faba_production.view');
         Route::get('/faba/utilization/export/csv', [\App\Http\Controllers\WasteManagement\FabaUtilizationMovementsController::class, 'exportCsv'])->middleware('permission:faba_utilization.view');
+        Route::get('/geo/config', [\App\Http\Controllers\WasteManagement\GeoController::class, 'config']);
+        Route::post('/geo/{event}/{reference}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'apiStore']);
+        Route::get('/geo/photo/{tag}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'apiPhoto'])->whereNumber('tag');
         Route::get('/users', [\App\Http\Controllers\Api\MobileReferenceController::class, 'users']);
         Route::get('/users/{id}', [\App\Http\Controllers\Api\MobileReferenceController::class, 'user']);
         Route::get('/roles', [\App\Http\Controllers\Api\MobileReferenceController::class, 'roles']);

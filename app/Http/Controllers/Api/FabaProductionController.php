@@ -123,6 +123,7 @@ class FabaProductionController extends ApiController
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);
+        app(\App\Services\GeoService::class)->capture($movement, 'production');
 
         $movement->load(['createdByUser:id,name', 'updatedByUser:id,name', 'submittedByUser:id,name', 'approvedByUser:id,name', 'rejectedByUser:id,name']);
 
@@ -153,7 +154,9 @@ class FabaProductionController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat movement produksi FABA.', 'FORBIDDEN', status: 403);
         }
 
-        return $this->success($this->serializeMovement($this->findMovementOrFail($production), $user));
+        $movement = $this->findMovementOrFail($production);
+
+        return $this->success($this->serializeMovement($movement, $user) + ['locations' => app(\App\Services\GeoService::class)->detail($movement, 'production')]);
     }
 
     public function update(FabaProductionMovementRequest $request, string $production): JsonResponse

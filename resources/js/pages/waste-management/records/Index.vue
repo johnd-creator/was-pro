@@ -35,6 +35,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import BatchProgress from '@/components/waste-management/BatchProgress.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import CreateWasteRecordForm from '@/components/waste-management/CreateWasteRecordForm.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
@@ -79,6 +80,8 @@ interface WasteRecord {
     source_name?: string | null;
     status: 'draft' | 'pending_review' | 'approved' | 'rejected';
     approved_hauled_quantity: number;
+    pending_actual_quantity?: number;
+    plan_reserved_quantity?: number;
     remaining_quantity: number;
     hauling_action?: 'plan' | 'actual' | null;
     has_simulated_hauling: boolean;
@@ -715,7 +718,11 @@ function handleCreateSuccess(): void {
                                     class="transition-colors hover:bg-slate-50/80 dark:bg-slate-900/70"
                                 >
                                     <TableCell class="font-mono text-xs">
-                                        {{ record.record_number }}
+                                        {{ record.record_number
+                                        }}<BatchProgress
+                                            compact
+                                            :record="record"
+                                        />
                                     </TableCell>
                                     <TableCell>{{
                                         formatDate(record.date)

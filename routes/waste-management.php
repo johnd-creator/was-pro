@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Route;
 // Waste Management Routes
 Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste-management.')->group(function () {
 
+    Route::get('/geo/settings', [\App\Http\Controllers\WasteManagement\GeoController::class, 'settings'])->name('geo.settings');
+    Route::put('/geo/settings', [\App\Http\Controllers\WasteManagement\GeoController::class, 'save'])->name('geo.save');
+    Route::post('/geo/{event}/{reference}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'store'])->name('geo.store');
+    Route::get('/geo/photo/{tag}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'photo'])->whereNumber('tag')->name('geo.photo');
     Route::get('/notifications', [\App\Http\Controllers\WasteManagement\OperationalInboxController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/{notification}', [\App\Http\Controllers\WasteManagement\OperationalInboxController::class, 'update'])->name('notifications.update');
 

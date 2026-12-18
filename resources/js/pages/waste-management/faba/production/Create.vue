@@ -15,12 +15,14 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
 import { formatFabaMaterial, formatFabaMovementType } from '@/lib/faba';
+import type { GeoInput } from '@/lib/geo';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -43,6 +45,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const form = useForm<{
+    geotag: GeoInput | null;
     transaction_date: string;
     material_type: string;
     movement_type: string;
@@ -50,6 +53,7 @@ const form = useForm<{
     unit: string;
     note: string;
 }>({
+    geotag: null,
     transaction_date: formatLocalDate(),
     material_type: '',
     movement_type: '',
@@ -151,6 +155,11 @@ const { scopedUrl } = useOrganizationContext();
                     class="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_input]:min-h-11"
                     @submit.prevent="submit"
                 >
+                    <GeoCapture
+                        v-model="form.geotag"
+                        :errors="form.errors"
+                        event="production"
+                    />
                     <Card class="rounded-xl border-border bg-card shadow-sm">
                         <CardContent class="space-y-4 px-4 py-0">
                             <div

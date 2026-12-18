@@ -121,6 +121,7 @@ class WasteRecordsController extends Controller
         $wasteTypes = WasteType::with(['category', 'characteristic'])->active()->orderBy('name')->get();
 
         return Inertia::render('waste-management/records/Index', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'wasteRecords' => $page ?? $records,
             'recordSummary' => $summary,
             'filters' => ['month' => $snapshot->format('Y-m'), 'attention' => $attention, 'as_of' => $snapshot->toDateString(), 'search' => $search, 'sort' => $sort],
@@ -205,6 +206,7 @@ class WasteRecordsController extends Controller
             ->get();
 
         return Inertia::render('waste-management/records/Create', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'wasteTypes' => $wasteTypes,
             'wasteSources' => \App\Models\WasteSource::options(),
         ]);
@@ -236,6 +238,7 @@ class WasteRecordsController extends Controller
             'created_by' => Auth::id(),
             'updated_by' => Auth::id(),
         ]);
+        app(\App\Services\GeoService::class)->capture($wasteRecord, 'record');
 
         return Redirect::route('waste-management.records.show', $wasteRecord)
             ->with('success', 'Catatan limbah berhasil dibuat.');
@@ -259,7 +262,8 @@ class WasteRecordsController extends Controller
             $wasteRecord->load('wasteSource');
         }
 
-        return Inertia::render('waste-management/records/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->operational('waste_records', $id),
+        return Inertia::render('waste-management/records/Show', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(), 'locations' => app(\App\Services\GeoService::class)->detail($wasteRecord, 'record'), 'activity' => fn () => app(\App\Services\ActivityHistory::class)->journey($wasteRecord),
             'wasteRecord' => $this->serializeWasteRecord($wasteRecord, true),
             'abilities' => [
                 'can_edit' => $wasteRecord->canBeEdited() && $this->canModifyRecord($wasteRecord),
@@ -406,6 +410,7 @@ class WasteRecordsController extends Controller
             abort(403, 'You can only submit your own records.');
         }
 
+        app(\App\Services\GeoService::class)->requireRecord($wasteRecord);
         $success = $wasteRecord->submitForApproval(Auth::id());
 
         if (! $success) {

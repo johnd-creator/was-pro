@@ -22,6 +22,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import GeoStats from '@/components/waste-management/GeoStats.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import balanceRoutes from '@/routes/waste-management/balance';
@@ -586,6 +587,7 @@ function apply() {
                     <b>{{ p.onTime }} dari {{ p.due }} batch</b></span
                 >
             </div>
-        </section></WasteManagementLayout
-    >
+        </section>
+        <GeoStats
+    /></WasteManagementLayout>
 </template>

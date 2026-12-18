@@ -48,6 +48,7 @@ class FabaProductionMovementsController extends Controller
             ->map(fn (FabaMovement $movement): array => $this->transformMovement($movement));
 
         return Inertia::render('waste-management/faba/production/Index', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'entries' => $entries,
             'filters' => [
                 'materials' => FabaMovement::materialOptions(),
@@ -59,6 +60,7 @@ class FabaProductionMovementsController extends Controller
     public function create(): Response
     {
         return Inertia::render('waste-management/faba/production/Create', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'materialOptions' => FabaMovement::materialOptions(),
             'movementTypeOptionsByMaterial' => FabaMovement::productionTypeOptionsByMaterial(),
             'defaultUnit' => FabaMovement::DEFAULT_UNIT,
@@ -99,6 +101,7 @@ class FabaProductionMovementsController extends Controller
             'created_by' => Auth::id(),
             'updated_by' => Auth::id(),
         ]);
+        app(\App\Services\GeoService::class)->capture($movement, 'production');
 
         $movement->load(['createdByUser:id,name', 'updatedByUser:id,name', 'submittedByUser:id,name', 'approvedByUser:id,name', 'rejectedByUser:id,name']);
 
@@ -123,7 +126,8 @@ class FabaProductionMovementsController extends Controller
     {
         $movement = $this->findMovementOrFail($production);
 
-        return Inertia::render('waste-management/faba/production/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
+        return Inertia::render('waste-management/faba/production/Show', [
+            'geoConfig' => app(\App\Services\GeoService::class)->config(), 'locations' => app(\App\Services\GeoService::class)->detail($movement, 'production'), 'activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
             'entry' => $this->transformMovement($movement),
         ]);
     }

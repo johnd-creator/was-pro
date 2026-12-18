@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 class AtomicOperationalMutation
 {
     private const CONTROLLERS = [
-        'MobileWasteCategoryController', 'MobileWasteCharacteristicController', 'MobileWasteTypeController', 'MobileVendorController',
+        'GeoController', 'MobileWasteCategoryController', 'MobileWasteCharacteristicController', 'MobileWasteTypeController', 'MobileVendorController',
         'FabaAdjustmentController', 'FabaAdjustmentsController', 'FabaProductionController',
         'FabaProductionMovementsController', 'FabaUtilizationController', 'FabaUtilizationMovementsController',
         'FabaMovementApprovalController', 'FabaMovementApprovalsController', 'FabaApprovalController',

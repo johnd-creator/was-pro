@@ -19,9 +19,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import VendorLicenseNotice from '@/components/VendorLicenseNotice.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
+import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import HaulingMetadataFields from '@/components/waste-management/HaulingMetadataFields.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { formatLocalDate } from '@/lib/date';
+import type { GeoInput } from '@/lib/geo';
 import { actualQuantityLimit, initialActualDate } from '@/lib/hauling-plan';
 import type { HaulingActualFormProps } from '@/types/hauling-plan';
 
@@ -36,6 +38,7 @@ const flash = computed(
     () => page.props.flash as { error?: string } | undefined,
 );
 const form = useForm({
+    geotag: null as GeoInput | null,
     waste_record_id: props.record.id,
     hauling_date: initialActualDate(
         formatLocalDate(),
@@ -373,7 +376,11 @@ const { scopedUrl } = useOrganizationContext();
             </Card>
         </div>
 
-        <!-- Actions -->
+        <GeoCapture
+            v-model="form.geotag"
+            :errors="form.errors"
+            event="hauling"
+        /><!-- Actions -->
         <div
             class="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-end"
         >

@@ -996,3 +996,55 @@ test('rejected schedule preserves its day and a stale review cannot approve a la
     $this->actingAs($this->supervisor)->post($url, ['decision' => 'approve', 'schedule_request_id' => $id])->assertSessionHasErrors('decision');
     $this->get(route('waste-management.audit.index', ['organization_id' => $this->organization->id, 'export' => 1]))->assertDownload('aktivitas-b3.xlsx');
 });
+
+test('geotags validate location policy and preserve evidence on the batch journey', function () {
+    $args = ['organization_id' => $this->organization->id];
+    $url = route('waste-management.geo.store', ['record', $this->record->id, ...$args]);
+    $point = ['method' => 'gps', 'latitude' => -6.1, 'longitude' => 106.1, 'accuracy' => 10, 'captured_at' => now()->toIso8601String()];
+    $settings = app(\App\Services\GeoService::class)->settings();
+    $settings['areas'][] = ['name' => 'TPS Utama', 'event' => 'record', 'latitude' => -6.1, 'longitude' => 106.1, 'radius' => 200];
+    $this->put(route('waste-management.geo.save', $args), $settings)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($url, ['geotag' => [...$point, 'latitude' => 91]])->assertSessionHasErrors('geotag.latitude');
+    $this->post($url, ['geotag' => [...$point, 'latitude' => -6.4]])->assertSessionHasErrors('geotag.reason');
+    $this->post($url, ['geotag' => $point])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($url, ['geotag' => $point])->assertSessionHasErrors('geotag.reason');
+    $this->post($url, ['geotag' => [...$point, 'latitude' => -6.4, 'reason' => 'Lokasi diperbarui']])->assertSessionHasNoErrors();
+    $this->get(route('waste-management.records.show', [$this->record->id, ...$args]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('locations.tags', 2)->where('locations.tags.0.quality', 'outside')->where('locations.tags.1.quality', 'good')->where('locations.tags.1.captured_at', \Carbon\CarbonImmutable::parse($point['captured_at'])->utc()->toISOString()));
+});
+
+test('geotags enforce required locations on API actuals atomically and report the approved quantity only', function () {
+    $plan = haulingPlan($this);
+    $this->actingAs($this->supervisor);
+    $plan->approve($this->supervisor->id);
+    $this->actingAs($this->creator);
+    $settings = app(\App\Services\GeoService::class)->settings();
+    $settings['modes']['hauling'] = 'required';
+    $settings['exceptions'] = false;
+    \App\Models\GeoSetting::create(['actor_id' => $this->creator->id, 'settings' => $settings]);
+    $token = \Illuminate\Support\Str::random(40);
+    \App\Models\ApiToken::create(['user_id' => $this->creator->id, 'name' => 'API location', 'token' => hash('sha256', $token)]);
+    $this->withToken($token);
+    $params = ['organization_id' => $this->organization->id];
+    $url = route('api.v1.waste-haulings.store', $params);
+    $payload = ['waste_record_id' => $this->record->id, 'waste_hauling_plan_id' => $plan->id, 'hauling_date' => today()->toDateString(), 'quantity' => '25.00'];
+    $this->postJson($url, $payload)->assertUnprocessable();
+    $this->postJson($url, [...$payload, 'geotag' => ['method' => 'exception', 'reason' => 'GPS gagal']])->assertUnprocessable();
+    $this->postJson($url, [...$payload, 'geotag' => ['method' => 'gps', 'latitude' => -6, 'longitude' => 106, 'accuracy' => 9, 'captured_at' => now()->toIso8601String()]])->assertCreated();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect(WasteHauling::count())->toBe(1)->and(\App\Models\OperationalGeotag::count())->toBe(1);
+    $this->get(route('waste-management.records.show', [$this->record->id, ...$params]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecord.approved_hauled_quantity', 0)->where('wasteRecord.pending_actual_quantity', 25)->where('wasteRecord.plan_reserved_quantity', 55)->where('wasteRecord.available_quantity', 20)->where('locations.tags.0.event', 'hauling')->has('activity.0.actor_name'));
+});
+
+test('geotags protect private photos and reject access to another owners evidence', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    $params = ['organization_id' => $this->organization->id];
+    $url = route('waste-management.geo.store', ['receipt', $this->record->id, ...$params]);
+    $this->post($url, ['geotag' => ['method' => 'gps', 'latitude' => 0, 'longitude' => 0, 'accuracy' => 1, 'captured_at' => now()->toIso8601String(), 'photo' => \Illuminate\Http\UploadedFile::fake()->image('photo.jpg', 64, 64)]])->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $tag = \App\Models\OperationalGeotag::firstOrFail();
+    $photo = route('waste-management.geo.photo', [$tag->id, ...$params]);
+    $this->get($photo)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    $user = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => null, 'is_super_admin' => false, 'email_verified_at' => now()]);
+    $this->actingAs($user)->get($photo)->assertForbidden();
+    $this->put(route('waste-management.geo.save', $params), [])->assertForbidden();
+});
