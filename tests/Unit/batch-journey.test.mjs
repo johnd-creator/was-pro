@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { batchState } from '../../resources/js/lib/batch-journey.ts';
 const base = {
@@ -53,5 +54,30 @@ test('only approved and fully posted records can finish', () => {
             pending_actual_quantity: 0,
         }).complete,
         true,
+    );
+});
+
+test('tablet reviews keep labels and actions together and journey entries distinguish status changes', () => {
+    const view = (path) =>
+        readFileSync(
+            new URL('../../resources/js/' + path, import.meta.url),
+            'utf8',
+        );
+    const queue = view('pages/waste-management/records/PendingApproval.vue');
+    assert.match(queue, /max-xl:grid-cols-2/);
+    assert.match(queue, /max-xl:col-span-2/);
+    for (const label of [
+        'Catatan',
+        'Jenis limbah',
+        'Jumlah',
+        'Diajukan oleh',
+        'Diajukan pada',
+        'Status',
+    ]) {
+        assert.ok(queue.split(label).length >= 3, label);
+    }
+    assert.match(
+        view('components/waste-management/BatchJourney.vue'),
+        /eventTitle\(e\)/,
     );
 });

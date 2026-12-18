@@ -331,8 +331,11 @@ const { scopedUrl } = useOrganizationContext();
                         </CardHeader>
                         <CardContent class="px-0 pb-0">
                             <div class="overflow-x-auto">
-                                <Table>
-                                    <TableHeader>
+                                <Table
+                                    label="Catatan untuk ditinjau"
+                                    class="max-xl:[&_table]:block"
+                                >
+                                    <TableHeader class="max-xl:sr-only">
                                         <TableRow
                                             class="bg-slate-50/80 dark:bg-slate-900/70"
                                         >
@@ -347,7 +350,7 @@ const { scopedUrl } = useOrganizationContext();
                                             >
                                         </TableRow>
                                     </TableHeader>
-                                    <TableBody>
+                                    <TableBody class="max-xl:block">
                                         <TableRow
                                             v-if="wasteRecords.length === 0"
                                         >
@@ -400,9 +403,13 @@ const { scopedUrl } = useOrganizationContext();
                                         <TableRow
                                             v-for="record in sortedQueue"
                                             :key="record.id"
-                                            class="align-top transition-colors hover:bg-slate-50/80 dark:bg-slate-900/70"
+                                            class="align-top transition-colors hover:bg-slate-50/80 max-xl:grid max-xl:grid-cols-2 max-xl:p-3 dark:bg-slate-900/70 max-xl:[&>td]:min-w-0 max-xl:[&>td]:wrap-anywhere"
                                         >
-                                            <TableCell class="space-y-1">
+                                            <TableCell class="space-y-1"
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Catatan</span
+                                                >
                                                 <p class="font-medium">
                                                     {{ record.record_number }}
                                                 </p>
@@ -414,7 +421,11 @@ const { scopedUrl } = useOrganizationContext();
                                                     }}
                                                 </p>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Jenis limbah</span
+                                                >
                                                 <p>
                                                     {{
                                                         record.waste_type
@@ -431,34 +442,52 @@ const { scopedUrl } = useOrganizationContext();
                                                     }}
                                                 </p>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Jumlah</span
+                                                >
                                                 {{
                                                     Number(
                                                         record.quantity,
-                                                    ).toFixed(2)
+                                                    ).toLocaleString('id-ID')
                                                 }}
                                                 {{ record.unit }}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Diajukan oleh</span
+                                                >
                                                 {{
                                                     record.submitted_by_user
                                                         ?.name || '-'
                                                 }}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Diajukan pada</span
+                                                >
                                                 {{
                                                     formatDate(
                                                         record.submitted_at,
                                                     )
                                                 }}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell
+                                                ><span
+                                                    class="mb-1 block text-xs text-muted-foreground xl:hidden"
+                                                    >Status</span
+                                                >
                                                 <StatusBadge
                                                     :status="record.status"
                                                     size="sm"
                                                 />
                                             </TableCell>
-                                            <TableCell class="space-y-3">
+                                            <TableCell
+                                                class="space-y-3 max-xl:col-span-2 max-xl:border-t max-xl:pt-4 max-xl:[&_a]:min-h-11"
+                                            >
                                                 <div
                                                     class="flex flex-wrap gap-2"
                                                 >
@@ -554,7 +583,7 @@ const { scopedUrl } = useOrganizationContext();
                                                             ]
                                                         "
                                                         rows="3"
-                                                        placeholder="Tambahkan catatan persetujuan bila ada konteks yang perlu diketahui operator."
+                                                        placeholder="Catatan untuk operator (opsional)"
                                                     />
                                                 </div>
                                             </TableCell>

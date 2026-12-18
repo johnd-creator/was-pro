@@ -9,7 +9,7 @@ import {
     Flag,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { activityTime } from '@/lib/activity';
+import { activityTime, eventTitle } from '@/lib/activity';
 import type { Activity } from '@/lib/activity';
 import { batchState } from '@/lib/batch-journey';
 import type { Batch } from '@/lib/batch-journey';
@@ -194,6 +194,7 @@ const history = computed(() => {
                 class="mt-2 space-y-1 text-xs text-muted-foreground"
             >
                 <li v-for="e in history" :key="e.id">
+                    <strong>{{ eventTitle(e) }}</strong> ·
                     {{ e.actor_name || 'Pelaksana tidak tercatat' }} ·
                     {{ activityTime(e.occurred_at) }}
                     <span v-if="e.after?.quantity">

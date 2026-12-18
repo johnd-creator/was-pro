@@ -773,17 +773,6 @@ function handleCreateSuccess(): void {
                                                 }}</Link
                                             ></Button
                                         >
-                                        <Button
-                                            v-if="row.can_delete"
-                                            type="button"
-                                            variant="ghost"
-                                            class="min-h-11 text-destructive"
-                                            :disabled="
-                                                deletingRecordId !== null
-                                            "
-                                            @click="deleteRecord(row)"
-                                            >Hapus</Button
-                                        >
                                     </div>
                                 </div>
                             </li>
