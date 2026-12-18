@@ -5,8 +5,8 @@ import GeoController from '@/actions/App/Http/Controllers/WasteManagement/GeoCon
 import { Button } from '@/components/ui/button';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { activityTime } from '@/lib/activity';
-import { labels } from '@/lib/geo';
-import type { GeoInput, GeoPoint, EventKey } from '@/lib/geo';
+import { labels, currentLocationIds } from '@/lib/geo';
+import type { GeoInput, GeoPoint, EventKey, GeoConfig } from '@/lib/geo';
 import GeoCapture from './GeoCapture.vue';
 const page = usePage(),
     { scopedUrl } = useOrganizationContext();
@@ -26,6 +26,16 @@ const quality: Record<string, string> = {
     manual: 'Manual',
     low: 'Akurasi rendah',
 };
+const missing = computed(
+    () =>
+        data.value?.write.filter(
+            (key) =>
+                !exists(key) &&
+                (page.props.geoConfig as GeoConfig | undefined)?.modes[key] ===
+                    'required',
+        ) ?? [],
+);
+const latest = computed(() => currentLocationIds(data.value?.tags ?? []));
 function exists(key: EventKey) {
     return data.value?.tags.some(
         (t) => t.reference_id === data.value?.id && t.event === key,
@@ -117,6 +127,13 @@ const points = computed(() => {
                 {{ labels[key] }}</Button
             >
         </div>
+        <p
+            v-for="event in missing"
+            :key="event"
+            class="text-amber-800 dark:text-amber-300"
+        >
+            Lokasi wajib belum dilengkapi · {{ labels[event] }}
+        </p>
         <div v-if="selected" class="space-y-2">
             <GeoCapture
                 :key="selected"
@@ -201,7 +218,7 @@ const points = computed(() => {
                     Titik kegiatan dan batas area · bukan rute kendaraan
                 </p>
             </div>
-            <ol class="max-h-80 space-y-2 overflow-auto">
+            <ol class="max-h-96 space-y-2 overflow-auto">
                 <li
                     v-for="t in data.tags"
                     :key="t.id"
@@ -220,6 +237,11 @@ const points = computed(() => {
                         }}{{ labels[t.event] }}
                     </button>
                     · {{ quality[t.quality] }}
+                    <span
+                        v-if="!latest.has(t.id)"
+                        class="rounded bg-muted px-1 text-xs"
+                        >Sebelum koreksi</span
+                    >
                     <p class="text-xs text-muted-foreground">
                         {{ t.actor_name }}
                         {{ activityTime(t.captured_at || t.created_at) }}

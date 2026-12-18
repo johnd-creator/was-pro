@@ -42,3 +42,12 @@ export type GeoConfig = {
     exceptions: boolean;
     accuracy: number;
 };
+
+export function currentLocationIds(tags: GeoPoint[]) {
+    const latest = new Map<string, number>();
+    for (const tag of tags) {
+        const key = tag.event + ':' + tag.reference_id;
+        latest.set(key, Math.max(latest.get(key) ?? 0, tag.id));
+    }
+    return new Set(latest.values());
+}

@@ -136,12 +136,20 @@ function photo(e: Event) {
                     class="mt-1 block h-11 w-full rounded-md border bg-background px-3"
             /></label>
             <label class="block"
-                >Foto kegiatan · maks. 4 MB<input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="mt-2 block max-w-full file:mr-3 file:rounded-md file:bg-muted file:p-2"
-                    @change="photo" /></label
-        ></template>
+                ><span class="block">Foto kegiatan · maks. 4 MB</span>
+                <span
+                    class="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 focus-within:ring-2"
+                    ><span>{{ model.photo ? 'Ganti foto' : 'Pilih foto' }}</span
+                    ><input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        class="sr-only"
+                        @change="photo" /></span
+                ><span v-if="model.photo" class="ml-2 break-all">{{
+                    model.photo.name
+                }}</span></label
+            ></template
+        >
         <p
             v-for="message in errors"
             :key="message"

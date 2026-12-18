@@ -13,6 +13,7 @@ test('audit timestamps in UTC match the timeline and preserve explicit offsets',
     );
     assert.equal(activityTime('invalid'), '—');
 });
+import { currentLocationIds } from '../../resources/js/lib/geo.ts';
 import {
     destinations,
     ratio,
@@ -91,4 +92,16 @@ test('admin history displays meaningful permission changes and role names', () =
         ),
         ['Peran · Operator → Supervisor'],
     );
+});
+
+test('location corrections retain the latest evidence separately for each event and trip', () => {
+    const ids = currentLocationIds([
+        { id: 1, event: 'hauling', reference_id: 'A' },
+        { id: 5, event: 'hauling', reference_id: 'A' },
+        { id: 2, event: 'handover', reference_id: 'A' },
+        { id: 3, event: 'hauling', reference_id: 'B' },
+        { id: 4, event: 'hauling', reference_id: 'A' },
+    ]);
+    assert.deepEqual(ids, new Set([5, 2, 3]));
+    assert.equal(currentLocationIds([]).size, 0);
 });

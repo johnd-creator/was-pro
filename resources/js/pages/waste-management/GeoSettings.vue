@@ -87,7 +87,7 @@ const { scopedUrl } = useOrganizationContext();
                 <div
                     v-for="(area, i) in form.areas"
                     :key="i"
-                    class="grid gap-2 border-t pt-3 sm:grid-cols-3 lg:grid-cols-6 [&_input]:w-full"
+                    class="grid gap-2 border-t pt-3 sm:grid-cols-3 [&_input]:w-full"
                 >
                     <label
                         >Nama area<input v-model="area.name" required /></label
