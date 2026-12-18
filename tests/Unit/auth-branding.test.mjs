@@ -69,12 +69,37 @@ test('auth branding and login templates compile', () => {
 
 test('WASPRO login brand has no card background while keeping its dimensions', () => {
     const layout = read('layouts/auth/AuthSimpleLayout.vue');
-    const brandLinks = [...layout.matchAll(/<Link\b([\s\S]*?)>\s*<AppLogoAuth\s*\/>\s*<\/Link>/g)];
+    const brandLinks = [
+        ...layout.matchAll(
+            /<Link\b([\s\S]*?)>\s*<AppLogoAuth\s*\/>\s*<\/Link>/g,
+        ),
+    ];
     assert.equal(brandLinks.length, 2);
     for (const [, attributes] of brandLinks) {
         const classes = attributes.match(/class="([^"]*)"/)[1];
-        assert.doesNotMatch(classes, /(?:^|\s)(?:dark:|hover:)?(?:bg-|shadow-|backdrop-)/);
+        assert.doesNotMatch(
+            classes,
+            /(?:^|\s)(?:dark:|hover:)?(?:bg-|shadow-|backdrop-)/,
+        );
         assert.doesNotMatch(classes, /border-(?:slate|white)/);
     }
     assert.match(brandLinks[0][1], /border border-transparent px-4 py-3/);
+});
+
+test('login and sidebar footer display the shared Waspro release version', () => {
+    const version = readFileSync(
+        new URL('../../VERSION', import.meta.url),
+        'utf8',
+    ).trim();
+    assert.match(version, /^\d+\.\d+\.\d+$/);
+    assert.match(read('components/AppVersion.vue'), /VERSION\?raw/);
+    assert.match(
+        read('components/AppVersion.vue'),
+        /WASPRO v\{\{\s*version\.trim\(\)/,
+    );
+    assert.match(read('pages/auth/Login.vue'), /<\/Form\s*>\s*<AppVersion/);
+    assert.match(
+        read('components/AppSidebar.vue'),
+        /<SidebarFooter>[\s\S]*<AppVersion[\s\S]*<\/SidebarFooter>/,
+    );
 });

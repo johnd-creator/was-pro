@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import AppVersion from '@/components/AppVersion.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -110,7 +111,7 @@ defineProps<{
                     <Spinner v-if="processing" />
                     Masuk
                 </Button>
-            </div>
-        </Form>
+            </div> </Form
+        ><AppVersion class="mt-5 text-center text-muted-foreground" />
     </AuthBase>
 </template>
