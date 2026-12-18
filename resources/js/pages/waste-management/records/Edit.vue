@@ -1,17 +1,11 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { format } from 'date-fns';
-import {
-    AlertCircle,
-    CircleCheck,
-    CircleX,
-    LoaderCircle,
-} from 'lucide-vue-next';
+import { parseISO, differenceInCalendarDays } from 'date-fns';
+import { AlertCircle, CircleCheck, CircleX } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import WasteRecordsController from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
-import Link from '@/components/OrganizationLink.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -23,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -51,6 +46,7 @@ interface WasteRecord {
     unit: string;
     notes: string | null;
     status: string;
+    rejection_reason?: string | null;
 }
 
 type Props = {
@@ -71,7 +67,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
         href: WasteRecordsController.show(props.wasteRecord.id).url,
     },
     {
-        title: 'Edit',
+        title: 'Ubah',
         href: WasteRecordsController.edit(props.wasteRecord.id).url,
     },
 ];
@@ -107,7 +103,8 @@ const calculatedExpiryDate = computed(() => {
         return null;
     }
 
-    const date = new Date(form.date);
+    const date = parseISO(form.date);
+    if (Number.isNaN(date.getTime())) return null;
     const expiryDate = new Date(date);
     expiryDate.setDate(
         date.getDate() + selectedWasteType.value.storage_period_days,
@@ -124,34 +121,37 @@ const expiryInfo = computed(() => {
         };
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const expiryDate = new Date(calculatedExpiryDate.value);
-    expiryDate.setHours(0, 0, 0, 0);
-    const daysUntilExpiry = Math.ceil(
-        (expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+    const daysUntilExpiry = differenceInCalendarDays(
+        calculatedExpiryDate.value,
+        new Date(),
     );
 
     if (daysUntilExpiry < 0) {
         return {
             hasExpiry: true,
             isExpired: true,
-            message: `Catatan ini akan dianggap melewati batas simpan ${Math.abs(daysUntilExpiry)} hari yang lalu.`,
+            message: `Batas simpan terlewati ${Math.abs(daysUntilExpiry)} hari lalu.`,
         };
     }
 
+    if (daysUntilExpiry === 0)
+        return {
+            hasExpiry: true,
+            isExpiringSoon: true,
+            message: 'Batas simpan hari ini.',
+        };
     if (daysUntilExpiry <= 7) {
         return {
             hasExpiry: true,
             isExpiringSoon: true,
-            message: `Catatan ini akan mencapai batas simpan dalam ${daysUntilExpiry} hari.`,
+            message: `Batas simpan dalam ${daysUntilExpiry} hari.`,
         };
     }
 
     return {
         hasExpiry: true,
         isFresh: true,
-        message: `Catatan ini akan mencapai batas simpan dalam ${daysUntilExpiry} hari.`,
+        message: `Batas simpan dalam ${daysUntilExpiry} hari.`,
     };
 });
 
@@ -171,7 +171,7 @@ function submit(): void {
             },
             onError: () => {
                 errorMessage.value =
-                    'Periksa kembali field yang ditandai lalu coba lagi.';
+                    'Periksa isian yang ditandai lalu coba lagi.';
             },
         },
     );
@@ -182,9 +182,9 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Edit Catatan Limbah"
+        title="Ubah Catatan Limbah"
     >
-        <Head :title="`Edit ${wasteRecord.record_number}`" />
+        <Head :title="`Ubah ${wasteRecord.record_number}`" />
 
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
@@ -205,152 +205,59 @@ const { scopedUrl } = useOrganizationContext();
                     <AlertDescription>{{ errorMessage }}</AlertDescription>
                 </Alert>
 
-                <div
-                    class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]"
+                <Heading :title="'Ubah catatan ' + wasteRecord.record_number" />
+                <Alert
+                    v-if="wasteRecord.status === 'rejected'"
+                    class="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
                 >
-                    <Card
-                        class="wm-surface-elevated overflow-hidden rounded-[30px] dark:bg-slate-950/95"
+                    <AlertCircle />
+                    <AlertTitle>Catatan ditolak</AlertTitle>
+                    <AlertDescription
+                        class="break-words whitespace-pre-wrap text-inherit"
+                        >{{
+                            wasteRecord.rejection_reason ||
+                            'Periksa kembali data catatan sebelum mengajukan ulang.'
+                        }}</AlertDescription
                     >
-                        <CardContent class="space-y-4 p-4 lg:p-4">
-                            <Heading
-                                :title="`Edit ${wasteRecord.record_number}`"
-                            />
-
-                            <div class="flex flex-wrap gap-3">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    as-child
-                                >
-                                    <Link
-                                        :href="
-                                            WasteRecordsController.show(
-                                                wasteRecord.id,
-                                            ).url
-                                        "
-                                    >
-                                        Kembali ke detail
-                                    </Link>
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card
-                        class="overflow-hidden rounded-[30px] border-slate-200/80 bg-slate-950 text-slate-50 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.45)] dark:border-slate-800"
-                    >
-                        <CardHeader>
-                            <CardTitle class="text-xl text-white">
-                                Ringkasan edit
-                            </CardTitle>
-                            <CardDescription class="text-slate-300">
-                                Perubahan pada jenis limbah dan tanggal
-                                pencatatan dapat memengaruhi batas masa simpan.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent class="space-y-4 text-sm">
-                            <div
-                                class="rounded-xl border border-white/10 bg-white p-4 dark:bg-slate-950/5"
-                            >
-                                <p
-                                    class="text-xs tracking-[0.18em] text-slate-400 uppercase"
-                                >
-                                    Status saat ini
-                                </p>
-                                <p class="mt-2 font-medium text-white">
-                                    {{
-                                        wasteRecord.status === 'rejected'
-                                            ? 'Ditolak dan perlu diperbaiki'
-                                            : 'Catatan siap diperbarui'
-                                    }}
-                                </p>
-                            </div>
-                            <div
-                                v-if="selectedWasteType"
-                                class="rounded-xl border border-white/10 bg-white p-4 dark:bg-slate-950/5"
-                            >
-                                <p
-                                    class="text-xs tracking-[0.18em] text-slate-400 uppercase"
-                                >
-                                    Jenis limbah terpilih
-                                </p>
-                                <p class="mt-2 font-medium text-white">
-                                    {{ selectedWasteType.name }} ({{
-                                        selectedWasteType.code
-                                    }})
-                                </p>
-                                <p class="mt-1 text-xs text-slate-300">
-                                    {{
-                                        props.wasteSources?.find(
-                                            (source) =>
-                                                source.id === form.source_id,
-                                        )?.name || 'Belum tercatat'
-                                    }}
-                                </p>
-                            </div>
-                            <div
-                                v-if="form.waste_type_id && form.date"
-                                class="rounded-xl border p-4"
-                                :class="{
-                                    'border-red-900/40 bg-red-950/30':
-                                        expiryInfo.isExpired,
-                                    'border-orange-900/40 bg-orange-950/30':
-                                        expiryInfo.isExpiringSoon,
-                                    'border-emerald-900/40 bg-emerald-950/30':
-                                        expiryInfo.isFresh,
-                                    'border-white/10 bg-white dark:bg-slate-950/5':
-                                        !expiryInfo.hasExpiry,
-                                }"
-                            >
-                                <div class="flex items-start gap-3">
-                                    <AlertCircle
-                                        class="mt-0.5 h-5 w-5 text-slate-200"
-                                    />
-                                    <div class="flex-1">
-                                        <p
-                                            class="text-sm font-medium text-white"
-                                        >
-                                            Dampak masa simpan
-                                        </p>
-                                        <p class="mt-1 text-sm text-slate-200">
-                                            {{ expiryInfo.message }}
-                                        </p>
-                                        <p
-                                            v-if="
-                                                calculatedExpiryDate &&
-                                                expiryInfo.hasExpiry
-                                            "
-                                            class="mt-2 text-xs text-slate-300"
-                                        >
-                                            Tanggal batas simpan:
-                                            {{
-                                                format(
-                                                    calculatedExpiryDate,
-                                                    'PPP',
-                                                )
-                                            }}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <form @submit.prevent="submit" class="space-y-4">
-                    <Card
-                        class="wm-surface-elevated overflow-hidden rounded-[30px] dark:bg-slate-950/95"
-                    >
+                </Alert>
+                <form
+                    @submit.prevent="submit"
+                    class="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_input]:min-h-11"
+                >
+                    <Card class="min-w-0 rounded-xl shadow-sm">
                         <CardHeader>
                             <CardTitle>Data utama catatan</CardTitle>
-                            <CardDescription>
-                                Perbarui informasi inti yang memengaruhi
-                                klasifikasi, review, dan tindak lanjut
-                                operasional.
-                            </CardDescription>
                         </CardHeader>
                         <CardContent class="grid gap-6 lg:grid-cols-2">
-                            <div class="grid gap-2">
+                            <div
+                                v-if="selectedWasteType && form.date"
+                                role="status"
+                                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm lg:col-span-2"
+                                :class="
+                                    expiryInfo.isExpired
+                                        ? 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100'
+                                        : expiryInfo.isExpiringSoon
+                                          ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
+                                          : 'bg-muted text-foreground'
+                                "
+                            >
+                                <strong v-if="calculatedExpiryDate"
+                                    >Batas simpan
+                                    {{
+                                        calculatedExpiryDate.toLocaleDateString(
+                                            'id-ID',
+                                            {
+                                                day: 'numeric',
+                                                month: 'long',
+                                                year: 'numeric',
+                                            },
+                                        )
+                                    }}</strong
+                                >
+                                {{ expiryInfo.message }}
+                            </div>
+
+                            <div class="grid min-w-0 gap-2">
                                 <Label for="date">Tanggal pencatatan</Label>
                                 <Input
                                     id="date"
@@ -371,7 +278,7 @@ const { scopedUrl } = useOrganizationContext();
                                 </p>
                             </div>
 
-                            <div class="grid gap-2">
+                            <div class="grid min-w-0 gap-2">
                                 <Label for="waste_type_id">Jenis limbah</Label>
                                 <Select v-model="form.waste_type_id" required>
                                     <SelectTrigger id="waste_type_id">
@@ -409,7 +316,7 @@ const { scopedUrl } = useOrganizationContext();
                                 </p>
                             </div>
 
-                            <div class="grid gap-2">
+                            <div class="grid min-w-0 gap-2">
                                 <Label for="quantity">Jumlah</Label>
                                 <Input
                                     id="quantity"
@@ -420,10 +327,7 @@ const { scopedUrl } = useOrganizationContext();
                                     required
                                     placeholder="0.00"
                                 />
-                                <p class="text-xs text-muted-foreground">
-                                    Masukkan jumlah aktual agar review dan
-                                    pelaporan tidak menyimpang.
-                                </p>
+
                                 <p
                                     v-if="form.errors.quantity"
                                     class="text-xs text-destructive"
@@ -432,7 +336,7 @@ const { scopedUrl } = useOrganizationContext();
                                 </p>
                             </div>
 
-                            <div class="grid gap-2">
+                            <div class="grid min-w-0 gap-2">
                                 <Label for="unit">Satuan</Label>
                                 <Select v-model="form.unit" required>
                                     <SelectTrigger id="unit">
@@ -465,15 +369,9 @@ const { scopedUrl } = useOrganizationContext();
                         </CardContent>
                     </Card>
 
-                    <Card
-                        class="wm-surface-elevated overflow-hidden rounded-[30px] dark:bg-slate-950/95"
-                    >
+                    <Card class="min-w-0 rounded-xl shadow-sm">
                         <CardHeader>
                             <CardTitle>Keterangan tambahan</CardTitle>
-                            <CardDescription>
-                                Tambahkan konteks yang membantu approver dan tim
-                                operasional memahami catatan ini.
-                            </CardDescription>
                         </CardHeader>
                         <CardContent class="grid gap-6 lg:grid-cols-2">
                             <div class="space-y-2">
@@ -481,7 +379,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <select
                                     id="source_id"
                                     v-model="form.source_id"
-                                    class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                    class="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
                                     :disabled="!props.wasteSources?.length"
                                 >
                                     <option value="">Belum tercatat</option>
@@ -512,7 +410,7 @@ const { scopedUrl } = useOrganizationContext();
                                     {{ form.errors.source_id }}
                                 </p>
                             </div>
-                            <div class="grid gap-2">
+                            <div class="grid min-w-0 gap-2">
                                 <Label for="notes">Catatan internal</Label>
                                 <Textarea
                                     id="notes"
@@ -520,10 +418,7 @@ const { scopedUrl } = useOrganizationContext();
                                     rows="4"
                                     placeholder="Tambahkan catatan internal untuk kebutuhan tim."
                                 />
-                                <p class="text-xs text-muted-foreground">
-                                    Catatan internal membantu koordinasi, tetapi
-                                    tidak menggantikan alasan review formal.
-                                </p>
+
                                 <p
                                     v-if="form.errors.notes"
                                     class="text-xs text-destructive"
@@ -534,25 +429,14 @@ const { scopedUrl } = useOrganizationContext();
                         </CardContent>
                     </Card>
 
-                    <div class="flex flex-col gap-3 sm:flex-row">
-                        <Button type="submit" :disabled="form.processing">
-                            <LoaderCircle
-                                v-if="form.processing"
-                                class="mr-2 h-4 w-4 animate-spin"
-                            />
-                            Simpan perubahan
-                        </Button>
-                        <Button type="button" variant="ghost" as-child>
-                            <Link
-                                :href="
-                                    WasteRecordsController.show(wasteRecord.id)
-                                        .url
-                                "
-                            >
-                                Batalkan
-                            </Link>
-                        </Button>
-                    </div>
+                    <TransactionActions
+                        label="Simpan perubahan"
+                        :processing="form.processing"
+                        :errors="form.errors"
+                        :cancel-href="
+                            WasteRecordsController.show(wasteRecord.id).url
+                        "
+                    />
                 </form>
             </div>
         </div>

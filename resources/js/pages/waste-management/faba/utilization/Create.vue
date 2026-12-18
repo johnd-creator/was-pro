@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { Building2, CalendarClock, FileText, Save } from 'lucide-vue-next';
+import { Building2, CalendarClock, FileText } from 'lucide-vue-next';
 import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,10 +16,12 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import VendorLicenseNotice from '@/components/VendorLicenseNotice.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
-import { formatFabaMovementType } from '@/lib/faba';
+import { formatFabaMaterial, formatFabaMovementType } from '@/lib/faba';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -29,6 +30,7 @@ import type {
     FabaVendor,
 } from '@/types/faba';
 
+const { hasPermission } = usePermissions();
 const props = defineProps<{
     vendors: FabaVendor[];
     internalDestinations: FabaInternalDestination[];
@@ -147,7 +149,7 @@ const { scopedUrl } = useOrganizationContext();
                                     class="wm-hero-stat-card wm-hero-stat-emerald"
                                 >
                                     <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700/80 uppercase"
+                                        class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700 uppercase dark:text-emerald-300"
                                     >
                                         Material
                                     </p>
@@ -155,8 +157,9 @@ const { scopedUrl } = useOrganizationContext();
                                         class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
                                     >
                                         {{
-                                            form.material_type ||
-                                            'Belum dipilih'
+                                            formatFabaMaterial(
+                                                form.material_type,
+                                            ) || 'Belum dipilih'
                                         }}
                                     </p>
                                 </div>
@@ -164,7 +167,7 @@ const { scopedUrl } = useOrganizationContext();
                                     class="wm-hero-stat-card wm-hero-stat-amber"
                                 >
                                     <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-amber-700/80 uppercase"
+                                        class="text-[11px] font-semibold tracking-[0.14em] text-amber-700 uppercase dark:text-amber-300"
                                     >
                                         Tipe
                                     </p>
@@ -172,8 +175,9 @@ const { scopedUrl } = useOrganizationContext();
                                         class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
                                     >
                                         {{
-                                            form.movement_type ||
-                                            'Belum dipilih'
+                                            formatFabaMovementType(
+                                                form.movement_type,
+                                            ) || 'Belum dipilih'
                                         }}
                                     </p>
                                 </div>
@@ -182,17 +186,18 @@ const { scopedUrl } = useOrganizationContext();
                     </div>
                 </section>
 
-                <form class="space-y-4" @submit.prevent="submit">
-                    <Card
-                        class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
-                    >
+                <form
+                    class="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_input]:min-h-11"
+                    @submit.prevent="submit"
+                >
+                    <Card class="rounded-xl border-border bg-card shadow-sm">
                         <CardContent class="space-y-4 px-4 py-0">
                             <div
                                 class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"
                             >
                                 <div class="space-y-6">
                                     <div
-                                        class="rounded-[22px] border border-slate-200/80 bg-slate-50/70 p-5 dark:bg-slate-900/65"
+                                        class="min-w-0 rounded-xl border bg-muted/40 p-3 sm:p-4"
                                     >
                                         <div
                                             class="mb-4 flex items-center gap-3"
@@ -240,7 +245,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 />
                                             </div>
                                             <div
-                                                class="grid gap-6 md:grid-cols-2"
+                                                class="grid gap-4 md:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label>Material</Label>
@@ -260,7 +265,9 @@ const { scopedUrl } = useOrganizationContext();
                                                                 :key="item"
                                                                 :value="item"
                                                                 >{{
-                                                                    item
+                                                                    formatFabaMaterial(
+                                                                        item,
+                                                                    )
                                                                 }}</SelectItem
                                                             >
                                                         </SelectContent>
@@ -311,7 +318,7 @@ const { scopedUrl } = useOrganizationContext();
                                     </div>
 
                                     <div
-                                        class="rounded-[22px] border border-slate-200/80 bg-slate-50/70 p-5 dark:bg-slate-900/65"
+                                        class="min-w-0 rounded-xl border bg-muted/40 p-3 sm:p-4"
                                     >
                                         <div
                                             class="mb-4 flex items-center gap-3"
@@ -339,7 +346,7 @@ const { scopedUrl } = useOrganizationContext();
 
                                         <div class="grid gap-6">
                                             <div
-                                                class="grid gap-6 md:grid-cols-2"
+                                                class="grid gap-4 md:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label>
@@ -457,7 +464,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 </div>
                                             </div>
                                             <div
-                                                class="grid gap-6 md:grid-cols-2"
+                                                class="grid gap-4 md:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label for="unit"
@@ -522,7 +529,7 @@ const { scopedUrl } = useOrganizationContext();
                                     </div>
 
                                     <div
-                                        class="rounded-[22px] border border-slate-200/80 bg-slate-50/70 p-5 dark:bg-slate-900/65"
+                                        class="min-w-0 rounded-xl border bg-muted/40 p-3 sm:p-4"
                                     >
                                         <div
                                             class="mb-4 flex items-center gap-3"
@@ -550,7 +557,7 @@ const { scopedUrl } = useOrganizationContext();
 
                                         <div class="grid gap-6">
                                             <div
-                                                class="grid gap-6 md:grid-cols-2"
+                                                class="grid gap-4 md:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label for="document_number"
@@ -604,7 +611,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 </div>
                                             </div>
                                             <div
-                                                class="grid gap-6 md:grid-cols-2"
+                                                class="grid gap-4 md:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label for="attachment"
@@ -715,14 +722,19 @@ const { scopedUrl } = useOrganizationContext();
                                         </div>
                                     </div>
 
-                                    <Button
-                                        type="submit"
-                                        class="w-full justify-between"
-                                        :disabled="form.processing"
-                                    >
-                                        Simpan pemanfaatan
-                                        <Save class="h-4 w-4" />
-                                    </Button>
+                                    <TransactionActions
+                                        submitting
+                                        label="Ajukan pemanfaatan"
+                                        :processing="form.processing"
+                                        :errors="form.errors"
+                                        :cancel-href="
+                                            hasPermission(
+                                                'faba_utilization.view',
+                                            )
+                                                ? wasteManagementRoutes.faba.utilization.index.url()
+                                                : undefined
+                                        "
+                                    />
                                 </div>
                             </div>
                         </CardContent>

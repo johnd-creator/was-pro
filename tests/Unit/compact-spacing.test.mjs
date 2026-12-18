@@ -112,6 +112,11 @@ test('affected templates compile across dashboard, lists, forms, and shared card
             'components/dashboard/WasteFlowChart.vue',
             'components/dashboard/FabaTrendChart.vue',
             'components/dashboard/TaskListPanel.vue',
+            'components/waste-management/WorkflowNavigation.vue',
+            'components/waste-management/FabaTransactionFilters.vue',
+            'components/waste-management/FabaTransactionDecision.vue',
+            'components/waste-management/TransactionActions.vue',
+            'components/ui/table/Table.vue',
             'layouts/app/AppSidebarLayout.vue',
         ].map((file) => join(root, file)),
     ];
@@ -148,4 +153,117 @@ test('form cards do not stack large content padding on top of the card padding',
         );
         assert.doesNotMatch(source, /<form[^>]*space-y-[68]/, file);
     }
+});
+
+test('task queues prefer actionable work and respect read, decision and plan permissions', async () => {
+    const { operationalAccess, preferredQueue } =
+        await import('../../resources/js/lib/operational-access.ts');
+    const access = (permissions, plans = false) =>
+        operationalAccess((key) => permissions.includes(key), plans);
+    const viewer = access(['waste_records.view_own', 'faba_recaps.view']);
+    assert.ok(viewer.records && viewer.recaps);
+    assert.ok(
+        !viewer.reviewRecords &&
+            !viewer.periods &&
+            !viewer.plans &&
+            !viewer.reports,
+    );
+    const reviewer = access(
+        ['waste_records.reject', 'waste_hauling.approve'],
+        true,
+    );
+    assert.ok(
+        reviewer.reviewRecords && reviewer.reviewHaulings && reviewer.plans,
+    );
+    assert.ok(!reviewer.records && !reviewer.haulings);
+    assert.equal(access(['waste_hauling.approve']).plans, false);
+    assert.equal(access([], true).plans, false);
+    assert.equal(preferredQueue([]), undefined);
+    const monitor = { count: 8, actionable: false };
+    const approval = { count: 1, actionable: true };
+    const empty = { count: 0, actionable: true };
+    assert.equal(preferredQueue([monitor, approval]), approval);
+    assert.equal(preferredQueue([empty, monitor]), monitor);
+    assert.equal(
+        preferredQueue([approval, { ...approval, count: 4 }]).count,
+        4,
+    );
+    const panel = read('components/dashboard/TaskListPanel.vue');
+    assert.match(panel, /routes.records.pendingApproval.url/);
+    assert.match(panel, /routes.haulings.pendingApproval.url/);
+    assert.doesNotMatch(panel, /\?status=/);
+});
+
+test('all transaction lists filter by status and reset the active selections', async () => {
+    const { ref, computed } = await import('vue');
+    const { matchesFabaTransaction } =
+        await import('../../resources/js/lib/faba.ts');
+    const { default: ts } = await import('typescript');
+    for (const module of ['production', 'adjustments', 'utilization']) {
+        const source = read(
+            'pages/waste-management/faba/' + module + '/Index.vue',
+        );
+        const section =
+            source.slice(
+                source.indexOf('const search ='),
+                source.indexOf('const breadcrumbItems'),
+            ) +
+            source.slice(
+                source.indexOf('const filteredEntries ='),
+                source.indexOf('const totalQuantity ='),
+            );
+        const code = ts.transpile(section, { target: ts.ScriptTarget.ES2022 });
+        const entry = {
+            display_number: 'ABC',
+            material_type: 'fly_ash',
+            movement_type: 'production',
+        };
+        const entries = ['approved', 'pending_approval', 'rejected'].map(
+            (approval_status) => ({ ...entry, approval_status }),
+        );
+        const ui = Function(
+            'ref',
+            'computed',
+            'matchesFabaTransaction',
+            'props',
+            code +
+                ';return { material, search, movementType, status, filteredEntries, hasFilters, resetFilters };',
+        )(ref, computed, matchesFabaTransaction, { entries });
+        ui.status.value = 'rejected';
+        ui.search.value = 'fly ash';
+        assert.deepEqual(ui.filteredEntries.value, [entries[2]]);
+        ui.material.value = 'bottom_ash';
+        assert.equal(ui.filteredEntries.value.length, 0);
+        ui.movementType.value = 'adjustment_in';
+        ui.resetFilters();
+        assert.equal(ui.hasFilters.value, false);
+        assert.equal(ui.filteredEntries.value.length, 3);
+    }
+});
+
+test('record revisions, transaction decisions and wide tables have accessible controls', () => {
+    const edit = read('pages/waste-management/records/Edit.vue');
+    assert.match(edit, /import \{ Card, CardContent, CardHeader, CardTitle \}/);
+    assert.match(edit, /wasteRecord.rejection_reason/);
+    assert.match(edit, /<TransactionActions/);
+    for (const module of ['records', 'haulings']) {
+        const list = read('pages/waste-management/' + module + '/Index.vue');
+        assert.match(list, /hasActiveFilters \|\| sortKey/);
+        assert.match(list, /type="search"/);
+    }
+    const decision = read(
+        'components/waste-management/FabaTransactionDecision.vue',
+    );
+    assert.match(decision, /approval.processing \|\| rejection.processing/);
+    assert.match(decision, /!rejection.rejection_note.trim\(\)/);
+    assert.match(decision, /v-if="entry.can_edit"/);
+    const table = read('components/ui/table/Table.vue');
+    assert.match(table, /el.scrollWidth > el.clientWidth/);
+    assert.match(table, /:tabindex="scrollable \? 0 : undefined"/);
+    const navigation = read(
+        'components/waste-management/WorkflowNavigation.vue',
+    );
+    assert.match(navigation, /filter\(\(step\) => step.allowed\)/);
+    assert.match(navigation, /approvals.review.url/);
+    assert.match(navigation, /reports.index.url\(\{ query \}\)/);
 });

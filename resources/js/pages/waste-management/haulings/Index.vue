@@ -654,13 +654,18 @@ function changePage(page: number): void {
                             />
                             <Input
                                 v-model="search"
-                                class="pl-9"
+                                type="search"
+                                aria-label="Cari limbah belum terkelola"
+                                class="h-11 pl-9"
                                 placeholder="Cari nomor catatan, jenis limbah, kategori, atau sumber"
                             />
                         </div>
 
                         <Select v-model="urgencyFilter">
-                            <SelectTrigger>
+                            <SelectTrigger
+                                aria-label="Masa simpan"
+                                class="min-h-11 w-full min-w-0"
+                            >
                                 <SelectValue placeholder="Filter urgensi" />
                             </SelectTrigger>
                             <SelectContent>
@@ -680,7 +685,10 @@ function changePage(page: number): void {
                         </Select>
 
                         <Select v-model="sortKey">
-                            <SelectTrigger>
+                            <SelectTrigger
+                                aria-label="Urutkan pengangkutan"
+                                class="min-h-11 w-full min-w-0"
+                            >
                                 <SelectValue
                                     placeholder="Urutkan limbah belum terkelola"
                                 />
@@ -701,7 +709,9 @@ function changePage(page: number): void {
                 </section>
 
                 <section class="space-y-4">
-                    <div class="flex items-end justify-between gap-4">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
                         <div>
                             <p
                                 class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
@@ -715,15 +725,29 @@ function changePage(page: number): void {
                                 Daftar limbah siap angkut
                             </h3>
                         </div>
-                        <p
-                            class="hidden text-sm text-slate-500 lg:block dark:text-slate-400"
-                        >
-                            {{ pageRangeLabel }}
-                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                role="status"
+                                class="text-sm text-muted-foreground"
+                            >
+                                {{ pageRangeLabel }}
+                            </span>
+                            <Button
+                                v-if="
+                                    hasActiveFilters || sortKey !== 'priority'
+                                "
+                                type="button"
+                                variant="outline"
+                                class="min-h-11"
+                                @click="resetFilters"
+                            >
+                                Atur ulang filter
+                            </Button>
+                        </div>
                     </div>
 
                     <div
-                        class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-white shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] dark:bg-slate-950/95"
+                        class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm"
                     >
                         <Table>
                             <TableHeader>

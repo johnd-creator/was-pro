@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { DownloadIcon, Plus, Search } from 'lucide-vue-next';
+import { DownloadIcon, Plus } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -22,6 +14,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import FabaTransactionFilters from '@/components/waste-management/FabaTransactionFilters.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -47,13 +40,21 @@ const props = defineProps<{
 
 const { hasPermission } = usePermissions();
 const search = ref('');
+const material = ref('all');
 const movementType = ref(props.initialMovementType ?? 'all');
 
+const status = ref('all');
 const hasFilters = computed(
-    () => search.value !== '' || movementType.value !== 'all',
+    () =>
+        material.value !== 'all' ||
+        status.value !== 'all' ||
+        search.value !== '' ||
+        movementType.value !== 'all',
 );
 function resetFilters(): void {
+    status.value = 'all';
     search.value = '';
+    material.value = 'all';
     movementType.value = 'all';
 }
 
@@ -67,12 +68,16 @@ const breadcrumbItems: BreadcrumbItem[] = [
 const filteredEntries = computed(() =>
     props.entries.filter((entry) => {
         return (
+            (status.value === 'all' ||
+                entry.approval_status === status.value) &&
             matchesFabaTransaction(
                 entry,
                 search.value,
                 entry.vendor?.name,
                 entry.internal_destination?.name,
             ) &&
+            (material.value === 'all' ||
+                entry.material_type === material.value) &&
             (movementType.value === 'all' ||
                 entry.movement_type === movementType.value)
         );
@@ -128,7 +133,7 @@ const externalCount = computed(
                                     class="wm-hero-stat-card wm-hero-stat-emerald"
                                 >
                                     <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700/80 uppercase"
+                                        class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700 uppercase dark:text-emerald-300"
                                     >
                                         Volume
                                     </p>
@@ -147,7 +152,7 @@ const externalCount = computed(
                                     class="wm-hero-stat-card wm-hero-stat-amber"
                                 >
                                     <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-amber-700/80 uppercase"
+                                        class="text-[11px] font-semibold tracking-[0.14em] text-amber-700 uppercase dark:text-amber-300"
                                     >
                                         Eksternal
                                     </p>
@@ -205,41 +210,14 @@ const externalCount = computed(
                 </section>
 
                 <section class="space-y-4">
-                    <div
-                        class="grid gap-4 rounded-[28px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] md:grid-cols-2 dark:bg-slate-950/85"
-                    >
-                        <div class="relative">
-                            <Search
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                            />
-                            <Input
-                                v-model="search"
-                                type="search"
-                                aria-label="Cari transaksi"
-                                class="h-11 pl-9"
-                                placeholder="Cari nomor / vendor / material"
-                            />
-                        </div>
-                        <Select v-model="movementType">
-                            <SelectTrigger
-                                aria-label="Jenis transaksi"
-                                class="h-11 w-full"
-                            >
-                                <SelectValue placeholder="Semua tipe" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">Semua tipe</SelectItem>
-                                <SelectItem
-                                    v-for="item in filters.movementTypes"
-                                    :key="item"
-                                    :value="item"
-                                >
-                                    {{ formatFabaMovementType(item) }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
+                    <FabaTransactionFilters
+                        v-model:search="search"
+                        v-model:material="material"
+                        v-model:movement-type="movementType"
+                        v-model:status="status"
+                        :filters="filters"
+                        placeholder="Nomor, vendor, atau tujuan"
+                    />
                     <div
                         class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
                     >
@@ -250,14 +228,14 @@ const externalCount = computed(
                         <Button
                             v-if="hasFilters"
                             variant="outline"
-                            size="sm"
+                            class="min-h-11"
                             @click="resetFilters"
-                            >Hapus filter</Button
+                            >Atur ulang filter</Button
                         >
                     </div>
                     <div
                         v-if="filteredEntries.length === 0"
-                        class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
+                        class="rounded-xl border border-dashed bg-card px-4 py-10 text-center text-sm text-muted-foreground"
                     >
                         {{
                             entries.length
@@ -268,7 +246,7 @@ const externalCount = computed(
 
                     <div
                         v-else
-                        class="wm-surface-elevated overflow-hidden rounded-[28px]"
+                        class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm"
                     >
                         <div
                             class="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/90 px-5 py-4 dark:bg-slate-900/80"
@@ -282,15 +260,15 @@ const externalCount = computed(
                             </div>
                         </div>
 
-                        <Table>
-                            <TableHeader>
+                        <Table label="Daftar pemanfaatan FABA">
+                            <TableHeader class="bg-muted/50">
                                 <TableRow>
                                     <TableHead>Nomor</TableHead>
                                     <TableHead>Tanggal</TableHead>
                                     <TableHead>Material</TableHead>
-                                    <TableHead>Tipe</TableHead>
+                                    <TableHead>Jenis transaksi</TableHead>
                                     <TableHead>Vendor</TableHead>
-                                    <TableHead>Qty</TableHead>
+                                    <TableHead>Jumlah</TableHead>
                                     <TableHead>Status persetujuan</TableHead>
                                     <TableHead>Aksi</TableHead>
                                 </TableRow>
@@ -327,7 +305,7 @@ const externalCount = computed(
                                     <TableCell>
                                         <Badge
                                             variant="secondary"
-                                            class="rounded-full border border-slate-200/80 bg-white/90 text-slate-700 dark:text-slate-200"
+                                            class="rounded-full border bg-muted text-foreground"
                                         >
                                             {{
                                                 formatFabaStatus(
@@ -338,7 +316,7 @@ const externalCount = computed(
                                     </TableCell>
                                     <TableCell>
                                         <div
-                                            class="flex flex-wrap gap-3 text-sm"
+                                            class="flex items-center gap-2 text-sm"
                                         >
                                             <Link
                                                 :href="
@@ -346,7 +324,11 @@ const externalCount = computed(
                                                         entry.id,
                                                     ).url
                                                 "
-                                                class="font-medium text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+                                                class="inline-flex min-h-11 items-center rounded-lg border bg-background px-3 font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                                :aria-label="
+                                                    'Detail ' +
+                                                    entry.display_number
+                                                "
                                                 >Detail</Link
                                             >
                                             <Link
@@ -356,8 +338,12 @@ const externalCount = computed(
                                                         entry.id,
                                                     ).url
                                                 "
-                                                class="text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-100"
-                                                >Edit</Link
+                                                class="inline-flex min-h-11 items-center rounded-lg border bg-background px-3 font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                                :aria-label="
+                                                    'Ubah ' +
+                                                    entry.display_number
+                                                "
+                                                >Ubah</Link
                                             >
                                         </div>
                                     </TableCell>

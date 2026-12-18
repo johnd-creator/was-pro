@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
@@ -35,6 +36,7 @@ import type {
     FabaMonthlyRecap,
 } from '@/types/faba';
 
+const { hasPermission } = usePermissions();
 const props = defineProps<{
     archive_available: boolean;
     closing_versions: Array<{
@@ -310,6 +312,7 @@ const { scopedUrl } = useOrganizationContext();
                             </div>
 
                             <Button
+                                v-if="hasPermission('faba_recaps.view')"
                                 variant="outline"
                                 class="w-full justify-between border-white/90 bg-white/85 shadow-sm dark:bg-slate-950/80"
                                 as-child
@@ -407,6 +410,11 @@ const { scopedUrl } = useOrganizationContext();
                                             }}</span
                                         >
                                         <a
+                                            v-if="
+                                                hasPermission(
+                                                    'faba_reports.export',
+                                                )
+                                            "
                                             :href="
                                                 scopedUrl(
                                                     wasteManagementRoutes.faba.reports.monthly.pdf.url(
@@ -421,10 +429,19 @@ const { scopedUrl } = useOrganizationContext();
                                                     ),
                                                 )
                                             "
-                                            class="underline"
+                                            class="inline-flex min-h-11 items-center px-2 underline"
+                                            :aria-label="
+                                                'Unduh PDF versi ' +
+                                                version.version
+                                            "
                                             >PDF</a
                                         >
                                         <a
+                                            v-if="
+                                                hasPermission(
+                                                    'faba_reports.export',
+                                                )
+                                            "
                                             :href="
                                                 scopedUrl(
                                                     wasteManagementRoutes.faba.reports.monthly.xlsx.url(
@@ -439,7 +456,11 @@ const { scopedUrl } = useOrganizationContext();
                                                     ),
                                                 )
                                             "
-                                            class="underline"
+                                            class="inline-flex min-h-11 items-center px-2 underline"
+                                            :aria-label="
+                                                'Unduh Excel versi ' +
+                                                version.version
+                                            "
                                             >Excel</a
                                         >
                                     </div>
@@ -778,7 +799,7 @@ const { scopedUrl } = useOrganizationContext();
                             <CardContent class="space-y-4">
                                 <Card
                                     v-if="approval.can_approve"
-                                    class="rounded-[22px] border-emerald-200/80 bg-emerald-50/60 shadow-none"
+                                    class="rounded-[22px] border-emerald-200/80 bg-emerald-50/60 shadow-none dark:border-emerald-900 dark:bg-emerald-950/30"
                                 >
                                     <CardHeader class="pb-3">
                                         <CardTitle
@@ -837,7 +858,7 @@ const { scopedUrl } = useOrganizationContext();
 
                                 <Card
                                     v-if="approval.can_reject"
-                                    class="rounded-[22px] border-rose-200/80 bg-rose-50/60 shadow-none"
+                                    class="rounded-[22px] border-rose-200/80 bg-rose-50/60 shadow-none dark:border-rose-900 dark:bg-rose-950/30"
                                 >
                                     <CardHeader class="pb-3">
                                         <CardTitle

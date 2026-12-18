@@ -10,10 +10,14 @@ import {
     Truck,
 } from 'lucide-vue-next';
 import type { LucideIcon } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
+
+import { operationalAccess, preferredQueue } from '@/lib/operational-access';
+import routes from '@/routes/waste-management';
 
 interface DashboardTaskItem {
     id: string;
@@ -42,71 +46,92 @@ interface Props {
 const props = defineProps<Props>();
 const page = usePage();
 const { hasPermission } = usePermissions();
-const canOpenPlans = computed(
+const access = computed(() =>
+    operationalAccess(
+        hasPermission,
+        page.props.hauling_plans_available === true,
+    ),
+);
+const tabs = computed(() => {
+    const a = access.value;
+    const queues = [
+        {
+            value: 'waste',
+            label: 'Catatan B3',
+            visible: a.records || a.reviewRecords,
+            count: props.wastePendingCount,
+            tasks: props.wasteTasks,
+            actionable:
+                a.reviewRecords ||
+                (a.editRecords &&
+                    props.wasteTasks.some(
+                        (task) => task.task_group === 'revision',
+                    )),
+            href: a.reviewRecords
+                ? routes.records.pendingApproval.url()
+                : routes.records.index.url(),
+            action: a.reviewRecords ? 'Tinjau catatan' : 'Buka catatan',
+        },
+        {
+            value: 'faba',
+            label: 'FABA',
+            visible: a.periods,
+            count: props.fabaPendingCount,
+            tasks: props.fabaTasks,
+            actionable:
+                a.reviewPeriods ||
+                props.fabaTasks.some((task) => task.task_group === 'revision'),
+            href: routes.faba.approvals.index.url(),
+            action: 'Buka persetujuan bulanan',
+        },
+        {
+            value: 'hauling_attention',
+            label: 'Angkut',
+            visible: a.haulings || a.reviewHaulings,
+            count: props.haulingAttentionCount,
+            tasks: props.haulingAttentionTasks,
+            actionable:
+                a.reviewHaulings || hasPermission('waste_hauling.submit'),
+            href: a.reviewHaulings
+                ? routes.haulings.pendingApproval.url()
+                : routes.haulings.index.url(),
+            action: a.reviewHaulings
+                ? 'Tinjau pengangkutan'
+                : 'Buka pengangkutan',
+        },
+    ] as const;
+    return queues.filter((queue) => queue.visible);
+});
+const selected = ref<TabType>();
+const current = computed(
     () =>
-        page.props.hauling_plans_available === true &&
-        [
-            'waste_hauling.view_all',
-            'waste_hauling.view_own',
-            'waste_hauling.approve',
-            'waste_hauling.reject',
-        ].some(hasPermission),
+        tabs.value.find((tab) => tab.value === selected.value) ??
+        preferredQueue(tabs.value),
 );
-
-const activeTab = ref<TabType>(
-    props.haulingAttentionCount >= props.wastePendingCount &&
-        props.haulingAttentionCount >= props.fabaPendingCount
-        ? 'hauling_attention'
-        : props.wastePendingCount >= props.fabaPendingCount
-          ? 'waste'
-          : 'faba',
+const { context } = useOrganizationContext();
+watch(
+    () => context.value?.organization?.id,
+    () => {
+        selected.value = undefined;
+    },
 );
-
+const activeTasks = computed(() => current.value?.tasks ?? []);
+const activePendingCount = computed(() => current.value?.count ?? 0);
 const panelTitle = computed(() =>
     props.taskContext === 'operator'
-        ? 'Prioritas tindak lanjut'
-        : 'Antrean keputusan',
+        ? 'Tindak lanjut saya'
+        : 'Tugas dan persetujuan',
 );
 
-const activeTasks = computed(() => {
-    if (activeTab.value === 'waste') {
-        return props.wasteTasks;
+function taskDestination(task: DashboardTaskItem): string {
+    if (task.type === 'waste_record') {
+        if (task.task_group === 'revision' && access.value.editRecords)
+            return routes.records.edit.url(task.id);
+        if (access.value.records) return routes.records.show.url(task.id);
+        return routes.records.pendingApproval.url();
     }
-
-    if (activeTab.value === 'faba') {
-        return props.fabaTasks;
-    }
-
-    return props.haulingAttentionTasks;
-});
-
-const activePendingCount = computed(() => {
-    if (activeTab.value === 'waste') {
-        return props.wastePendingCount;
-    }
-
-    if (activeTab.value === 'faba') {
-        return props.fabaPendingCount;
-    }
-
-    return props.haulingAttentionCount;
-});
-
-const viewAllHref = computed(() => {
-    if (activeTab.value === 'waste') {
-        return props.taskContext === 'operator'
-            ? '/waste-management/records?status=pending_review,rejected'
-            : '/waste-management/records?status=pending_review';
-    }
-
-    if (activeTab.value === 'hauling_attention') {
-        return '/waste-management/haulings';
-    }
-
-    return props.taskContext === 'operator'
-        ? '/waste-management/faba/approvals?status=submitted,rejected'
-        : '/waste-management/faba/approvals?status=submitted';
-});
+    return task.href;
+}
 
 function statusBadgeClass(priority: DashboardTaskItem['priority']): string {
     switch (priority) {
@@ -142,31 +167,16 @@ function leadingIcon(task: DashboardTaskItem): LucideIcon {
 
     return ShieldAlert;
 }
-const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
-    () => [
-        { value: 'waste', label: 'Limbah', count: props.wastePendingCount },
-        { value: 'faba', label: 'FABA', count: props.fabaPendingCount },
-        {
-            value: 'hauling_attention',
-            label: 'Atensi',
-            count: props.haulingAttentionCount,
-        },
-    ],
-);
 </script>
 
 <template>
     <Card
+        v-if="current"
         class="min-w-0 gap-0 overflow-hidden rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
     >
         <CardHeader class="gap-3 px-4 pt-3 pb-3">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <p
-                        class="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        Ruang kerja
-                    </p>
                     <CardTitle class="text-base font-semibold">{{
                         panelTitle
                     }}</CardTitle>
@@ -177,7 +187,7 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                 />
             </div>
             <div
-                class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-950"
+                class="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-950"
                 role="group"
                 aria-label="Jenis tindak lanjut"
             >
@@ -185,14 +195,14 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                     v-for="tab in tabs"
                     :key="tab.value"
                     type="button"
-                    :aria-pressed="activeTab === tab.value"
-                    class="flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                    :aria-pressed="current.value === tab.value"
+                    class="flex min-h-11 flex-1 flex-wrap items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                     :class="
-                        activeTab === tab.value
+                        current.value === tab.value
                             ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-800 dark:text-blue-300'
                             : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
                     "
-                    @click="activeTab = tab.value"
+                    @click="selected = tab.value"
                 >
                     {{ tab.label
                     }}<span
@@ -207,7 +217,7 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                 class="mb-3 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"
                 aria-live="polite"
             >
-                <span>{{ activePendingCount }} item perlu ditangani</span
+                <span>{{ activePendingCount }} tugas</span
                 ><span v-if="activeTasks.length > 0"
                     >{{ activeTasks.length }} ditampilkan</span
                 >
@@ -230,13 +240,10 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                     }}
                 </p>
                 <p
-                    class="max-w-56 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                    v-if="activePendingCount > 0"
+                    class="max-w-56 text-xs leading-5 text-muted-foreground"
                 >
-                    {{
-                        activePendingCount > 0
-                            ? 'Buka daftar lengkap untuk memeriksa item yang perlu ditangani.'
-                            : 'Pilih kategori lain untuk melihat tindak lanjut operasional.'
-                    }}
+                    Gunakan tautan di bawah untuk memeriksa tugas.
                 </p>
             </div>
             <ul
@@ -246,7 +253,7 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
             >
                 <li v-for="task in activeTasks" :key="task.id">
                     <Link
-                        :href="task.href"
+                        :href="taskDestination(task)"
                         class="group block rounded-xl border border-slate-200 p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-800 dark:hover:border-blue-700 dark:hover:bg-blue-950/30"
                         ><div class="flex items-start gap-3">
                             <span
@@ -273,7 +280,16 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                                     <span
                                         class="rounded-md border px-2 py-0.5 text-[11px] font-medium"
                                         :class="statusBadgeClass(task.priority)"
-                                        >{{ task.status }}</span
+                                        >{{
+                                            task.task_group === 'approval'
+                                                ? 'Menunggu persetujuan'
+                                                : task.task_group === 'revision'
+                                                  ? 'Perlu revisi'
+                                                  : task.status ===
+                                                      'Menunggu review'
+                                                    ? 'Menunggu tinjauan'
+                                                    : task.status
+                                        }}</span
                                     ><span
                                         class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400"
                                         ><Clock3
@@ -291,19 +307,18 @@ const tabs = computed<Array<{ value: TabType; label: string; count: number }>>(
                 </li>
             </ul>
             <Link
-                v-if="activeTab === 'hauling_attention' && canOpenPlans"
-                href="/waste-management/hauling-plans"
+                v-if="current.value === 'hauling_attention' && access.plans"
+                :href="routes.haulingPlans.index.url()"
                 class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 px-4 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950"
                 >Buka Rencana Angkut<ArrowRight
                     class="size-4"
                     aria-hidden="true"
             /></Link>
             <Link
-                :href="viewAllHref"
+                :href="current.href"
                 class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >Buka daftar lengkap<ArrowRight
-                    class="size-4"
-                    aria-hidden="true"
+                >{{ current.action
+                }}<ArrowRight class="size-4" aria-hidden="true"
             /></Link>
         </CardContent>
     </Card>

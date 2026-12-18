@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { CalendarClock, FileText, ShieldCheck, Wrench } from 'lucide-vue-next';
-import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
-import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import FabaTransactionDecision from '@/components/waste-management/FabaTransactionDecision.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
@@ -49,6 +45,7 @@ const props = defineProps<{
             message: string;
         } | null;
         rejection_note?: string | null;
+        can_edit?: boolean;
         can_approve?: boolean;
         can_reject?: boolean;
     };
@@ -64,26 +61,6 @@ const breadcrumbItems: BreadcrumbItem[] = [
         href: wasteManagementRoutes.faba.adjustments.show(props.entry.id).url,
     },
 ];
-
-const approveForm = useForm({ approval_note: '' });
-const rejectForm = useForm({ rejection_note: '' });
-
-function approve(): void {
-    approveForm.post(
-        scopedUrl(
-            wasteManagementRoutes.faba.movements.approve(props.entry.id).url,
-        ),
-    );
-}
-
-function reject(): void {
-    rejectForm.post(
-        scopedUrl(
-            wasteManagementRoutes.faba.movements.reject(props.entry.id).url,
-        ),
-    );
-}
-const { scopedUrl } = useOrganizationContext();
 </script>
 
 <template>
@@ -101,7 +78,7 @@ const { scopedUrl } = useOrganizationContext();
                             <div class="flex flex-wrap gap-3">
                                 <Badge
                                     variant="secondary"
-                                    class="rounded-full border border-slate-200/80 bg-white/90 text-slate-700 dark:text-slate-200"
+                                    class="rounded-full border bg-muted text-foreground"
                                     >{{
                                         formatFabaStatus(
                                             entry.effective_status ??
@@ -112,7 +89,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <Badge
                                     v-if="entry.locked"
                                     variant="secondary"
-                                    class="rounded-full border border-amber-200/80 bg-amber-50/90 text-amber-800"
+                                    class="rounded-full border border-amber-200/80 bg-amber-50/90 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
                                 >
                                     Periode terkunci
                                 </Badge>
@@ -128,7 +105,7 @@ const { scopedUrl } = useOrganizationContext();
                                 class="rounded-[22px] border border-orange-200/80 bg-orange-50/90 px-4 py-4 shadow-sm shadow-orange-100/60"
                             >
                                 <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-orange-700/80 uppercase"
+                                    class="text-[11px] font-semibold tracking-[0.14em] text-orange-700 uppercase dark:text-orange-300"
                                 >
                                     Jumlah
                                 </p>
@@ -189,9 +166,7 @@ const { scopedUrl } = useOrganizationContext();
                     </CardContent>
                 </Card>
 
-                <Card
-                    class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
-                >
+                <Card class="rounded-xl border-border bg-card shadow-sm">
                     <CardHeader
                         ><CardTitle>Informasi Utama</CardTitle></CardHeader
                     >
@@ -325,54 +300,14 @@ const { scopedUrl } = useOrganizationContext();
                     </CardContent>
                 </Card>
 
-                <Card
-                    v-if="
-                        entry.can_approve ||
-                        entry.can_reject ||
-                        entry.rejection_note
+                <FabaTransactionDecision
+                    :key="entry.id"
+                    :entry="entry"
+                    :edit-href="
+                        wasteManagementRoutes.faba.adjustments.edit(entry.id)
+                            .url
                     "
-                    class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
-                >
-                    <CardHeader
-                        ><CardTitle
-                            >Persetujuan transaksi</CardTitle
-                        ></CardHeader
-                    >
-                    <CardContent class="space-y-4">
-                        <p
-                            v-if="entry.rejection_note"
-                            class="text-sm text-slate-600 dark:text-slate-300"
-                        >
-                            Catatan penolakan: {{ entry.rejection_note }}
-                        </p>
-                        <div v-if="entry.can_approve" class="flex justify-end">
-                            <Button @click="approve">Setujui Transaksi</Button>
-                        </div>
-                        <form
-                            v-if="entry.can_reject"
-                            class="space-y-3"
-                            @submit.prevent="reject"
-                        >
-                            <div class="grid gap-2">
-                                <Label for="rejection_note"
-                                    >Catatan penolakan</Label
-                                >
-                                <Textarea
-                                    id="rejection_note"
-                                    v-model="rejectForm.rejection_note"
-                                />
-                                <InputError
-                                    :message="rejectForm.errors.rejection_note"
-                                />
-                            </div>
-                            <div class="flex justify-end">
-                                <Button variant="destructive" type="submit"
-                                    >Tolak Transaksi</Button
-                                >
-                            </div>
-                        </form>
-                    </CardContent>
-                </Card>
+                />
             </div>
         </div>
     </WasteManagementLayout>

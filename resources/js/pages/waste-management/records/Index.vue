@@ -511,7 +511,9 @@ function handleCreateSuccess(): void {
                             />
                             <Input
                                 v-model="searchQuery"
-                                class="pl-9"
+                                type="search"
+                                aria-label="Cari catatan limbah"
+                                class="h-11 pl-9"
                                 placeholder="Cari nomor catatan, jenis limbah, atau sumber"
                                 @update:model-value="scheduleSearch"
                             />
@@ -521,7 +523,10 @@ function handleCreateSuccess(): void {
                             :model-value="expiryFilter"
                             @update:model-value="changeAttention"
                         >
-                            <SelectTrigger>
+                            <SelectTrigger
+                                aria-label="Filter catatan"
+                                class="min-h-11 w-full min-w-0"
+                            >
                                 <SelectValue placeholder="Filter catatan" />
                             </SelectTrigger>
                             <SelectContent>
@@ -558,7 +563,10 @@ function handleCreateSuccess(): void {
                             v-model="sortKey"
                             @update:model-value="() => navigate()"
                         >
-                            <SelectTrigger>
+                            <SelectTrigger
+                                aria-label="Urutkan catatan"
+                                class="min-h-11 w-full min-w-0"
+                            >
                                 <SelectValue placeholder="Urutkan catatan" />
                             </SelectTrigger>
                             <SelectContent>
@@ -580,7 +588,9 @@ function handleCreateSuccess(): void {
                 </section>
 
                 <section class="space-y-4">
-                    <div class="flex items-end justify-between gap-4">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
                         <div>
                             <p
                                 class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
@@ -594,15 +604,27 @@ function handleCreateSuccess(): void {
                                 Daftar catatan limbah
                             </h3>
                         </div>
-                        <p
-                            class="hidden text-sm text-slate-500 lg:block dark:text-slate-400"
-                        >
-                            {{ pageRangeLabel }}
-                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                role="status"
+                                class="text-sm text-muted-foreground"
+                            >
+                                {{ pageRangeLabel }}
+                            </span>
+                            <Button
+                                v-if="hasActiveFilters || sortKey !== 'latest'"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11"
+                                @click="resetFilters"
+                            >
+                                Atur ulang filter
+                            </Button>
+                        </div>
                     </div>
 
                     <div
-                        class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-white shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] dark:bg-slate-950/95"
+                        class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm"
                     >
                         <p
                             v-if="isLoading"
