@@ -13,7 +13,6 @@ import {
 import { computed, ref } from 'vue';
 import UsersController from '@/actions/App/Http/Controllers/Admin/UsersController';
 import AlertError from '@/components/AlertError.vue';
-import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +44,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
@@ -353,23 +353,13 @@ function changePage(page: number): void {
                     <AlertDescription>{{ errorMessage }}</AlertDescription>
                 </Alert>
 
-                <section
-                    class="wm-surface-hero overflow-hidden rounded-[30px] to-blue-50/20 dark:to-blue-950/20"
-                >
+                <section class="space-y-4">
                     <div
-                        class="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:p-6"
+                        class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-center"
                     >
                         <div class="space-y-5">
                             <div class="space-y-3">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-blue-700/70 uppercase"
-                                >
-                                    Access Control
-                                </p>
-                                <Heading
-                                    title="Manajemen Pengguna"
-                                    description="Kelola akun, organisasi, dan tingkat akses dari satu desk administrasi yang lebih mudah dipindai."
-                                />
+                                <Heading title="Manajemen Pengguna" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -458,22 +448,7 @@ function changePage(page: number): void {
                             </div>
                         </div>
 
-                        <div
-                            class="wm-surface-panel space-y-3 rounded-[28px] p-5"
-                        >
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Fokus
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Audit akun aktif, cek peran, lalu koreksi
-                                    akses hanya bila benar-benar diperlukan.
-                                </p>
-                            </div>
+                        <div class="space-y-3">
                             <Dialog v-model:open="dialogOpen">
                                 <DialogTrigger as-child>
                                     <Button
@@ -1007,12 +982,6 @@ function changePage(page: number): void {
                                     class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                                 >
                                     Daftar Pengguna
-                                </p>
-                                <p
-                                    class="text-sm text-slate-600 dark:text-slate-300"
-                                >
-                                    Snapshot akun yang tampil sesuai pencarian,
-                                    filter, dan urutan aktif.
                                 </p>
                             </div>
                             <div

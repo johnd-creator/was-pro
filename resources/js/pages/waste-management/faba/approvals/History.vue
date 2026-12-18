@@ -24,7 +24,7 @@ const props = defineProps<{
 }>();
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Histori Approval FABA',
+        title: 'Riwayat Persetujuan FABA',
         href: wasteManagementRoutes.faba.approvals.history.url(),
     },
 ];
@@ -47,16 +47,16 @@ const latestAuditCount = computed(() => props.auditLogs.length);
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Histori Approval FABA"
+        title="Riwayat Persetujuan FABA"
     >
-        <Head title="Histori Approval FABA" />
+        <Head title="Riwayat Persetujuan FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
                     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div class="space-y-4">
                             <div class="space-y-3">
-                                <Heading title="Histori Approval FABA" />
+                                <Heading title="Riwayat Persetujuan FABA" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -158,9 +158,7 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                                 <p
                                     class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    {{ rejectedCount }} periode tercatat sebagai
-                                    reject dan memerlukan pelacakan ulang bila
-                                    perlu dibuka kembali.
+                                    {{ rejectedCount }} periode ditolak.
                                 </p>
                             </div>
 
@@ -196,7 +194,7 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                         <p
                             class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                         >
-                            Arsip Approval
+                            Arsip Persetujuan
                         </p>
                         <h2
                             class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -209,7 +207,7 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                         v-if="approvals.length === 0"
                         class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
                     >
-                        Belum ada histori approval FABA.
+                        Belum ada riwayat persetujuan FABA.
                     </div>
 
                     <div
@@ -281,7 +279,7 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                         <p
                             class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                         >
-                            Audit Trail
+                            Riwayat aktivitas
                         </p>
                         <h2
                             class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -294,7 +292,7 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                         v-if="auditLogs.length === 0"
                         class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
                     >
-                        Belum ada audit trail FABA.
+                        Belum ada riwayat aktivitas FABA.
                     </div>
 
                     <div

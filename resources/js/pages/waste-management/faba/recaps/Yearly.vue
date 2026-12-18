@@ -157,7 +157,7 @@ const { scopedUrl } = useOrganizationContext();
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-rose-700/80 uppercase"
                                             >
-                                                Periode Warning
+                                                Periode Peringatan
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"

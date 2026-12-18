@@ -38,7 +38,7 @@ const props = defineProps<{
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Adjustment FABA',
+        title: 'Koreksi Stok FABA',
         href: wasteManagementRoutes.faba.adjustments.index.url(),
     },
     {
@@ -66,15 +66,15 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Tambah Adjustment FABA"
+        title="Tambah Koreksi Stok FABA"
     >
-        <Head title="Tambah Adjustment FABA" />
+        <Head title="Tambah Koreksi Stok FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="mx-auto max-w-5xl space-y-4">
                 <section class="space-y-4">
                     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div class="space-y-4">
-                            <Heading title="Tambah Adjustment FABA" />
+                            <Heading title="Tambah Koreksi Stok FABA" />
                         </div>
                         <div
                             class="wm-surface-panel space-y-3 rounded-[28px] p-5"
@@ -88,9 +88,8 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    Gunakan adjustment hanya saat ada koreksi
-                                    nyata yang tidak bisa diselesaikan lewat
-                                    entry biasa.
+                                    Gunakan koreksi stok jika transaksi asal
+                                    tidak dapat diperbaiki.
                                 </p>
                             </div>
                         </div>
@@ -189,9 +188,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     />
                                                 </div>
                                                 <div class="grid gap-2">
-                                                    <Label
-                                                        >Tipe adjustment</Label
-                                                    >
+                                                    <Label>Jenis koreksi</Label>
                                                     <Select
                                                         v-model="
                                                             form.movement_type
@@ -200,7 +197,7 @@ const { scopedUrl } = useOrganizationContext();
                                                         <SelectTrigger
                                                             class="bg-white dark:bg-slate-950"
                                                             ><SelectValue
-                                                                placeholder="Pilih tipe adjustment"
+                                                                placeholder="Pilih jenis koreksi"
                                                         /></SelectTrigger>
                                                         <SelectContent>
                                                             <SelectItem
@@ -246,9 +243,8 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
-                                                    Jelaskan koreksi agar
-                                                    approval dan audit mudah
-                                                    dibaca.
+                                                    Jelaskan penyebab selisih
+                                                    stok.
                                                 </p>
                                             </div>
                                         </div>
@@ -366,7 +362,7 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                         >
-                                            Preview
+                                            Pratinjau
                                         </p>
                                         <div class="mt-4 space-y-3">
                                             <div
@@ -392,7 +388,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Quantity
+                                                    Jumlah
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
@@ -409,7 +405,7 @@ const { scopedUrl } = useOrganizationContext();
                                         class="w-full justify-between"
                                         :disabled="form.processing"
                                     >
-                                        Simpan adjustment
+                                        Simpan koreksi
                                         <Save class="h-4 w-4" />
                                     </Button>
                                 </div>

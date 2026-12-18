@@ -100,11 +100,35 @@ export function formatFabaMovementType(value: string): string {
         utilization_internal: 'Pemanfaatan Internal',
         reject: 'Reject',
         disposal_pok: 'Disposal / POK',
-        adjustment_in: 'Adjustment In',
-        adjustment_out: 'Adjustment Out',
+        adjustment_in: 'Koreksi masuk',
+        adjustment_out: 'Koreksi keluar',
     };
 
     return labels[value] ?? value;
+}
+
+export function matchesFabaTransaction(
+    entry: {
+        display_number: string;
+        material_type: string;
+        movement_type: string;
+        approval_status: string;
+    },
+    query: string,
+    ...details: (string | null | undefined)[]
+): boolean {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return true;
+
+    return [
+        entry.display_number,
+        entry.material_type,
+        entry.movement_type,
+        formatFabaMaterial(entry.material_type),
+        formatFabaMovementType(entry.movement_type),
+        formatFabaStatus(entry.approval_status),
+        ...details,
+    ].some((value) => value?.toLowerCase().includes(keyword));
 }
 
 /** Hide the historical opening-balance notice in the UI without changing domain warnings. */

@@ -186,7 +186,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm font-semibold text-slate-950 dark:text-slate-100"
                                                 >
-                                                    Identitas Movement
+                                                    Identitas Transaksi
                                                 </p>
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
@@ -448,10 +448,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     />
                                                 </div>
                                                 <div class="grid gap-2">
-                                                    <Label
-                                                        >Use-case /
-                                                        purpose</Label
-                                                    >
+                                                    <Label>Peruntukan</Label>
                                                     <Select
                                                         v-model="
                                                             form.purpose_id
@@ -514,9 +511,9 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
-                                                    Perbarui metadata dokumen
-                                                    jika jalur eksternal
-                                                    berubah.
+                                                    Periksa nomor dan tanggal
+                                                    dokumen pemanfaatan
+                                                    eksternal.
                                                 </p>
                                             </div>
                                         </div>
@@ -595,7 +592,7 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                         >
-                                            Preview Revisi
+                                            Pratinjau perubahan
                                         </p>
                                         <div class="mt-4 space-y-3">
                                             <div
@@ -622,7 +619,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Quantity
+                                                    Jumlah
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"

@@ -242,9 +242,7 @@ const { scopedUrl } = useOrganizationContext();
                             <p
                                 class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
                             >
-                                Produksi dan pemanfaatan tahun aktif dipakai
-                                sebagai pembanding agar perubahan saldo lebih
-                                mudah dibaca.
+                                Produksi dan pemanfaatan pada tahun terpilih.
                             </p>
                             <div
                                 class="wm-surface-subtle mt-4 rounded-[22px] p-4"
@@ -287,9 +285,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    Gunakan panel ini untuk menetapkan saldo
-                                    awal periode saat diperlukan koreksi atau
-                                    pembukaan bulan baru.
+                                    Tentukan saldo awal bulan per material.
                                 </p>
                             </div>
 
@@ -425,9 +421,8 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    Simpan kapasitas aktual dan threshold
-                                    warning/critical untuk monitoring TPS tenant
-                                    ini.
+                                    Atur kapasitas TPS serta ambang peringatan
+                                    dan kritis.
                                 </p>
                             </div>
 
@@ -464,7 +459,7 @@ const { scopedUrl } = useOrganizationContext();
                                     />
                                 </div>
                                 <div class="grid gap-2">
-                                    <Label>Warning threshold</Label>
+                                    <Label>Ambang peringatan</Label>
                                     <Input
                                         v-model="capacityForm.warning_threshold"
                                         type="number"
@@ -475,7 +470,7 @@ const { scopedUrl } = useOrganizationContext();
                                     />
                                 </div>
                                 <div class="grid gap-2">
-                                    <Label>Critical threshold</Label>
+                                    <Label>Ambang kritis</Label>
                                     <Input
                                         v-model="
                                             capacityForm.critical_threshold
@@ -497,7 +492,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                 >
-                                    Snapshot TPS
+                                    Ringkasan TPS
                                 </p>
                                 <p
                                     class="mt-2 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -552,9 +547,7 @@ const { scopedUrl } = useOrganizationContext();
                     v-else
                     class="rounded-[26px] border border-dashed border-slate-200 bg-white/85 px-6 py-10 text-sm leading-6 text-slate-600 shadow-sm dark:text-slate-300"
                 >
-                    Anda dapat melihat saldo TPS, tetapi perubahan saldo awal
-                    hanya tersedia untuk role yang memiliki izin pengelolaan
-                    saldo awal.
+                    Anda tidak memiliki izin untuk mengubah saldo awal.
                 </section>
             </div>
         </div>

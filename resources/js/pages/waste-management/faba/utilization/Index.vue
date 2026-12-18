@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { DownloadIcon, Factory, Plus, Search } from 'lucide-vue-next';
+import { DownloadIcon, Plus, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Badge } from '@/components/ui/badge';
@@ -23,12 +23,14 @@ import {
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
     formatFabaMaterial,
     formatFabaMovementType,
     formatFabaStatus,
+    matchesFabaTransaction,
 } from '@/lib/faba';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
@@ -43,8 +45,17 @@ const props = defineProps<{
     filters: { materials: string[]; movementTypes: string[] };
 }>();
 
+const { hasPermission } = usePermissions();
 const search = ref('');
 const movementType = ref(props.initialMovementType ?? 'all');
+
+const hasFilters = computed(
+    () => search.value !== '' || movementType.value !== 'all',
+);
+function resetFilters(): void {
+    search.value = '';
+    movementType.value = 'all';
+}
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
@@ -55,16 +66,13 @@ const breadcrumbItems: BreadcrumbItem[] = [
 
 const filteredEntries = computed(() =>
     props.entries.filter((entry) => {
-        const query = search.value.toLowerCase();
-
         return (
-            (query.length === 0 ||
-                entry.display_number.toLowerCase().includes(query) ||
-                entry.material_type.toLowerCase().includes(query) ||
-                (entry.vendor?.name ?? '').toLowerCase().includes(query) ||
-                (entry.internal_destination?.name ?? '')
-                    .toLowerCase()
-                    .includes(query)) &&
+            matchesFabaTransaction(
+                entry,
+                search.value,
+                entry.vendor?.name,
+                entry.internal_destination?.name,
+            ) &&
             (movementType.value === 'all' ||
                 entry.movement_type === movementType.value)
         );
@@ -95,7 +103,7 @@ const externalCount = computed(
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
                         <div class="space-y-4">
                             <div class="space-y-3">
                                 <Heading title="Pemanfaatan FABA" />
@@ -108,7 +116,7 @@ const externalCount = computed(
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                     >
-                                        Total Entry
+                                        Jumlah transaksi
                                     </p>
                                     <p
                                         class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -152,9 +160,7 @@ const externalCount = computed(
                             </div>
                         </div>
 
-                        <div
-                            class="wm-surface-panel space-y-3 rounded-[28px] p-5"
-                        >
+                        <div class="flex flex-col justify-center gap-2">
                             <Button
                                 variant="outline"
                                 class="w-full justify-between border-white/90 bg-white/85 shadow-sm dark:bg-slate-950/80"
@@ -164,11 +170,12 @@ const externalCount = computed(
                                     )
                                 "
                             >
-                                Ekspor CSV
+                                Ekspor semua (CSV)
                                 <DownloadIcon class="h-4 w-4" />
                             </Button>
                             <Button
-                                class="w-full justify-between"
+                                v-if="hasPermission('faba_utilization.create')"
+                                class="h-auto w-full justify-between text-left whitespace-normal"
                                 @click="
                                     router.get(
                                         scopedUrl(
@@ -193,20 +200,6 @@ const externalCount = computed(
                                 }}
                                 <Plus class="h-4 w-4" />
                             </Button>
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Lens
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Gunakan filter tipe untuk fokus ke jalur
-                                    internal atau eksternal tanpa kehilangan
-                                    ritme review.
-                                </p>
-                            </div>
                         </div>
                     </div>
                 </section>
@@ -221,12 +214,17 @@ const externalCount = computed(
                             />
                             <Input
                                 v-model="search"
+                                type="search"
+                                aria-label="Cari transaksi"
                                 class="h-11 pl-9"
                                 placeholder="Cari nomor / vendor / material"
                             />
                         </div>
                         <Select v-model="movementType">
-                            <SelectTrigger class="h-11">
+                            <SelectTrigger
+                                aria-label="Jenis transaksi"
+                                class="h-11 w-full"
+                            >
                                 <SelectValue placeholder="Semua tipe" />
                             </SelectTrigger>
                             <SelectContent>
@@ -243,11 +241,29 @@ const externalCount = computed(
                     </div>
 
                     <div
+                        class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+                    >
+                        <span role="status"
+                            >{{ filteredEntries.length }} dari
+                            {{ entries.length }} transaksi</span
+                        >
+                        <Button
+                            v-if="hasFilters"
+                            variant="outline"
+                            size="sm"
+                            @click="resetFilters"
+                            >Hapus filter</Button
+                        >
+                    </div>
+                    <div
                         v-if="filteredEntries.length === 0"
                         class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
                     >
-                        Belum ada transaksi pemanfaatan yang cocok dengan filter
-                        saat ini.
+                        {{
+                            entries.length
+                                ? 'Tidak ada transaksi yang cocok. Ubah atau hapus filter.'
+                                : 'Belum ada transaksi.'
+                        }}
                     </div>
 
                     <div
@@ -263,18 +279,6 @@ const externalCount = computed(
                                 >
                                     Daftar Pemanfaatan
                                 </p>
-                                <p
-                                    class="text-sm text-slate-600 dark:text-slate-300"
-                                >
-                                    Snapshot movement pemanfaatan yang sedang
-                                    tampil.
-                                </p>
-                            </div>
-                            <div
-                                class="rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
-                            >
-                                <Factory class="mr-1 inline h-3.5 w-3.5" />
-                                {{ filteredEntries.length }} entry
                             </div>
                         </div>
 
@@ -287,7 +291,7 @@ const externalCount = computed(
                                     <TableHead>Tipe</TableHead>
                                     <TableHead>Vendor</TableHead>
                                     <TableHead>Qty</TableHead>
-                                    <TableHead>Status Approval</TableHead>
+                                    <TableHead>Status persetujuan</TableHead>
                                     <TableHead>Aksi</TableHead>
                                 </TableRow>
                             </TableHeader>

@@ -176,11 +176,8 @@ function resetFilters() {
                         Membaca panduan tidak mengubah hak akses.
                     </p>
                     <p class="mt-1 text-muted-foreground">
-                        Profil role di bawah menggambarkan template standar.
-                        Permission akun, kepemilikan transaksi, status dan
-                        kesiapan fitur tetap menentukan tindakan sebenarnya.
-                        Tautan hanya membuka menu yang tersedia untuk akun Anda;
-                        bukan memberi izin membuat atau menyetujui data.
+                        Menu dan tindakan yang tersedia mengikuti hak akses
+                        akun, organisasi, dan status transaksi.
                     </p>
                     <p v-if="!guideTenantReady" class="mt-2 font-medium">
                         {{
@@ -218,13 +215,13 @@ function resetFilters() {
                     </div>
                     <div>
                         <label for="guide-role" class="text-sm font-semibold"
-                            >Panduan menurut role</label
+                            >Panduan menurut peran</label
                         ><select
                             id="guide-role"
                             v-model="role"
                             class="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
-                            <option value="all">Semua role</option>
+                            <option value="all">Semua peran</option>
                             <option
                                 v-for="item in guideRoles"
                                 :key="item.slug"
@@ -238,14 +235,14 @@ function resetFilters() {
                             variant="ghost"
                             class="mt-2 min-h-11 w-full justify-start px-2"
                             @click="role = ownRole"
-                            >Lihat panduan role saya</Button
+                            >Lihat panduan peran saya</Button
                         >
                         <p
                             v-else
                             class="mt-2 text-xs leading-relaxed text-muted-foreground"
                         >
-                            Role khusus atau belum ditetapkan. Baca semua
-                            panduan; tautan tetap mengikuti hak aktual Anda.
+                            Peran Anda belum memiliki panduan khusus. Anda dapat
+                            membaca semua panduan.
                         </p>
                     </div>
                     <div>
@@ -319,7 +316,7 @@ function resetFilters() {
                             Belum ada kasus yang cocok
                         </h3>
                         <p class="mt-2 text-sm text-muted-foreground">
-                            Coba kata yang lebih singkat atau ubah filter role
+                            Coba kata yang lebih singkat atau ubah filter peran
                             dan kelompok.
                         </p>
                         <Button

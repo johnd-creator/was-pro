@@ -114,7 +114,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.14em] text-blue-700/80 uppercase"
                                 >
-                                    Quantity
+                                    Jumlah
                                 </p>
                                 <p
                                     class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
@@ -263,7 +263,7 @@ const { scopedUrl } = useOrganizationContext();
                     class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
                 >
                     <CardHeader>
-                        <CardTitle>Approval Transaksi</CardTitle>
+                        <CardTitle>Persetujuan transaksi</CardTitle>
                     </CardHeader>
                     <CardContent class="space-y-4">
                         <p

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     ArrowRight,
@@ -9,6 +9,7 @@ import {
     ShieldX,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import InputError from '@/components/InputError.vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,7 +70,7 @@ const visibleWarnings = computed(() =>
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Approval FABA',
+        title: 'Persetujuan FABA',
         href: wasteManagementRoutes.faba.approvals.index.url(),
     },
     {
@@ -99,6 +100,10 @@ function approve(): void {
 }
 
 function reject(): void {
+    if (!rejectForm.rejection_note.trim()) {
+        rejectForm.setError('rejection_note', 'Alasan penolakan wajib diisi.');
+        return;
+    }
     rejectForm.post(
         scopedUrl(
             wasteManagementRoutes.faba.approvals.reject([
@@ -110,6 +115,13 @@ function reject(): void {
 }
 
 function reopen(): void {
+    if (!reopenForm.reopen_note.trim()) {
+        reopenForm.setError(
+            'reopen_note',
+            'Alasan membuka kembali periode wajib diisi.',
+        );
+        return;
+    }
     reopenForm.post(
         scopedUrl(
             wasteManagementRoutes.faba.approvals.reopen([
@@ -120,11 +132,22 @@ function reopen(): void {
     );
 }
 
+const submitForm = useForm({
+    year: props.approval.year,
+    month: props.approval.month,
+});
+const processing = computed(
+    () =>
+        submitForm.processing ||
+        approveForm.processing ||
+        rejectForm.processing ||
+        reopenForm.processing,
+);
+
 function submitPeriod(): void {
-    router.post(scopedUrl(wasteManagementRoutes.faba.approvals.submit.url()), {
-        year: props.approval.year,
-        month: props.approval.month,
-    });
+    submitForm.post(
+        scopedUrl(wasteManagementRoutes.faba.approvals.submit.url()),
+    );
 }
 
 function statusTone(status: string): string {
@@ -148,9 +171,9 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Review Approval FABA"
+        title="Tinjau Penutupan FABA"
     >
-        <Head title="Review Approval FABA" />
+        <Head title="Tinjau Penutupan FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
@@ -158,7 +181,7 @@ const { scopedUrl } = useOrganizationContext();
                         <div class="space-y-4">
                             <div class="space-y-3">
                                 <Heading
-                                    :title="`Review ${approval.period_label ?? `${approval.month}/${approval.year}`}`"
+                                    :title="`Tinjau ${approval.period_label ?? `${approval.month}/${approval.year}`}`"
                                 />
                             </div>
 
@@ -186,7 +209,7 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="approval.can_submit"
                                     class="wm-chip-amber px-3 py-1.5 text-xs font-medium"
                                 >
-                                    Siap submit
+                                    Siap diajukan
                                 </div>
                             </div>
 
@@ -318,7 +341,7 @@ const { scopedUrl } = useOrganizationContext();
                                         wasteManagementRoutes.faba.approvals.history.url()
                                     "
                                 >
-                                    Buka histori approval
+                                    Riwayat persetujuan
                                     <ArrowRight class="h-4 w-4" />
                                 </Link>
                             </Button>
@@ -327,7 +350,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                 >
-                                    Warning
+                                    Peringatan
                                 </p>
                                 <p
                                     class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
@@ -513,7 +536,7 @@ const { scopedUrl } = useOrganizationContext();
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-rose-700/80 uppercase"
                                     >
-                                        Catatan Reject
+                                        Alasan penolakan
                                     </p>
                                     <p
                                         class="mt-2 text-sm leading-6 text-rose-800"
@@ -553,14 +576,14 @@ const { scopedUrl } = useOrganizationContext();
                             class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
                         >
                             <CardHeader>
-                                <CardTitle>Movement Ledger</CardTitle>
+                                <CardTitle>Mutasi stok</CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <p
                                     v-if="movements.length === 0"
                                     class="rounded-[18px] border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                                 >
-                                    Belum ada movement ledger pada periode ini.
+                                    Belum ada transaksi pada periode ini.
                                 </p>
                                 <div v-else class="space-y-3">
                                     <div
@@ -714,13 +737,13 @@ const { scopedUrl } = useOrganizationContext();
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                     >
-                                        Purpose / Use-case
+                                        Peruntukan
                                     </p>
                                     <div
                                         v-if="purposeBreakdown.length === 0"
                                         class="mt-3 rounded-[18px] border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-sm text-slate-500 dark:text-slate-400"
                                     >
-                                        Belum ada purpose yang dicatat pada
+                                        Belum ada peruntukan yang dicatat pada
                                         periode ini.
                                     </div>
                                     <div v-else class="mt-3 space-y-2">
@@ -764,22 +787,50 @@ const { scopedUrl } = useOrganizationContext();
                                             <ShieldCheck
                                                 class="h-4 w-4 text-emerald-700"
                                             />
-                                            Approve
+                                            Persetujuan
                                         </CardTitle>
                                     </CardHeader>
                                     <CardContent class="space-y-4">
-                                        <Textarea
-                                            v-model="approveForm.approval_note"
-                                            placeholder="Catatan approve (opsional)"
-                                        />
+                                        <div class="space-y-2">
+                                            <label
+                                                for="approval_note"
+                                                class="text-sm font-medium"
+                                                >Catatan persetujuan
+                                                (opsional)</label
+                                            >
+                                            <Textarea
+                                                id="approval_note"
+                                                v-model="
+                                                    approveForm.approval_note
+                                                "
+                                                :aria-invalid="
+                                                    !!approveForm.errors
+                                                        .approval_note
+                                                "
+                                                aria-describedby="approval_note-error"
+                                                @input="
+                                                    approveForm.clearErrors(
+                                                        'approval_note',
+                                                    )
+                                                "
+                                            />
+                                            <InputError
+                                                id="approval_note-error"
+                                                role="alert"
+                                                :message="
+                                                    approveForm.errors
+                                                        .approval_note
+                                                "
+                                            />
+                                        </div>
                                         <Button
                                             @click="approve"
-                                            :disabled="approveForm.processing"
+                                            :disabled="processing"
                                         >
                                             <CheckCircle2
                                                 class="mr-2 h-4 w-4"
                                             />
-                                            Approve periode
+                                            Setujui periode
                                         </Button>
                                     </CardContent>
                                 </Card>
@@ -795,20 +846,48 @@ const { scopedUrl } = useOrganizationContext();
                                             <ShieldX
                                                 class="h-4 w-4 text-rose-700"
                                             />
-                                            Reject
+                                            Penolakan
                                         </CardTitle>
                                     </CardHeader>
                                     <CardContent class="space-y-4">
-                                        <Textarea
-                                            v-model="rejectForm.rejection_note"
-                                            placeholder="Catatan reject"
-                                        />
+                                        <div class="space-y-2">
+                                            <label
+                                                for="rejection_note"
+                                                class="text-sm font-medium"
+                                                >Alasan penolakan (wajib)</label
+                                            >
+                                            <Textarea
+                                                id="rejection_note"
+                                                v-model="
+                                                    rejectForm.rejection_note
+                                                "
+                                                required
+                                                :aria-invalid="
+                                                    !!rejectForm.errors
+                                                        .rejection_note
+                                                "
+                                                aria-describedby="rejection_note-error"
+                                                @input="
+                                                    rejectForm.clearErrors(
+                                                        'rejection_note',
+                                                    )
+                                                "
+                                            />
+                                            <InputError
+                                                id="rejection_note-error"
+                                                role="alert"
+                                                :message="
+                                                    rejectForm.errors
+                                                        .rejection_note
+                                                "
+                                            />
+                                        </div>
                                         <Button
                                             variant="destructive"
                                             @click="reject"
-                                            :disabled="rejectForm.processing"
+                                            :disabled="processing"
                                         >
-                                            Reject periode
+                                            Tolak periode
                                         </Button>
                                     </CardContent>
                                 </Card>
@@ -824,18 +903,45 @@ const { scopedUrl } = useOrganizationContext();
                                             <RotateCcw
                                                 class="h-4 w-4 text-slate-700 dark:text-slate-200"
                                             />
-                                            Reopen
+                                            Buka kembali
                                         </CardTitle>
                                     </CardHeader>
                                     <CardContent class="space-y-4">
-                                        <Textarea
-                                            v-model="reopenForm.reopen_note"
-                                            placeholder="Alasan membuka kembali periode"
-                                        />
+                                        <div class="space-y-2">
+                                            <label
+                                                for="reopen_note"
+                                                class="text-sm font-medium"
+                                                >Alasan membuka kembali periode
+                                                (wajib)</label
+                                            >
+                                            <Textarea
+                                                id="reopen_note"
+                                                v-model="reopenForm.reopen_note"
+                                                required
+                                                :aria-invalid="
+                                                    !!reopenForm.errors
+                                                        .reopen_note
+                                                "
+                                                aria-describedby="reopen_note-error"
+                                                @input="
+                                                    reopenForm.clearErrors(
+                                                        'reopen_note',
+                                                    )
+                                                "
+                                            />
+                                            <InputError
+                                                id="reopen_note-error"
+                                                role="alert"
+                                                :message="
+                                                    reopenForm.errors
+                                                        .reopen_note
+                                                "
+                                            />
+                                        </div>
                                         <Button
                                             variant="outline"
                                             @click="reopen"
-                                            :disabled="reopenForm.processing"
+                                            :disabled="processing"
                                         >
                                             Buka kembali periode
                                         </Button>
@@ -845,9 +951,10 @@ const { scopedUrl } = useOrganizationContext();
                                 <Button
                                     v-if="approval.can_submit"
                                     class="w-full justify-between"
+                                    :disabled="processing"
                                     @click="submitPeriod"
                                 >
-                                    Submit periode
+                                    Ajukan penutupan
                                     <ArrowRight class="h-4 w-4" />
                                 </Button>
                             </CardContent>
@@ -857,14 +964,15 @@ const { scopedUrl } = useOrganizationContext();
                             class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
                         >
                             <CardHeader>
-                                <CardTitle>Approval Log</CardTitle>
+                                <CardTitle>Riwayat persetujuan</CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <p
                                     v-if="auditLogs.length === 0"
                                     class="rounded-[18px] border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                                 >
-                                    Belum ada audit trail pada periode ini.
+                                    Belum ada riwayat aktivitas pada periode
+                                    ini.
                                 </p>
                                 <div v-else class="space-y-3">
                                     <div

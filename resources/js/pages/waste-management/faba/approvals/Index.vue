@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowRight,
     CalendarClock,
@@ -27,7 +27,7 @@ const props = defineProps<{
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Approval FABA',
+        title: 'Persetujuan FABA',
         href: wasteManagementRoutes.faba.approvals.index.url(),
     },
 ];
@@ -87,11 +87,14 @@ function applyFilters(): void {
     );
 }
 
+const submitForm = useForm({ year: 0, month: 0 });
+
 function submitPeriod(year: number, month: number): void {
-    router.post(scopedUrl(wasteManagementRoutes.faba.approvals.submit.url()), {
-        year,
-        month,
-    });
+    submitForm.year = year;
+    submitForm.month = month;
+    submitForm.post(
+        scopedUrl(wasteManagementRoutes.faba.approvals.submit.url()),
+    );
 }
 const { scopedUrl } = useOrganizationContext();
 </script>
@@ -99,16 +102,16 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Approval Bulanan FABA"
+        title="Persetujuan Bulanan FABA"
     >
-        <Head title="Approval Bulanan FABA" />
+        <Head title="Persetujuan Bulanan FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
                     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div class="space-y-4">
                             <div class="space-y-3">
-                                <Heading title="Approval Bulanan FABA" />
+                                <Heading title="Persetujuan Bulanan FABA" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -148,7 +151,7 @@ const { scopedUrl } = useOrganizationContext();
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-amber-700/80 uppercase"
                                             >
-                                                Siap Submit
+                                                Siap diajukan
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -174,7 +177,7 @@ const { scopedUrl } = useOrganizationContext();
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-rose-700/80 uppercase"
                                             >
-                                                Warning Aktif
+                                                Peringatan Aktif
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -195,28 +198,12 @@ const { scopedUrl } = useOrganizationContext();
                         <div
                             class="wm-surface-panel space-y-4 rounded-[28px] p-5"
                         >
-                            <div class="space-y-2">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Filter Snapshot
-                                </p>
-                                <p
-                                    class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
-                                >
-                                    Pilih tahun review
-                                </p>
-                                <p
-                                    class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Fokuskan approval ke periode aktif tanpa
-                                    kehilangan konteks submit dan warning.
-                                </p>
-                            </div>
-
                             <div class="grid gap-2">
-                                <Label>Tahun</Label>
+                                <Label for="approval-year"
+                                    >Tahun penutupan</Label
+                                >
                                 <Input
+                                    id="approval-year"
                                     v-model="filterForm.year"
                                     type="number"
                                     class="h-11 bg-white dark:bg-slate-950"
@@ -235,13 +222,14 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                 >
-                                    Progress
+                                    Progres
                                 </p>
                                 <p
                                     class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    {{ submittedPeriods }} periode sudah masuk
-                                    alur submit, approve, atau reject.
+                                    {{ submittedPeriods }} periode telah
+                                    diajukan, termasuk yang disetujui atau
+                                    ditolak.
                                 </p>
                             </div>
                         </div>
@@ -259,7 +247,7 @@ const { scopedUrl } = useOrganizationContext();
                             <h2
                                 class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                             >
-                                Queue Approval
+                                Antrean persetujuan
                             </h2>
                         </div>
                         <div class="wm-chip px-3 py-1.5 text-xs font-medium">
@@ -392,16 +380,14 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="item.recap.warnings.length > 0"
                                     class="mt-3 text-sm text-amber-700"
                                 >
-                                    {{ item.recap.warnings.length }} warning
-                                    perlu ditinjau sebelum periode ditutup
-                                    penuh.
+                                    {{ item.recap.warnings.length }} peringatan
+                                    perlu diperiksa sebelum penutupan.
                                 </p>
                                 <p
                                     v-else
                                     class="mt-3 text-sm text-slate-600 dark:text-slate-300"
                                 >
-                                    Tidak ada warning aktif pada snapshot
-                                    periode ini.
+                                    Tidak ada peringatan untuk periode ini.
                                 </p>
                             </div>
 
@@ -418,16 +404,17 @@ const { scopedUrl } = useOrganizationContext();
                                             ).url
                                         "
                                     >
-                                        Review Periode
+                                        Tinjau periode
                                     </Link>
                                 </Button>
                                 <Button
                                     v-if="item.can_submit"
                                     size="sm"
                                     class="bg-slate-950 text-white hover:bg-slate-800"
+                                    :disabled="submitForm.processing"
                                     @click="submitPeriod(item.year, item.month)"
                                 >
-                                    Submit
+                                    Ajukan
                                 </Button>
                             </div>
                         </article>

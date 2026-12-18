@@ -127,7 +127,7 @@ export const appNavigationItems: NavItem[] = [
                 permission: 'faba_utilization.view',
             },
             {
-                title: 'Adjustment / Koreksi',
+                title: 'Koreksi stok',
                 href: wasteManagementRoutes.faba.adjustments.index.url(),
                 icon: Sparkles,
                 permission: 'faba_adjustments.view',
@@ -139,7 +139,7 @@ export const appNavigationItems: NavItem[] = [
                 permission: 'faba_recaps.view',
             },
             {
-                title: 'Closing & Approval',
+                title: 'Persetujuan bulanan',
                 href: wasteManagementRoutes.faba.approvals.index.url(),
                 icon: ShieldCheck,
                 permission: 'faba_approvals.view',

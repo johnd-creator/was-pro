@@ -72,7 +72,7 @@ const ALL_MONTHS = '__all_months__';
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Stock Card FABA',
+        title: 'Kartu Stok FABA',
         href: wasteManagementRoutes.faba.recaps.stockCard.url(),
     },
 ];
@@ -109,9 +109,9 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Stock Card FABA"
+        title="Kartu Stok FABA"
     >
-        <Head title="Stock Card FABA" />
+        <Head title="Kartu Stok FABA" />
 
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
@@ -119,7 +119,7 @@ const { scopedUrl } = useOrganizationContext();
                     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div class="space-y-4">
                             <div class="space-y-3">
-                                <Heading title="Stock Card FABA" />
+                                <Heading title="Kartu Stok FABA" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -133,7 +133,7 @@ const { scopedUrl } = useOrganizationContext();
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                             >
-                                                Movement
+                                                Transaksi
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -210,12 +210,12 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                                 >
-                                    Filter Ledger
+                                    Filter kartu stok
                                 </p>
                                 <p
                                     class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                 >
-                                    Pilih snapshot stok
+                                    Pilih periode
                                 </p>
                             </div>
 
@@ -298,7 +298,7 @@ const { scopedUrl } = useOrganizationContext();
                             <div
                                 class="wm-surface-subtle rounded-[20px] px-4 py-3 text-sm text-slate-700 dark:text-slate-200"
                             >
-                                Total movement pada filter ini:
+                                Total transaksi pada filter ini:
                                 <span
                                     class="font-semibold text-slate-950 dark:text-slate-100"
                                     >{{ stockCard.summary.count }}</span
@@ -325,7 +325,7 @@ const { scopedUrl } = useOrganizationContext();
                         v-if="stockCard.rows.length === 0"
                         class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
                     >
-                        Belum ada movement untuk filter stock card saat ini.
+                        Tidak ada transaksi yang cocok dengan filter.
                     </div>
 
                     <div
@@ -339,13 +339,13 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                                 >
-                                    Ledger Movement
+                                    Mutasi stok
                                 </p>
                                 <p
                                     class="text-sm text-slate-600 dark:text-slate-300"
                                 >
-                                    Urutan transaksi dan saldo berjalan sesuai
-                                    snapshot aktif.
+                                    Transaksi dan saldo berjalan pada periode
+                                    terpilih.
                                 </p>
                             </div>
                             <div

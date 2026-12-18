@@ -56,7 +56,7 @@ const props = defineProps<{
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Adjustment FABA',
+        title: 'Koreksi Stok FABA',
         href: wasteManagementRoutes.faba.adjustments.index.url(),
     },
     {
@@ -89,9 +89,9 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Detail Adjustment FABA"
+        title="Detail Koreksi Stok FABA"
     >
-        <Head title="Detail Adjustment FABA" />
+        <Head title="Detail Koreksi Stok FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="mx-auto max-w-5xl space-y-4">
                 <section class="space-y-4">
@@ -130,7 +130,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-[11px] font-semibold tracking-[0.14em] text-orange-700/80 uppercase"
                                 >
-                                    Quantity
+                                    Jumlah
                                 </p>
                                 <p
                                     class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
@@ -334,7 +334,9 @@ const { scopedUrl } = useOrganizationContext();
                     class="rounded-[28px] border-slate-200/80 bg-white/90 shadow-[0_22px_45px_-32px_rgba(15,23,42,0.28)] dark:bg-slate-950/85"
                 >
                     <CardHeader
-                        ><CardTitle>Approval Transaksi</CardTitle></CardHeader
+                        ><CardTitle
+                            >Persetujuan transaksi</CardTitle
+                        ></CardHeader
                     >
                     <CardContent class="space-y-4">
                         <p

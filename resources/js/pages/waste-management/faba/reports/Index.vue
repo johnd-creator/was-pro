@@ -26,11 +26,7 @@ import {
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
-import {
-    formatFabaMaterial,
-    formatFabaMovementType,
-    getFabaDisplayWarnings,
-} from '@/lib/faba';
+import { formatFabaMaterial, getFabaDisplayWarnings } from '@/lib/faba';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -64,7 +60,6 @@ const props = defineProps<{
         year: number;
         month: number;
         material_type: string | null;
-        movement_type: string | null;
         vendor_id: string | null;
         internal_destination_id: string | null;
         purpose_id: string | null;
@@ -77,7 +72,6 @@ const props = defineProps<{
     resolvedFromLatestPeriod: boolean;
     options: {
         materials: string[];
-        movementTypes: string[];
         vendors: FabaVendor[];
         internalDestinations: OptionRef[];
         purposes: FabaPurpose[];
@@ -150,7 +144,6 @@ const form = reactive({
     year: props.filters.year,
     month: props.filters.month,
     material_type: props.filters.material_type ?? ALL,
-    movement_type: props.filters.movement_type ?? ALL,
     vendor_id: props.filters.vendor_id ?? ALL,
     internal_destination_id: props.filters.internal_destination_id ?? ALL,
     purpose_id: props.filters.purpose_id ?? ALL,
@@ -167,7 +160,6 @@ const normalizedFilters = computed(() => ({
     year: form.year,
     month: form.month,
     material_type: form.material_type === ALL ? null : form.material_type,
-    movement_type: form.movement_type === ALL ? null : form.movement_type,
     vendor_id: form.vendor_id === ALL ? null : form.vendor_id,
     internal_destination_id:
         form.internal_destination_id === ALL
@@ -176,38 +168,41 @@ const normalizedFilters = computed(() => ({
     purpose_id: form.purpose_id === ALL ? null : form.purpose_id,
 }));
 
+const filtersChanged = computed(() => {
+    const pending = normalizedFilters.value;
+    return (Object.keys(pending) as (keyof typeof pending)[]).some(
+        (key) => pending[key] !== props.filters[key],
+    );
+});
+
 const activePeriodLabel = computed(
     () =>
         props.availablePeriods.find(
             (item) =>
-                item.year === normalizedFilters.value.year &&
-                item.month === normalizedFilters.value.month,
+                item.year === props.filters.year &&
+                item.month === props.filters.month,
         )?.period_label ?? props.monthlyRecap.period_label,
 );
 
 const filterSummary = computed(() => {
     const labels = [
-        normalizedFilters.value.material_type
-            ? formatFabaMaterial(normalizedFilters.value.material_type)
+        props.filters.material_type
+            ? formatFabaMaterial(props.filters.material_type)
             : null,
-        normalizedFilters.value.movement_type
-            ? formatFabaMovementType(normalizedFilters.value.movement_type)
-            : null,
-        normalizedFilters.value.vendor_id
+
+        props.filters.vendor_id
             ? props.options.vendors.find(
-                  (item) => item.id === normalizedFilters.value.vendor_id,
+                  (item) => item.id === props.filters.vendor_id,
               )?.name
             : null,
-        normalizedFilters.value.internal_destination_id
+        props.filters.internal_destination_id
             ? props.options.internalDestinations.find(
-                  (item) =>
-                      item.id ===
-                      normalizedFilters.value.internal_destination_id,
+                  (item) => item.id === props.filters.internal_destination_id,
               )?.name
             : null,
-        normalizedFilters.value.purpose_id
+        props.filters.purpose_id
             ? props.options.purposes.find(
-                  (item) => item.id === normalizedFilters.value.purpose_id,
+                  (item) => item.id === props.filters.purpose_id,
               )?.name
             : null,
     ].filter(Boolean);
@@ -230,11 +225,9 @@ function download(url: string): void {
 }
 
 function analysisMatrixUrl(format: 'xlsx' | 'pdf'): string {
-    const params = new URLSearchParams();
-
-    params.set('year', String(normalizedFilters.value.year));
-
-    return `/waste-management/faba/reports/analysis-matrix.${format}?${params.toString()}`;
+    return wasteManagementRoutes.faba.reports.analysisMatrix[format].url({
+        query: { year: props.filters.year },
+    });
 }
 
 function applyFilters(): void {
@@ -321,7 +314,7 @@ function applyFilters(): void {
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-rose-700/80 uppercase"
                                             >
-                                                Warning Aktif
+                                                Peringatan Aktif
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -347,20 +340,9 @@ function applyFilters(): void {
                         >
                             <div class="space-y-2">
                                 <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Filter Ekspor
-                                </p>
-                                <p
                                     class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                 >
-                                    Susun konteks laporan
-                                </p>
-                                <p
-                                    class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Kunci tahun, bulan, dan segmen agar export
-                                    yang keluar sesuai snapshot analisis Anda.
+                                    Filter laporan
                                 </p>
                             </div>
 
@@ -402,7 +384,7 @@ function applyFilters(): void {
                                     </p>
                                 </div>
                                 <div class="grid gap-2">
-                                    <Label>Material</Label>
+                                    <Label>Material kartu stok</Label>
                                     <Select v-model="form.material_type">
                                         <SelectTrigger
                                             class="h-11 bg-white dark:bg-slate-950"
@@ -423,30 +405,7 @@ function applyFilters(): void {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div class="grid gap-2">
-                                    <Label>Tipe transaksi</Label>
-                                    <Select v-model="form.movement_type">
-                                        <SelectTrigger
-                                            class="h-11 bg-white dark:bg-slate-950"
-                                            ><SelectValue
-                                                placeholder="Semua transaksi"
-                                        /></SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem :value="ALL"
-                                                >Semua transaksi</SelectItem
-                                            >
-                                            <SelectItem
-                                                v-for="item in options.movementTypes"
-                                                :key="item"
-                                                :value="item"
-                                            >
-                                                {{
-                                                    formatFabaMovementType(item)
-                                                }}
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+
                                 <div class="grid gap-2">
                                     <Label>Vendor</Label>
                                     <Select v-model="form.vendor_id">
@@ -523,9 +482,17 @@ function applyFilters(): void {
                                 class="w-full justify-between"
                                 @click="applyFilters"
                             >
-                                Terapkan Filter
+                                Terapkan filter
                                 <ArrowRight class="h-4 w-4" />
                             </Button>
+                            <p
+                                v-if="filtersChanged"
+                                role="status"
+                                class="text-sm text-amber-800 dark:text-amber-300"
+                            >
+                                Filter belum diterapkan. Ringkasan dan ekspor
+                                masih mengikuti filter sebelumnya.
+                            </p>
 
                             <div class="wm-surface-subtle rounded-[22px] p-4">
                                 <p
@@ -547,8 +514,7 @@ function applyFilters(): void {
                     v-if="resolvedFromLatestPeriod"
                     class="rounded-[24px] border border-cyan-200/80 bg-cyan-50/85 px-5 py-4 text-sm text-cyan-950 shadow-sm shadow-cyan-100/60"
                 >
-                    Snapshot default diarahkan ke periode terakhir yang memiliki
-                    movement agar panel laporan langsung menampilkan data aktif.
+                    Menampilkan periode terakhir dengan transaksi FABA.
                 </div>
 
                 <section class="space-y-4">
@@ -562,7 +528,7 @@ function applyFilters(): void {
                             <h2
                                 class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                             >
-                                Export Snapshot dan Rekap
+                                Ekspor laporan dan rekap
                             </h2>
                         </div>
                         <div class="wm-chip px-3 py-1.5 text-xs font-medium">
@@ -579,7 +545,7 @@ function applyFilters(): void {
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.16em] text-cyan-700/75 uppercase"
                                     >
-                                        Snapshot Bulanan
+                                        Ringkasan Bulanan
                                     </p>
                                     <h3
                                         class="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -589,9 +555,8 @@ function applyFilters(): void {
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Ringkasan bulan aktif untuk produksi,
-                                        pemanfaatan, saldo akhir, dan warning
-                                        operasional.
+                                        Produksi, pemanfaatan, dan saldo akhir
+                                        bulan terpilih.
                                     </p>
                                 </div>
                                 <div
@@ -665,7 +630,7 @@ function applyFilters(): void {
                                     v-if="visibleWarnings.length === 0"
                                     class="rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-1 text-[11px] font-medium text-emerald-800"
                                 >
-                                    Tidak ada warning snapshot
+                                    Tidak ada peringatan
                                 </span>
                             </div>
 
@@ -793,9 +758,8 @@ function applyFilters(): void {
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Akumulasi per tahun untuk produksi,
-                                        pemanfaatan, dan snapshot saldo akhir
-                                        terbaru.
+                                        Total produksi dan pemanfaatan tahunan
+                                        beserta saldo akhir terakhir.
                                     </p>
                                 </div>
                                 <div
@@ -879,7 +843,8 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.yearly.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                     },
                                                 },
                                             ),
@@ -896,7 +861,8 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.yearly.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                     },
                                                 },
                                             ),
@@ -922,7 +888,7 @@ function applyFilters(): void {
                             <h2
                                 class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                             >
-                                Analysis Matrix dan kapasitas TPS
+                                Analisis pemanfaatan dan kapasitas TPS
                             </h2>
                         </div>
                         <div class="wm-chip px-3 py-1.5 text-xs font-medium">
@@ -939,7 +905,7 @@ function applyFilters(): void {
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.16em] text-amber-700/75 uppercase"
                                     >
-                                        Analysis Matrix
+                                        Analisis pemanfaatan
                                     </p>
                                     <h3
                                         class="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -1078,7 +1044,7 @@ function applyFilters(): void {
                                     <h3
                                         class="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                     >
-                                        Snapshot utilisasi penyimpanan
+                                        Pemakaian kapasitas TPS
                                     </h3>
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
@@ -1212,9 +1178,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.vendors.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         vendor_id:
-                                                            normalizedFilters.vendor_id,
+                                                            props.filters
+                                                                .vendor_id,
                                                     },
                                                 },
                                             ),
@@ -1231,9 +1199,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.vendors.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         vendor_id:
-                                                            normalizedFilters.vendor_id,
+                                                            props.filters
+                                                                .vendor_id,
                                                     },
                                                 },
                                             ),
@@ -1281,9 +1251,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.internalDestinations.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         internal_destination_id:
-                                                            normalizedFilters.internal_destination_id,
+                                                            props.filters
+                                                                .internal_destination_id,
                                                     },
                                                 },
                                             ),
@@ -1300,9 +1272,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.internalDestinations.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         internal_destination_id:
-                                                            normalizedFilters.internal_destination_id,
+                                                            props.filters
+                                                                .internal_destination_id,
                                                     },
                                                 },
                                             ),
@@ -1348,9 +1322,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.purposes.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         purpose_id:
-                                                            normalizedFilters.purpose_id,
+                                                            props.filters
+                                                                .purpose_id,
                                                     },
                                                 },
                                             ),
@@ -1367,9 +1343,11 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.purposes.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
+                                                        year: props.filters
+                                                            .year,
                                                         purpose_id:
-                                                            normalizedFilters.purpose_id,
+                                                            props.filters
+                                                                .purpose_id,
                                                     },
                                                 },
                                             ),
@@ -1395,7 +1373,7 @@ function applyFilters(): void {
                             <h2
                                 class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                             >
-                                Stock card dan anomaly
+                                Kartu stok dan temuan
                             </h2>
                         </div>
                         <div class="wm-chip px-3 py-1.5 text-xs font-medium">
@@ -1417,13 +1395,13 @@ function applyFilters(): void {
                                     <h3
                                         class="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                     >
-                                        Stock Card
+                                        Kartu stok
                                     </h3>
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Tampilkan movement dan saldo berjalan
-                                        untuk audit material per periode.
+                                        Transaksi dan saldo berjalan per
+                                        material.
                                     </p>
                                 </div>
                                 <div
@@ -1440,7 +1418,7 @@ function applyFilters(): void {
                                     <p
                                         class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                     >
-                                        Movement
+                                        Transaksi
                                     </p>
                                     <p
                                         class="mt-2 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -1474,10 +1452,13 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.stockCard.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
-                                                        month: normalizedFilters.month,
+                                                        year: props.filters
+                                                            .year,
+                                                        month: props.filters
+                                                            .month,
                                                         material_type:
-                                                            normalizedFilters.material_type,
+                                                            props.filters
+                                                                .material_type,
                                                     },
                                                 },
                                             ),
@@ -1494,10 +1475,13 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.stockCard.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
-                                                        month: normalizedFilters.month,
+                                                        year: props.filters
+                                                            .year,
+                                                        month: props.filters
+                                                            .month,
                                                         material_type:
-                                                            normalizedFilters.material_type,
+                                                            props.filters
+                                                                .material_type,
                                                     },
                                                 },
                                             ),
@@ -1518,7 +1502,7 @@ function applyFilters(): void {
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.16em] text-rose-700/75 uppercase"
                                     >
-                                        Audit Warning
+                                        Audit Peringatan
                                     </p>
                                     <h3
                                         class="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -1528,9 +1512,7 @@ function applyFilters(): void {
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Rekap item yang perlu ditinjau ulang
-                                        sebelum laporan atau penutupan dipakai
-                                        untuk keputusan.
+                                        Periksa temuan sebelum menutup periode.
                                     </p>
                                 </div>
                                 <div
@@ -1582,8 +1564,10 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.anomalies.xlsx.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
-                                                        month: normalizedFilters.month,
+                                                        year: props.filters
+                                                            .year,
+                                                        month: props.filters
+                                                            .month,
                                                     },
                                                 },
                                             ),
@@ -1600,8 +1584,10 @@ function applyFilters(): void {
                                             wasteManagementRoutes.faba.reports.anomalies.pdf.url(
                                                 {
                                                     query: {
-                                                        year: normalizedFilters.year,
-                                                        month: normalizedFilters.month,
+                                                        year: props.filters
+                                                            .year,
+                                                        month: props.filters
+                                                            .month,
                                                     },
                                                 },
                                             ),

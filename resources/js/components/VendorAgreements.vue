@@ -121,7 +121,8 @@ function submit() {
             MoU yang sudah tercatat.
         </p>
         <p v-if="!ready" class="mt-4 text-sm">
-            Fitur MoU menunggu penyiapan database. Data vendor tetap tersedia.
+            MoU belum tersedia untuk organisasi ini. Hubungi administrator untuk
+            mengaktifkannya.
         </p>
         <p
             v-else-if="!agreements.length"

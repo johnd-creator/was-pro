@@ -10,7 +10,6 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import RolesController from '@/actions/App/Http/Controllers/Admin/RolesController';
-import Heading from '@/components/Heading.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +22,7 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
+import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
@@ -265,23 +265,11 @@ function formatModuleName(module: string): string {
                     <AlertDescription>{{ errorMessage }}</AlertDescription>
                 </Alert>
 
-                <section
-                    class="wm-surface-hero overflow-hidden rounded-[30px] to-amber-50/20 dark:to-amber-950/18"
-                >
-                    <div
-                        class="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:p-6"
-                    >
+                <section class="space-y-4">
+                    <div class="space-y-4">
                         <div class="space-y-5">
                             <div class="space-y-3">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-amber-700/70 uppercase"
-                                >
-                                    Permission Matrix
-                                </p>
-                                <Heading
-                                    title="Akses Peran"
-                                    description="Tinjau dan perbarui hak akses lintas modul dengan layout matriks yang lebih jelas untuk audit perubahan."
-                                />
+                                <Heading title="Akses Peran" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -319,7 +307,7 @@ function formatModuleName(module: string): string {
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700/80 uppercase"
                                     >
-                                        Permission
+                                        Hak akses
                                     </p>
                                     <p
                                         class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -327,24 +315,6 @@ function formatModuleName(module: string): string {
                                         {{ permissions.length }}
                                     </p>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div
-                            class="wm-surface-panel space-y-3 rounded-[28px] p-5"
-                        >
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Mode kerja
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Audit per peran, cek perubahan, lalu simpan
-                                    hanya jika konfigurasi sudah final.
-                                </p>
                             </div>
                         </div>
                     </div>

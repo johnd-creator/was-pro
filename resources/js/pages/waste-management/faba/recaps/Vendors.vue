@@ -192,7 +192,7 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                 >
-                                    Pilih horizon audit
+                                    Pilih tahun
                                 </p>
                             </div>
                             <div class="grid gap-4">

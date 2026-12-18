@@ -55,3 +55,49 @@ test('mobile header filters have a separate full-width row and actions cannot sh
     assert.match(header, /@update:model-value="selectOrganization"/);
     assert.match(header, /@click="selectMonth\(month.value\)"/);
 });
+
+test('admin headers omit interface commentary and retain a page title', () => {
+    for (const page of ['Organizations', 'Users', 'Roles']) {
+        const source = read('../admin/' + page + '.vue');
+        assert.match(source, /<Heading[^>]+title=/);
+        assert.doesNotMatch(source, /wm-surface-hero|registry yang lebih rapi|mudah dipindai|layout matriks|Mode kerja/i);
+    }
+});
+
+test('transaction search matches visible labels and preserves vendor and note searches', async () => {
+    const { matchesFabaTransaction } = await import('../../resources/js/lib/faba.ts');
+    const entry = {
+        display_number: 'FB-42',
+        material_type: 'fly_ash',
+        movement_type: 'adjustment_in',
+        approval_status: 'pending_approval',
+    };
+    for (const keyword of [' FB-42 ', 'fly ash', 'Koreksi masuk', 'MENUNGGU PERSETUJUAN', 'fly_ash', '  ']) {
+        assert.equal(matchesFabaTransaction(entry, keyword), true, keyword);
+    }
+    assert.equal(matchesFabaTransaction(entry, 'mitra', null, 'PT Mitra'), true);
+    assert.equal(matchesFabaTransaction(entry, 'selisih', 'Selisih stok'), true);
+    assert.equal(matchesFabaTransaction(entry, 'disetujui'), false);
+    for (const module of ['production', 'utilization', 'adjustments']) {
+        const source = read('faba/' + module + '/Index.vue');
+        assert.ok(source.includes("hasPermission('faba_" + module + ".create')"));
+        assert.match(source, /@click="resetFilters"/);
+        assert.match(source, /matchesFabaTransaction\(/);
+        assert.doesNotMatch(source, /ritme review|Snapshot transaksi|Masuk Workflow/);
+    }
+    assert.match(read('faba/production/Index.vue'), /entry.approval_status === 'pending_approval'/);
+});
+
+test('report downloads use applied filters and monthly decisions expose required notes', () => {
+    const source = read('faba/reports/Index.vue');
+    const template = source.split('<template>')[1];
+    assert.doesNotMatch(template, /normalizedFilters|form\.movement_type/);
+    assert.match(template, /v-if="filtersChanged"/);
+    assert.match(source, /analysisMatrix\[format\].url\([\s\S]*?year: props.filters.year/);
+    const review = read('faba/approvals/Review.vue');
+    for (const field of ['rejection_note', 'reopen_note']) {
+        assert.ok(review.includes(field + '.trim()'));
+        assert.ok(review.replace(/\s+/g, '').includes('errors.' + field));
+    }
+    assert.equal(review.match(/:disabled="processing"/g)?.length, 4);
+});

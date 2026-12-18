@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import {
-    CalendarClock,
-    FilePenLine,
-    FileText,
-    Layers3,
-    Save,
-} from 'lucide-vue-next';
+import { FilePenLine, Layers3, Save } from 'lucide-vue-next';
 import { computed, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -94,7 +88,7 @@ const { scopedUrl } = useOrganizationContext();
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="mx-auto max-w-5xl space-y-4">
                 <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div class="space-y-4">
                         <div class="space-y-4">
                             <Heading title="Edit Produksi FABA" />
 
@@ -143,53 +137,6 @@ const { scopedUrl } = useOrganizationContext();
                                 </div>
                             </div>
                         </div>
-
-                        <div
-                            class="wm-surface-panel space-y-4 rounded-[28px] p-5"
-                        >
-                            <div class="space-y-2">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Panduan Revisi
-                                </p>
-                                <p
-                                    class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
-                                >
-                                    Hal yang perlu dicek
-                                </p>
-                            </div>
-                            <div class="space-y-3">
-                                <div
-                                    class="flex items-start gap-3 rounded-[18px] border border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:bg-slate-900/70"
-                                >
-                                    <CalendarClock
-                                        class="mt-0.5 h-4 w-4 text-slate-500 dark:text-slate-400"
-                                    />
-                                    <p
-                                        class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Pastikan tanggal transaksi tidak
-                                        bergeser dari periode yang ingin
-                                        direkap.
-                                    </p>
-                                </div>
-                                <div
-                                    class="flex items-start gap-3 rounded-[18px] border border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:bg-slate-900/70"
-                                >
-                                    <FileText
-                                        class="mt-0.5 h-4 w-4 text-slate-500 dark:text-slate-400"
-                                    />
-                                    <p
-                                        class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Perubahan catatan sebaiknya menjelaskan
-                                        alasan revisi agar jejak audit tetap
-                                        kuat.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </section>
 
@@ -223,7 +170,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
                                                     Perbarui tanggal, material,
-                                                    dan tipe movement.
+                                                    dan jenis transaksi.
                                                 </p>
                                             </div>
                                         </div>
@@ -281,7 +228,9 @@ const { scopedUrl } = useOrganizationContext();
                                                     />
                                                 </div>
                                                 <div class="grid gap-2">
-                                                    <Label>Tipe movement</Label>
+                                                    <Label
+                                                        >Jenis transaksi</Label
+                                                    >
                                                     <Select
                                                         v-model="
                                                             form.movement_type
@@ -333,9 +282,8 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
-                                                    Sesuaikan quantity dan
-                                                    catatan bila ada koreksi
-                                                    operasional.
+                                                    Perbarui jumlah produksi dan
+                                                    catatan.
                                                 </p>
                                             </div>
                                         </div>
@@ -403,7 +351,7 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                         >
-                                            Preview Revisi
+                                            Pratinjau perubahan
                                         </p>
                                         <div class="mt-4 space-y-3">
                                             <div
@@ -426,7 +374,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Movement
+                                                    Transaksi
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
@@ -440,7 +388,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Quantity
+                                                    Jumlah
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"

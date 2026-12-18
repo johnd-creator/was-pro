@@ -12,7 +12,6 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import OrganizationsController from '@/actions/App/Http/Controllers/Admin/OrganizationsController';
-import Heading from '@/components/Heading.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +44,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
@@ -194,23 +194,13 @@ function executeDelete() {
                     <AlertDescription>{{ flash.error }}</AlertDescription>
                 </Alert>
 
-                <section
-                    class="wm-surface-hero overflow-hidden rounded-[30px] to-cyan-50/20 dark:to-cyan-950/18"
-                >
+                <section class="space-y-4">
                     <div
-                        class="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:p-6"
+                        class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-center"
                     >
                         <div class="space-y-5">
                             <div class="space-y-3">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-cyan-700/70 uppercase"
-                                >
-                                    Tenant Registry
-                                </p>
-                                <Heading
-                                    title="Organisasi"
-                                    description="Kelola organisasi, schema tenant, dan status operasional dari satu registry yang lebih rapi."
-                                />
+                                <Heading title="Organisasi" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -274,7 +264,7 @@ function executeDelete() {
                                             <p
                                                 class="text-[11px] font-semibold tracking-[0.14em] text-violet-700/80 uppercase"
                                             >
-                                                Tenant Schema
+                                                Skema organisasi
                                             </p>
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -292,9 +282,7 @@ function executeDelete() {
                             </div>
                         </div>
 
-                        <div
-                            class="wm-surface-panel space-y-3 rounded-[28px] p-5"
-                        >
+                        <div class="space-y-3">
                             <Button
                                 class="w-full justify-between"
                                 @click="openCreateSheet"
@@ -302,20 +290,6 @@ function executeDelete() {
                                 <span>Tambah organisasi</span>
                                 <Plus class="h-4 w-4" />
                             </Button>
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Catatan
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Perubahan organisasi memengaruhi tenant
-                                    schema, kontak, dan status operasional
-                                    lintas aplikasi.
-                                </p>
-                            </div>
                         </div>
                     </div>
                 </section>
@@ -330,13 +304,7 @@ function executeDelete() {
                             <p
                                 class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
                             >
-                                Registry Organisasi
-                            </p>
-                            <p
-                                class="text-sm text-slate-600 dark:text-slate-300"
-                            >
-                                Daftar tenant, schema, kontak, dan status
-                                organisasi.
+                                Daftar organisasi
                             </p>
                         </div>
                         <div

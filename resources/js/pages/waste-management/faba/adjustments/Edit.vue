@@ -49,7 +49,7 @@ const props = defineProps<{
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Adjustment FABA',
+        title: 'Koreksi Stok FABA',
         href: wasteManagementRoutes.faba.adjustments.index.url(),
     },
     {
@@ -81,15 +81,15 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Edit Adjustment FABA"
+        title="Edit Koreksi Stok FABA"
     >
-        <Head title="Edit Adjustment FABA" />
+        <Head title="Edit Koreksi Stok FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="mx-auto max-w-5xl space-y-4">
                 <section class="space-y-4">
                     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <div class="space-y-4">
-                            <Heading title="Edit Adjustment FABA" />
+                            <Heading title="Edit Koreksi Stok FABA" />
                         </div>
                         <div
                             class="wm-surface-panel space-y-3 rounded-[28px] p-5"
@@ -103,8 +103,8 @@ const { scopedUrl } = useOrganizationContext();
                                 <p
                                     class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                 >
-                                    Pastikan alasan koreksi ikut diperbarui jika
-                                    quantity atau tipe movement berubah.
+                                    Perbarui alasan jika jumlah atau jenis
+                                    koreksi berubah.
                                 </p>
                             </div>
                         </div>
@@ -141,7 +141,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
                                                     Perbarui tanggal, material,
-                                                    dan tipe adjustment.
+                                                    dan jenis koreksi.
                                                 </p>
                                             </div>
                                         </div>
@@ -200,9 +200,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     />
                                                 </div>
                                                 <div class="grid gap-2">
-                                                    <Label
-                                                        >Tipe adjustment</Label
-                                                    >
+                                                    <Label>Jenis koreksi</Label>
                                                     <Select
                                                         v-model="
                                                             form.movement_type
@@ -380,7 +378,7 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                         >
-                                            Preview Revisi
+                                            Pratinjau perubahan
                                         </p>
                                         <div class="mt-4 space-y-3">
                                             <div
@@ -403,7 +401,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Quantity
+                                                    Jumlah
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"

@@ -384,7 +384,7 @@ const { scopedUrl } = useOrganizationContext();
                     "
                     class="border-blue-200 bg-blue-50 text-blue-900"
                 >
-                    <AlertTitle>Periode default disesuaikan</AlertTitle>
+                    <AlertTitle>Periode transaksi terakhir</AlertTitle>
                     <AlertDescription>
                         Halaman otomatis menampilkan periode terakhir yang
                         memiliki transaksi FABA, yaitu
@@ -520,7 +520,7 @@ const { scopedUrl } = useOrganizationContext();
                         <p
                             class="text-lg font-semibold text-slate-950 dark:text-slate-100"
                         >
-                            Periode belum memiliki movement
+                            Periode belum memiliki transaksi
                         </p>
                         <p
                             class="max-w-xl text-sm text-slate-500 dark:text-slate-400"
@@ -662,7 +662,7 @@ const { scopedUrl } = useOrganizationContext();
                         >
                             <CardHeader>
                                 <CardTitle class="text-lg tracking-tight"
-                                    >Purpose / Use-case</CardTitle
+                                    >Peruntukan</CardTitle
                                 >
                             </CardHeader>
                             <CardContent class="space-y-3">
@@ -670,8 +670,8 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="detail.purpose_breakdown.length === 0"
                                     class="rounded-[18px] border border-dashed border-slate-200 bg-white/80 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                                 >
-                                    Belum ada purpose yang dicatat pada periode
-                                    ini.
+                                    Belum ada peruntukan yang dicatat pada
+                                    periode ini.
                                 </p>
                                 <div
                                     v-for="item in detail.purpose_breakdown"
@@ -697,7 +697,7 @@ const { scopedUrl } = useOrganizationContext();
                         >
                             <CardHeader>
                                 <CardTitle class="text-lg tracking-tight"
-                                    >Stock Ledger</CardTitle
+                                    >Kartu stok</CardTitle
                                 >
                             </CardHeader>
                             <CardContent class="space-y-3">
@@ -705,7 +705,7 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="detail.movements.length === 0"
                                     class="rounded-[18px] border border-dashed border-slate-200 bg-white/80 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                                 >
-                                    Belum ada movement ledger pada periode ini.
+                                    Belum ada transaksi pada periode ini.
                                 </p>
                                 <div
                                     v-for="item in detail.movements"
@@ -774,7 +774,8 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="detail.audit_logs.length === 0"
                                     class="rounded-[18px] border border-dashed border-slate-200 bg-white/80 px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
                                 >
-                                    Belum ada audit trail pada periode ini.
+                                    Belum ada riwayat aktivitas pada periode
+                                    ini.
                                 </p>
                                 <div
                                     v-for="item in detail.audit_logs"

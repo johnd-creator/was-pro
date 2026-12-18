@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import {
-    ArrowLeftRight,
-    Building2,
-    CalendarClock,
-    FileText,
-    Save,
-    ShieldCheck,
-} from 'lucide-vue-next';
+import { Building2, CalendarClock, FileText, Save } from 'lucide-vue-next';
 import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -131,7 +124,7 @@ const { scopedUrl } = useOrganizationContext();
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="mx-auto max-w-5xl space-y-4">
                 <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div class="space-y-4">
                         <div class="space-y-4">
                             <Heading title="Tambah Pemanfaatan FABA" />
 
@@ -186,52 +179,6 @@ const { scopedUrl } = useOrganizationContext();
                                 </div>
                             </div>
                         </div>
-
-                        <div
-                            class="wm-surface-panel space-y-4 rounded-[28px] p-5"
-                        >
-                            <div class="space-y-2">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Panduan Cepat
-                                </p>
-                                <p
-                                    class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
-                                >
-                                    Jalur validasi
-                                </p>
-                            </div>
-                            <div class="space-y-3">
-                                <div
-                                    class="flex items-start gap-3 rounded-[18px] border border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:bg-slate-900/70"
-                                >
-                                    <ArrowLeftRight
-                                        class="mt-0.5 h-4 w-4 text-slate-500 dark:text-slate-400"
-                                    />
-                                    <p
-                                        class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Pilih jalur internal atau eksternal
-                                        lebih dulu agar requirement field ikut
-                                        tepat.
-                                    </p>
-                                </div>
-                                <div
-                                    class="flex items-start gap-3 rounded-[18px] border border-slate-200/80 bg-slate-50/80 px-4 py-3 dark:bg-slate-900/70"
-                                >
-                                    <ShieldCheck
-                                        class="mt-0.5 h-4 w-4 text-slate-500 dark:text-slate-400"
-                                    />
-                                    <p
-                                        class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Dokumen vendor wajib bila transaksi
-                                        mengarah ke pemanfaatan eksternal.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </section>
 
@@ -261,7 +208,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm font-semibold text-slate-950 dark:text-slate-100"
                                                 >
-                                                    Identitas Movement
+                                                    Identitas Transaksi
                                                 </p>
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
@@ -383,8 +330,9 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
-                                                    Pilih tujuan atau vendor
-                                                    lalu isi quantity movement.
+                                                    Pilih tujuan atau vendor,
+                                                    lalu masukkan jumlah dalam
+                                                    ton.
                                                 </p>
                                             </div>
                                         </div>
@@ -529,10 +477,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     </p>
                                                 </div>
                                                 <div class="grid gap-2">
-                                                    <Label
-                                                        >Use-case /
-                                                        purpose</Label
-                                                    >
+                                                    <Label>Peruntukan</Label>
                                                     <Select
                                                         v-model="
                                                             form.purpose_id
@@ -596,8 +541,8 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-slate-500 dark:text-slate-400"
                                                 >
-                                                    Lengkapi metadata dokumen
-                                                    terutama untuk jalur
+                                                    Nomor dan tanggal dokumen
+                                                    wajib untuk pemanfaatan
                                                     eksternal.
                                                 </p>
                                             </div>
@@ -702,7 +647,7 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                         >
-                                            Preview
+                                            Pratinjau
                                         </p>
                                         <div class="mt-4 space-y-3">
                                             <div
@@ -758,7 +703,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
                                                 >
-                                                    Quantity
+                                                    Jumlah
                                                 </p>
                                                 <p
                                                     class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"

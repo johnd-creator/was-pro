@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { Plus, Search, Wrench } from 'lucide-vue-next';
+import { Plus, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Badge } from '@/components/ui/badge';
@@ -23,12 +23,14 @@ import {
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
     formatFabaMaterial,
     formatFabaMovementType,
     formatFabaStatus,
+    matchesFabaTransaction,
 } from '@/lib/faba';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
@@ -50,25 +52,34 @@ const props = defineProps<{
     filters: { materials: string[]; movementTypes: string[] };
 }>();
 
+const { hasPermission } = usePermissions();
 const search = ref('');
 const material = ref('all');
 const movementType = ref('all');
 
+const hasFilters = computed(
+    () =>
+        search.value !== '' ||
+        movementType.value !== 'all' ||
+        material.value !== 'all',
+);
+function resetFilters(): void {
+    search.value = '';
+    movementType.value = 'all';
+    material.value = 'all';
+}
+
 const breadcrumbItems: BreadcrumbItem[] = [
     {
-        title: 'Adjustment FABA',
+        title: 'Koreksi Stok FABA',
         href: wasteManagementRoutes.faba.adjustments.index.url(),
     },
 ];
 
 const filteredEntries = computed(() =>
     props.entries.filter((entry) => {
-        const query = search.value.toLowerCase();
-
         return (
-            (query.length === 0 ||
-                entry.display_number.toLowerCase().includes(query) ||
-                entry.note?.toLowerCase().includes(query)) &&
+            matchesFabaTransaction(entry, search.value, entry.note) &&
             (material.value === 'all' ||
                 entry.material_type === material.value) &&
             (movementType.value === 'all' ||
@@ -89,16 +100,23 @@ const { scopedUrl } = useOrganizationContext();
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Adjustment FABA"
+        title="Koreksi Stok FABA"
     >
-        <Head title="Adjustment FABA" />
+        <Head title="Koreksi Stok FABA" />
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div
+                        class="grid gap-4"
+                        :class="{
+                            'lg:grid-cols-[minmax(0,1fr)_260px]': hasPermission(
+                                'faba_adjustments.create',
+                            ),
+                        }"
+                    >
                         <div class="space-y-4">
                             <div class="space-y-3">
-                                <Heading title="Adjustment / Koreksi" />
+                                <Heading title="Koreksi stok" />
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-3">
@@ -108,7 +126,7 @@ const { scopedUrl } = useOrganizationContext();
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                     >
-                                        Total Entry
+                                        Jumlah transaksi
                                     </p>
                                     <p
                                         class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -122,7 +140,7 @@ const { scopedUrl } = useOrganizationContext();
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-orange-700/80 uppercase"
                                     >
-                                        Volume
+                                        Total koreksi masuk dan keluar
                                     </p>
                                     <p
                                         class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
@@ -141,19 +159,27 @@ const { scopedUrl } = useOrganizationContext();
                                     <p
                                         class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
                                     >
-                                        Material Aktif
+                                        Jenis material
                                     </p>
                                     <p
                                         class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                     >
-                                        {{ filters.materials.length }}
+                                        {{
+                                            new Set(
+                                                filteredEntries.map(
+                                                    (entry) =>
+                                                        entry.material_type,
+                                                ),
+                                            ).size
+                                        }}
                                     </p>
                                 </div>
                             </div>
                         </div>
 
                         <div
-                            class="wm-surface-panel space-y-3 rounded-[28px] p-5"
+                            v-if="hasPermission('faba_adjustments.create')"
+                            class="flex flex-col justify-center gap-2"
                         >
                             <Button
                                 class="w-full justify-between"
@@ -165,23 +191,9 @@ const { scopedUrl } = useOrganizationContext();
                                     )
                                 "
                             >
-                                Tambah adjustment
+                                Tambah koreksi
                                 <Plus class="h-4 w-4" />
                             </Button>
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Kontrol
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Adjustment sebaiknya dipakai untuk koreksi
-                                    yang benar-benar perlu, lalu tetap
-                                    ditelusuri lewat histori approval.
-                                </p>
-                            </div>
                         </div>
                     </div>
                 </section>
@@ -196,12 +208,16 @@ const { scopedUrl } = useOrganizationContext();
                             />
                             <Input
                                 v-model="search"
+                                type="search"
+                                aria-label="Cari transaksi"
                                 class="h-11 pl-9"
                                 placeholder="Cari nomor atau catatan"
                             />
                         </div>
                         <Select v-model="material">
-                            <SelectTrigger class="h-11"
+                            <SelectTrigger
+                                aria-label="Material"
+                                class="h-11 w-full"
                                 ><SelectValue placeholder="Semua material"
                             /></SelectTrigger>
                             <SelectContent>
@@ -217,9 +233,10 @@ const { scopedUrl } = useOrganizationContext();
                             </SelectContent>
                         </Select>
                         <Select v-model="movementType">
-                            <SelectTrigger class="h-11"
-                                ><SelectValue
-                                    placeholder="Semua tipe adjustment"
+                            <SelectTrigger
+                                aria-label="Jenis transaksi"
+                                class="h-11 w-full"
+                                ><SelectValue placeholder="Semua jenis koreksi"
                             /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">Semua tipe</SelectItem>
@@ -236,10 +253,29 @@ const { scopedUrl } = useOrganizationContext();
                     </div>
 
                     <div
+                        class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+                    >
+                        <span role="status"
+                            >{{ filteredEntries.length }} dari
+                            {{ entries.length }} transaksi</span
+                        >
+                        <Button
+                            v-if="hasFilters"
+                            variant="outline"
+                            size="sm"
+                            @click="resetFilters"
+                            >Hapus filter</Button
+                        >
+                    </div>
+                    <div
                         v-if="filteredEntries.length === 0"
                         class="rounded-[26px] border border-dashed border-slate-200 bg-white/80 px-6 py-12 text-center text-sm text-slate-500 shadow-sm dark:text-slate-400"
                     >
-                        Belum ada adjustment yang cocok dengan filter saat ini.
+                        {{
+                            entries.length
+                                ? 'Tidak ada transaksi yang cocok. Ubah atau hapus filter.'
+                                : 'Belum ada transaksi.'
+                        }}
                     </div>
 
                     <div
@@ -255,18 +291,6 @@ const { scopedUrl } = useOrganizationContext();
                                 >
                                     Daftar Koreksi
                                 </p>
-                                <p
-                                    class="text-sm text-slate-600 dark:text-slate-300"
-                                >
-                                    Snapshot koreksi stock movement yang sedang
-                                    tampil.
-                                </p>
-                            </div>
-                            <div
-                                class="rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
-                            >
-                                <Wrench class="mr-1 inline h-3.5 w-3.5" />
-                                {{ filteredEntries.length }} entry
                             </div>
                         </div>
 
