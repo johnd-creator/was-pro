@@ -15,7 +15,7 @@ class WasteHaulingPlan extends Model
         \App\Concerns\RestoresOperationalWrites::restore insteadof SoftDeletes;
     }
 
-    protected $fillable = ['waste_record_id', 'planned_date', 'quantity', 'unit', 'notes', 'status', 'created_by', 'submitted_by', 'submitted_at', 'approved_by', 'approved_at', 'approval_notes', 'rejection_reason', 'closed_by', 'closed_at', 'closure_reason'];
+    protected $fillable = ['group_number', 'waste_record_id', 'planned_date', 'quantity', 'unit', 'notes', 'status', 'created_by', 'submitted_by', 'submitted_at', 'approved_by', 'approved_at', 'approval_notes', 'rejection_reason', 'closed_by', 'closed_at', 'closure_reason'];
 
     protected function casts(): array
     {
@@ -54,7 +54,7 @@ class WasteHaulingPlan extends Model
 
     public function canBeClosed(): bool
     {
-        return $this->status === 'approved';
+        return $this->status === 'approved' && $this->schedule_decision !== 'pending';
     }
 
     public function approve(string $actor, ?string $notes = null): bool

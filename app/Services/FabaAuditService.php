@@ -26,7 +26,7 @@ class FabaAuditService
             'year' => $year,
             'month' => $month,
             'summary' => $summary,
-            'details' => $details,
+            'details' => [...$details, ...ActivityHistory::actor($actorId)],
         ]);
     }
 }

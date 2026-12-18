@@ -113,6 +113,9 @@ class FabaDashboardController extends Controller
                     ->count(),
             ],
             'trend' => $yearlyRecap['trend'],
+            'currentPeriod' => now()->format('Ym'),
+            'approvedMonths' => FabaMonthlyApproval::query()->where('year', $year)->where('status', FabaMonthlyApproval::STATUS_APPROVED)->pluck('month'),
+            'analysis' => app(\App\Services\DashboardAnalysis::class)->faba($year),
             'pendingApprovals' => $pendingApprovals,
             'readyClosingPeriods' => $readyClosingPeriods,
             'warnings' => collect($yearlyRecap['months'])

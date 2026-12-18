@@ -392,6 +392,7 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
         Route::get('/{wasteHaulingPlan}', [$controller, 'show'])->middleware('permission:waste_hauling.view_all|waste_hauling.view_own|waste_hauling.approve|waste_hauling.reject')->name('show');
         Route::post('/{wasteHaulingPlan}/approve', [$controller, 'approve'])->middleware('permission:waste_hauling.approve')->name('approve');
         Route::post('/{wasteHaulingPlan}/reject', [$controller, 'reject'])->middleware('permission:waste_hauling.reject')->name('reject');
+        Route::post('/{wasteHaulingPlan}/schedule', [$controller, 'schedule'])->middleware('permission:waste_hauling.submit|waste_hauling.approve|waste_hauling.reject')->name('schedule');
         Route::post('/{wasteHaulingPlan}/close', [$controller, 'close'])->middleware('permission:waste_hauling.approve')->name('close');
     });
 

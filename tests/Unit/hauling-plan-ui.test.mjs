@@ -225,6 +225,7 @@ function mountPicker(records, query = '') {
         .replace(/export \{\};?/g, '');
     const submissions = [];
     const dependencies = {
+        onMounted: (run) => run(),
         defineProps: () => ({ records, plans: [], plansEnabled: true }),
         usePage: () => ({ url: '/hauling-plans' + query, props: {} }),
         useForm: (initial) =>
@@ -587,11 +588,8 @@ test('empty plan choices explain date filters and ownership without granting acc
     assert.match(source, /form\.processing \|\| !wasteTypes\.length/);
     assert.match(source, /!invalidDateRange && !periodRecords\.length/);
     assert.match(source, /Kosongkan atau ubah rentang tanggal/);
-    assert.match(source, /Pilihan pengajuan baru hanya berasal dari\s+catatan/);
-    assert.match(
-        source,
-        /rencana koordinator yang sudah\s+disetujui supervisor/,
-    );
+    assert.match(source, /Pengajuan memakai catatan Anda/);
+    assert.match(source, /jadwal\s+yang disetujui untuk\s+realisasi/);
 });
 
 test('multi batch retries retain the key only for the identical outgoing payload', () => {

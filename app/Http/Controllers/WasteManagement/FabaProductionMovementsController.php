@@ -123,7 +123,7 @@ class FabaProductionMovementsController extends Controller
     {
         $movement = $this->findMovementOrFail($production);
 
-        return Inertia::render('waste-management/faba/production/Show', [
+        return Inertia::render('waste-management/faba/production/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
             'entry' => $this->transformMovement($movement),
         ]);
     }

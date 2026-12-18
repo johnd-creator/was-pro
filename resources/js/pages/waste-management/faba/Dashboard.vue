@@ -17,6 +17,8 @@ import {
     formatFabaStatus,
     getFabaDisplayWarnings,
 } from '@/lib/faba';
+import { ratio, destinations } from '@/lib/operations-metrics';
+import type { TrendMonth, Analysis } from '@/lib/operations-metrics';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -26,6 +28,9 @@ import type {
     FabaVerificationQueueItem,
 } from '@/types/faba';
 const props = defineProps<{
+    currentPeriod: string;
+    approvedMonths: number[];
+    analysis: Analysis;
     year: number;
     stats: {
         total_production: number;
@@ -34,13 +39,7 @@ const props = defineProps<{
         balance_as_of_date?: string;
         negative_periods: number;
     };
-    trend: Array<{
-        month: number;
-        label: string;
-        production: number;
-        utilization: number;
-        closing_balance: number;
-    }>;
+    trend: TrendMonth[];
     pendingApprovals: Array<{
         id: string;
         year: number;
@@ -100,11 +99,62 @@ const displayClosingPeriods = computed(() =>
         ).length,
     })),
 );
+const material = ref<'all' | 'fly_ash' | 'bottom_ash'>('all');
+const choices = {
+    all: 'Semua material',
+    fly_ash: 'Fly Ash',
+    bottom_ash: 'Bottom Ash',
+} as const;
 const trendRows = computed(() =>
-    props.trend.map((item) => ({
-        ...item,
-        gap: item.production - item.utilization,
-    })),
+    props.trend
+        .filter(
+            (row) =>
+                props.year * 100 + row.month <= Number(props.currentPeriod),
+        )
+        .map((row) => {
+            const { production, utilization, closing_balance } =
+                material.value === 'all' ? row : row[material.value];
+            return {
+                ...row,
+                production,
+                utilization,
+                closing_balance,
+                gap: production - utilization,
+            };
+        }),
+);
+const production = computed(() =>
+    trendRows.value.reduce((n, r) => n + r.production, 0),
+);
+const utilization = computed(() =>
+    trendRows.value.reduce((n, r) => n + r.utilization, 0),
+);
+const partners = computed(() =>
+    destinations(props.analysis.destinations, material.value),
+);
+const estimates = computed(() =>
+    props.tpsCapacitySummary.materials.flatMap((item) => {
+        const rate = props.analysis.growth[item.material_type];
+        if (
+            !rate ||
+            item.capacity <= 0 ||
+            item.balance < 0 ||
+            (material.value !== 'all' && item.material_type !== material.value)
+        )
+            return [];
+        return [
+            {
+                name: formatFabaMaterial(item.material_type),
+                days: Math.max(
+                    0,
+                    Math.ceil((item.capacity - item.balance) / rate),
+                ),
+            },
+        ];
+    }),
+);
+const balanceMax = computed(() =>
+    Math.max(1, ...trendRows.value.map((r) => Math.abs(r.closing_balance))),
 );
 const trendMax = computed(() =>
     Math.max(
@@ -390,6 +440,168 @@ const { scopedUrl } = useOrganizationContext();
                 aria-labelledby="trend-heading"
                 class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
             >
+                <div class="space-y-4 border-b p-4" id="analisis-material">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <h2 class="text-lg font-semibold">
+                            Analisis material · {{ year }}
+                        </h2>
+                        <div class="flex flex-wrap gap-1">
+                            <Button
+                                v-for="(name, key) in choices"
+                                :key="key"
+                                :aria-pressed="material === key"
+                                class="min-h-11"
+                                :variant="
+                                    material === key ? 'default' : 'outline'
+                                "
+                                @click="material = key"
+                                >{{ name }}</Button
+                            >
+                        </div>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <div
+                            v-for="(value, label) in {
+                                Produksi: formatNumber(production) + ' ton',
+                                Pemanfaatan: formatNumber(utilization) + ' ton',
+                                'Rasio pemanfaatan': ratio(
+                                    utilization,
+                                    production,
+                                ),
+                            }"
+                            :key="label"
+                            class="rounded-lg bg-muted/60 p-3 text-sm"
+                        >
+                            {{ label
+                            }}<strong class="mt-1 block text-xl tabular-nums">{{
+                                value
+                            }}</strong>
+                        </div>
+                    </div>
+                    <div class="grid gap-6 md:grid-cols-2">
+                        <div>
+                            <h3 class="mb-2 text-sm font-semibold">
+                                Saldo akhir bulanan · ton
+                            </h3>
+                            <div class="flex h-36 items-end gap-1 border-b">
+                                <Link
+                                    v-for="r in trendRows"
+                                    :key="r.month"
+                                    :href="
+                                        wasteManagementRoutes.faba.recaps.monthly.url(
+                                            { query: { year, month: r.month } },
+                                        )
+                                    "
+                                    :title="
+                                        r.label +
+                                        ' · ' +
+                                        formatNumber(r.closing_balance) +
+                                        ' ton'
+                                    "
+                                    class="flex h-full min-w-0 flex-1 flex-col justify-end gap-1 text-center text-xs hover:bg-muted"
+                                    ><span class="truncate">{{
+                                        formatNumber(r.closing_balance)
+                                    }}</span
+                                    ><span
+                                        class="mx-auto block w-3/4 rounded-t"
+                                        :class="
+                                            r.closing_balance < 0
+                                                ? 'bg-rose-500'
+                                                : 'bg-teal-600'
+                                        "
+                                        :style="{
+                                            height:
+                                                (Math.abs(r.closing_balance) /
+                                                    balanceMax) *
+                                                    65 +
+                                                '%',
+                                        }"
+                                    ></span
+                                    >{{ r.label.slice(0, 3) }}</Link
+                                >
+                            </div>
+                            <p
+                                v-for="e in estimates"
+                                :key="e.name"
+                                class="mt-2 text-xs text-muted-foreground"
+                            >
+                                {{ e.name }} ·
+                                {{
+                                    e.days
+                                        ? 'Estimasi penuh dalam ' +
+                                          e.days +
+                                          ' hari berdasarkan pertumbuhan bersih 30 hari'
+                                        : 'Kapasitas tercapai'
+                                }}
+                            </p>
+                        </div>
+                        <div>
+                            <h3 class="mb-2 text-sm font-semibold">
+                                Tujuan pemanfaatan terbesar
+                            </h3>
+                            <p
+                                v-if="!partners.length"
+                                class="text-sm text-muted-foreground"
+                            >
+                                Belum ada pemanfaatan yang disetujui.
+                            </p>
+                            <div
+                                v-for="[name, volume] in partners"
+                                :key="name"
+                                class="mb-2 text-sm"
+                            >
+                                <div class="flex justify-between gap-2">
+                                    <span>{{ name }}</span
+                                    ><strong
+                                        >{{ formatNumber(volume) }} ton</strong
+                                    >
+                                </div>
+                                <div
+                                    class="mt-1 h-1.5 rounded bg-blue-500"
+                                    :style="{
+                                        width:
+                                            (volume /
+                                                Math.max(
+                                                    0.01,
+                                                    partners[0][1],
+                                                )) *
+                                                100 +
+                                            '%',
+                                    }"
+                                ></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div
+                        class="flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-sm"
+                    >
+                        <strong>Proses FABA · semua material</strong
+                        ><span>{{ analysis.process.pending }} menunggu</span
+                        ><span>{{ analysis.process.corrections }} koreksi</span
+                        ><span
+                            >{{ analysis.process.months }} laporan
+                            disetujui</span
+                        ><span
+                            >{{ analysis.process.revisions }} penolakan atau
+                            pembukaan ulang laporan</span
+                        ><span
+                            >Ditolak
+                            {{
+                                ratio(
+                                    analysis.process.rejected,
+                                    Number(analysis.process.approved) +
+                                        Number(analysis.process.rejected),
+                                )
+                            }}</span
+                        ><span v-if="analysis.process.hours != null"
+                            >Rata-rata persetujuan
+                            {{ formatNumber(Number(analysis.process.hours)) }}
+                            jam</span
+                        >
+                    </div>
+                </div>
                 <div
                     class="flex flex-wrap items-start justify-between gap-4 px-4 py-3"
                 >
@@ -401,8 +613,8 @@ const { scopedUrl } = useOrganizationContext();
                             Produksi dan pemanfaatan per bulan
                         </h2>
                         <p class="mt-1 text-sm text-slate-500">
-                            Seluruh periode pada tahun {{ year }} · seluruh
-                            nilai dalam ton.
+                            {{ choices[material] }} · {{ year }} · seluruh nilai
+                            dalam ton.
                         </p>
                     </div>
                     <div v-if="latestApprovedPeriod" class="text-sm">
@@ -463,7 +675,35 @@ const { scopedUrl } = useOrganizationContext();
                                     scope="row"
                                     class="px-4 py-3 font-medium text-slate-900 dark:text-white"
                                 >
-                                    {{ item.label }}
+                                    <Link
+                                        :href="
+                                            wasteManagementRoutes.faba.recaps.monthly.url(
+                                                {
+                                                    query: {
+                                                        year,
+                                                        month: item.month,
+                                                    },
+                                                },
+                                            )
+                                        "
+                                        class="font-medium underline"
+                                        >{{ item.label }}</Link
+                                    >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{
+                                            approvedMonths.includes(item.month)
+                                                ? 'Disetujui'
+                                                : 'Sementara'
+                                        }}
+                                        ·
+                                        {{
+                                            ratio(
+                                                item.utilization,
+                                                item.production,
+                                            )
+                                        }}</span
+                                    >
                                 </th>
                                 <td class="px-4 py-3">
                                     <span

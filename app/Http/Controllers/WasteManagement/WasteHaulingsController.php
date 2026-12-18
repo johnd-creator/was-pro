@@ -283,7 +283,7 @@ class WasteHaulingsController extends Controller
             abort(403);
         }
 
-        return Inertia::render('waste-management/haulings/Show', [
+        return Inertia::render('waste-management/haulings/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->operational('waste_haulings', $id),
             'actualDateLimit' => app(\App\Services\HaulingPlans::class)->actualDateLimit(),
             'actualDateTimezone' => app(\App\Services\HaulingPlans::class)->timezone(),
             'plansEnabled' => app(\App\Services\HaulingPlans::class)->enabled(),

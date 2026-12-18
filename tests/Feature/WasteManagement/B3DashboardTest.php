@@ -129,3 +129,9 @@ test('b3 dashboard rejects cross organization access and users without permissio
     $operator->update(['role_id' => $emptyRole->id]);
     $this->actingAs($operator->fresh())->get(b3Url())->assertForbidden();
 });
+
+test('monthly analysis keeps B3 quantities separate by unit', function () {
+    b3Record();
+    b3Record(['unit' => 'liter', 'quantity' => 15]);
+    $this->get(b3Url())->assertInertia(fn (AssertableInertia $page) => $page->has('analysis.monthly', 2)->where('analysis.monthly.0.period', '2026-10'));
+});

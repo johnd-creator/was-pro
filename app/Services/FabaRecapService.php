@@ -340,6 +340,8 @@ class FabaRecapService
             'trend' => $months->map(fn (array $month): array => [
                 'month' => $month['month'],
                 'label' => $this->formatMonthLabel($month['month']),
+                'fly_ash' => ['production' => $month['production_fly_ash'], 'utilization' => $month['utilization_fly_ash'], 'closing_balance' => $month['closing_fly_ash']],
+                'bottom_ash' => ['production' => $month['production_bottom_ash'], 'utilization' => $month['utilization_bottom_ash'], 'closing_balance' => $month['closing_bottom_ash']],
                 'production' => $month['total_production'],
                 'utilization' => $month['total_utilization'],
                 'closing_balance' => $month['closing_balance'],

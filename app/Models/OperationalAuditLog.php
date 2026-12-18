@@ -11,6 +11,11 @@ class OperationalAuditLog extends Model
 
     protected $fillable = ['actor_id', 'module', 'action', 'reference_id', 'details'];
 
+    public function actor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
     protected function casts(): array
     {
         return ['details' => 'array'];

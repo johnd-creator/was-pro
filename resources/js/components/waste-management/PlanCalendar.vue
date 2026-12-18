@@ -1,0 +1,337 @@
+<script setup lang="ts">
+import { usePage, useRemember } from '@inertiajs/vue3';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next';
+import { computed, ref, reactive, unref } from 'vue';
+import { show } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
+import { create } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
+import Link from '@/components/OrganizationLink.vue';
+import { Button } from '@/components/ui/button';
+import { formatLocalDate } from '@/lib/date';
+import { calendarDays, statusFor, totals } from '@/lib/schedule';
+import type { HaulingPlan } from '@/types/hauling-plan';
+const props = defineProps<{
+    plans: HaulingPlan[];
+    canCreate: boolean;
+    today: string;
+}>();
+const emit = defineEmits<{ add: [day: string] }>();
+const state = unref(
+    useRemember(
+        reactive({
+            day: props.today,
+            view:
+                typeof window !== 'undefined' && window.innerWidth < 640
+                    ? 'Agenda'
+                    : 'Bulan',
+        }),
+        'angkut:kalender',
+    ),
+);
+const filter = ref(
+    new URL(usePage().url, 'https://local.invalid').searchParams.get('view') ===
+        'overdue'
+        ? 'Terlambat'
+        : '',
+);
+const date = computed(() => new Date(state.day + 'T12:00:00'));
+const days = computed(() =>
+    calendarDays(state.day, state.view === 'Minggu').map((d) =>
+        formatLocalDate(d),
+    ),
+);
+const label = (day: string) =>
+    new Date(day + 'T12:00:00').toLocaleDateString('id-ID', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+    });
+const status = (p: HaulingPlan) => statusFor(p, props.today);
+const waiting = (p: HaulingPlan) =>
+    p.schedule_decision === 'pending' || p.status === 'pending_approval';
+const metrics = computed(() => [
+    {
+        label: 'Hari ini',
+        rows: props.plans.filter((p) => p.planned_date === props.today),
+    },
+    { label: 'Menunggu', rows: props.plans.filter(waiting) },
+    {
+        label: 'Siap diangkut',
+        rows: props.plans.filter(
+            (p) =>
+                p.status === 'approved' &&
+                !waiting(p) &&
+                p.remaining_plan_quantity > 0,
+        ),
+    },
+    {
+        label: 'Terlambat',
+        rows: props.plans.filter((p) => status(p) === 'Melewati jadwal'),
+    },
+]);
+const byDay = computed(() => {
+    const result = new Map<string, HaulingPlan[]>();
+    for (const p of props.plans)
+        result.set(p.planned_date, [...(result.get(p.planned_date) ?? []), p]);
+    return result;
+});
+function summary(day: string) {
+    const counts = new Map<string, { count: number; plan: HaulingPlan }>();
+    for (const plan of byDay.value.get(day) ?? []) {
+        const key = status(plan);
+        const entry = counts.get(key);
+        if (entry) entry.count++;
+        else counts.set(key, { count: 1, plan });
+    }
+    return [...counts.entries()];
+}
+function move(step: number) {
+    const d = new Date(date.value);
+    if (state.view === 'Minggu') d.setDate(d.getDate() + step * 7);
+    else d.setMonth(d.getMonth() + step, 1);
+    state.day = formatLocalDate(d);
+    filter.value = '';
+}
+function select(day: string) {
+    filter.value = '';
+    state.day = day;
+    if (!byDay.value.has(day) && props.canCreate) emit('add', day);
+}
+function color(p: HaulingPlan) {
+    if (waiting(p)) return 'bg-amber-100 text-amber-900';
+    if (status(p) === 'Melewati jadwal' || p.status === 'rejected')
+        return 'bg-rose-100 text-rose-900';
+    if (['Selesai', 'Ditutup'].includes(status(p)))
+        return 'bg-slate-100 text-slate-700';
+    return p.approved_actual_quantity || p.pending_actual_quantity
+        ? 'bg-sky-100 text-sky-900'
+        : 'bg-emerald-100 text-emerald-900';
+}
+const groups = computed(() => {
+    const rows =
+        metrics.value.find((m) => m.label === filter.value)?.rows ??
+        (state.view === 'Agenda'
+            ? props.plans.filter((p) =>
+                  p.planned_date.startsWith(state.day.slice(0, 7)),
+              )
+            : (byDay.value.get(state.day) ?? []));
+    const map = new Map<string, HaulingPlan[]>();
+    for (const p of [...rows].sort((a, b) =>
+        a.planned_date.localeCompare(b.planned_date),
+    )) {
+        const key = p.planned_date + (p.group_number || p.id);
+        map.set(key, [...(map.get(key) ?? []), p]);
+    }
+    return [...map.values()];
+});
+</script>
+<template>
+    <section class="space-y-4" aria-label="Kalender pengangkutan">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button
+                v-for="m in metrics"
+                :key="m.label"
+                type="button"
+                class="rounded-xl border bg-card p-3 text-left text-sm hover:border-teal-600"
+                :class="{ 'ring-2 ring-teal-600': filter === m.label }"
+                :aria-pressed="filter === m.label"
+                @click="filter = filter === m.label ? '' : m.label"
+            >
+                {{ m.label
+                }}<span
+                    class="mt-1 block text-2xl font-semibold"
+                    :class="{
+                        'text-rose-600':
+                            m.label === 'Terlambat' && m.rows.length,
+                    }"
+                    >{{ m.rows.length }}
+                    <small class="text-xs font-normal text-muted-foreground"
+                        >batch</small
+                    ></span
+                >
+            </button>
+        </div>
+        <div class="rounded-xl border bg-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 p-3">
+                <div class="flex items-center gap-1">
+                    <Button
+                        variant="ghost"
+                        class="size-11"
+                        aria-label="Sebelumnya"
+                        @click="move(-1)"
+                        ><ChevronLeft /></Button
+                    ><strong>{{
+                        date.toLocaleDateString('id-ID', {
+                            month: 'long',
+                            year: 'numeric',
+                        })
+                    }}</strong
+                    ><Button
+                        variant="ghost"
+                        class="size-11"
+                        aria-label="Berikutnya"
+                        @click="move(1)"
+                        ><ChevronRight
+                    /></Button>
+                    <Button
+                        variant="outline"
+                        class="h-11"
+                        @click="
+                            state.day = today;
+                            filter = '';
+                        "
+                        >Hari ini</Button
+                    >
+                </div>
+                <div class="flex rounded-lg bg-muted p-1">
+                    <Button
+                        v-for="v in ['Bulan', 'Minggu', 'Agenda']"
+                        :key="v"
+                        :variant="
+                            v === state.view && !filter ? 'default' : 'ghost'
+                        "
+                        class="h-11"
+                        @click="
+                            state.view = v;
+                            filter = '';
+                        "
+                        >{{ v }}</Button
+                    >
+                </div>
+                <Button
+                    v-if="canCreate"
+                    class="h-11 bg-teal-700 text-white hover:bg-teal-800"
+                    @click="emit('add', state.day)"
+                    ><Plus />Buat rencana</Button
+                >
+            </div>
+            <div
+                v-if="!filter && state.view !== 'Agenda'"
+                class="grid grid-cols-7 text-xs"
+            >
+                <div
+                    v-for="d in [
+                        'Sen',
+                        'Sel',
+                        'Rab',
+                        'Kam',
+                        'Jum',
+                        'Sab',
+                        'Min',
+                    ]"
+                    :key="d"
+                    class="bg-muted py-2 text-center font-medium"
+                >
+                    {{ d }}
+                </div>
+                <button
+                    v-for="day in days"
+                    :key="day"
+                    :aria-label="
+                        label(day) +
+                        ' · ' +
+                        (byDay.get(day)?.length ?? 0) +
+                        ' batch'
+                    "
+                    :aria-pressed="day === state.day"
+                    class="flex min-h-14 min-w-0 flex-col gap-1 border-t border-r p-1 text-left hover:bg-muted sm:min-h-20 sm:p-2"
+                    :class="[
+                        day === state.day
+                            ? 'ring-2 ring-teal-600 ring-inset'
+                            : '',
+                        day.slice(0, 7) !== state.day.slice(0, 7)
+                            ? 'bg-muted/50 text-muted-foreground'
+                            : '',
+                    ]"
+                    @click="select(day)"
+                >
+                    <span
+                        class="grid size-6 place-items-center rounded-full font-semibold"
+                        :class="{ 'bg-teal-700 text-white': day === today }"
+                        >{{ Number(day.slice(-2)) }}</span
+                    >
+                    <span
+                        v-for="[kind, entry] in summary(day)"
+                        :key="kind"
+                        :title="kind"
+                        class="w-full truncate rounded px-1 py-0.5 font-medium"
+                        :class="color(entry.plan)"
+                        >{{ entry.count }}
+                        <span class="hidden sm:inline">
+                            {{
+                                kind === 'Menunggu persetujuan'
+                                    ? 'menunggu'
+                                    : kind === 'Melewati jadwal'
+                                      ? 'terlambat'
+                                      : kind.toLowerCase()
+                            }}</span
+                        ></span
+                    >
+                </button>
+            </div>
+            <div class="space-y-3 border-t p-4">
+                <h3 class="font-semibold">
+                    {{
+                        filter ||
+                        (state.view === 'Agenda'
+                            ? 'Agenda bulan ini'
+                            : label(state.day))
+                    }}
+                </h3>
+                <p v-if="!groups.length" class="text-sm text-muted-foreground">
+                    Belum ada jadwal.
+                </p>
+                <article
+                    v-for="g in groups"
+                    :key="g[0].id"
+                    class="rounded-lg border text-sm"
+                >
+                    <div
+                        class="flex flex-wrap justify-between gap-2 rounded-t-lg bg-muted/60 p-3 font-medium"
+                    >
+                        <span
+                            >{{ label(g[0].planned_date) }} ·
+                            {{ g[0].group_number || g[0].record_number }}</span
+                        >{{ totals(g) }}
+                    </div>
+                    <div
+                        v-for="p in g"
+                        :key="p.id"
+                        class="flex flex-wrap items-center gap-3 border-t px-3 py-2"
+                    >
+                        <Link
+                            class="inline-flex min-h-11 items-center font-medium underline"
+                            :href="show.url(p.id)"
+                            >{{ p.record_number }}</Link
+                        ><span
+                            class="rounded px-2 py-1 text-xs"
+                            :class="color(p)"
+                            >{{ status(p) }}</span
+                        ><span
+                            >{{ p.quantity }} {{ p.unit }}
+                            <span v-if="p.status === 'approved'"
+                                >· Sisa {{ p.remaining_plan_quantity }}
+                                {{ p.unit }}</span
+                            ></span
+                        >
+                        <Button
+                            v-if="p.abilities.can_realize"
+                            as-child
+                            class="ml-auto h-11"
+                            ><Link
+                                :href="
+                                    create.url({
+                                        query: {
+                                            waste_record: p.waste_record_id,
+                                            waste_hauling_plan_id: p.id,
+                                        },
+                                    })
+                                "
+                                >Catat realisasi</Link
+                            ></Button
+                        >
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+</template>

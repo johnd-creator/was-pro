@@ -788,7 +788,11 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-sm font-semibold text-slate-950 dark:text-slate-100"
                                         >
-                                            {{ item.actor?.name || 'Sistem' }}
+                                            {{
+                                                item.details?.actor_name ||
+                                                item.actor?.name ||
+                                                'Pelaku tidak tercatat'
+                                            }}
                                         </p>
                                         <p
                                             class="text-xs text-slate-500 dark:text-slate-400"

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreOrganizationRequest;
+use App\Models\AdministrationEvent;
 use App\Models\Organization;
 use App\Services\TenantService;
 use Illuminate\Http\RedirectResponse;
@@ -36,11 +37,14 @@ class OrganizationsController extends Controller
     public function store(StoreOrganizationRequest $request): RedirectResponse
     {
         try {
-            $this->tenantService->provisionOrganization([
-                ...$request->validated(),
-                'created_by' => $request->user()->id,
-                'updated_by' => $request->user()->id,
-            ]);
+            (new Organization)->getConnection()->transaction(function () use ($request): void {
+                $organization = $this->tenantService->provisionOrganization([
+                    ...$request->validated(),
+                    'created_by' => $request->user()->id,
+                    'updated_by' => $request->user()->id,
+                ]);
+                AdministrationEvent::record($organization, 'Organisasi dibuat');
+            });
         } catch (Throwable $exception) {
             report($exception);
 
@@ -67,16 +71,22 @@ class OrganizationsController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $organization->update([
-            'name' => $validated['name'],
-            'code' => $validated['code'],
-            'description' => $validated['description'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'is_active' => $validated['is_active'] ?? true,
-            'updated_by' => auth()->id(),
-        ]);
+        $organization->getConnection()->transaction(function () use ($organization, $validated): void {
+            $fields = ['name', 'code', 'is_active'];
+            $before = $organization->only($fields);
+            $organization->update([
+                'name' => $validated['name'],
+                'code' => $validated['code'],
+                'description' => $validated['description'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'is_active' => $validated['is_active'] ?? true,
+                'updated_by' => auth()->id(),
+            ]);
+
+            AdministrationEvent::record($organization, 'Organisasi diubah', ['sebelum' => $before, 'sesudah' => $organization->only($fields)]);
+        });
 
         return Redirect::route('admin.organizations.index')
             ->with('success', 'Organization updated successfully.');
@@ -95,7 +105,10 @@ class OrganizationsController extends Controller
 
         $schemaName = $organization->schema_name;
 
-        $organization->delete();
+        $organization->getConnection()->transaction(function () use ($organization): void {
+            $organization->delete();
+            AdministrationEvent::record($organization, 'Organisasi dihapus');
+        });
 
         // Drop the schema
         $this->tenantService->dropSchema($schemaName);

@@ -69,6 +69,10 @@ class OperationalInbox
         $previous = $before[$column] ?? null;
         $status = $model->getAttribute($column);
         $pending = $model instanceof WasteRecord ? 'pending_review' : ($model instanceof FabaMonthlyApproval ? 'submitted' : 'pending_approval');
+        if ($model instanceof \App\Models\WasteHaulingPlan && $model->schedule_decision && $model->schedule_decision !== ($before['schedule_decision'] ?? null)) {
+            $status = $model->schedule_decision === 'pending' ? $pending : $model->schedule_decision;
+            $previous = $status === $pending ? 'approved' : $pending;
+        }
         if ($previous === $status || ! in_array($status, [$pending, 'approved', 'rejected'], true)) {
             return;
         }

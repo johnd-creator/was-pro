@@ -9,6 +9,7 @@ import {
 } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import FabaTransactionDecision from '@/components/waste-management/FabaTransactionDecision.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -326,5 +327,6 @@ const breadcrumbItems: BreadcrumbItem[] = [
                 />
             </div>
         </div>
-    </WasteManagementLayout>
+        <ActivityTimeline
+    /></WasteManagementLayout>
 </template>

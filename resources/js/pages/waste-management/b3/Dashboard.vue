@@ -8,6 +8,7 @@ import {
     TriangleAlert,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { index as scheduleIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,6 +62,22 @@ interface Recent {
     input_by: string;
 }
 interface Props {
+    analysis: {
+        canPlan: boolean;
+        monthly: {
+            period: string;
+            type: string;
+            unit: string;
+            total: number;
+        }[];
+        plans: {
+            unit: string;
+            planned: number;
+            actual: number;
+            due: number;
+            onTime: number;
+        }[];
+    };
     organizationName: string;
     report: {
         basis: string;
@@ -83,6 +100,20 @@ interface Props {
     recentRecords: Recent[];
 }
 const props = defineProps<Props>();
+const selectedUnit = ref('');
+const units = computed(() => [
+    ...new Set(props.analysis.monthly.map((r) => r.unit)),
+]);
+const monthly = computed(() =>
+    props.analysis.monthly.filter(
+        (r) =>
+            r.unit ===
+            (units.value.includes(selectedUnit.value)
+                ? selectedUnit.value
+                : units.value[0]),
+    ),
+);
+const peak = computed(() => Math.max(1, ...monthly.value.map((r) => r.total)));
 const page = usePage();
 const { scopedUrl } = useOrganizationContext();
 const start = ref(props.report.start_date);
@@ -384,41 +415,56 @@ function apply() {
                         batas 7 hari, atau belum memiliki batas simpan.
                     </p>
                     <div v-else class="divide-y">
-                        <Link
+                        <div
+                            class="grid items-center gap-1 sm:grid-cols-[1fr_auto]"
                             v-for="item in attention"
                             :key="item.id"
-                            :href="show.url(item.id)"
-                            class="flex items-start justify-between gap-3 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            <div class="min-w-0">
-                                <p class="text-sm font-medium">
-                                    {{ item.waste_type }}
-                                </p>
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    {{ item.record_number }} · Input:
-                                    {{ item.input_by }}
-                                </p>
-                                <p
-                                    class="mt-1 text-xs"
-                                    :class="
-                                        item.urgency === 'expired'
-                                            ? 'text-destructive'
-                                            : 'text-muted-foreground'
-                                    "
-                                >
-                                    {{
-                                        item.expiry_date
-                                            ? 'Batas simpan: ' +
-                                              item.expiry_date
-                                            : 'Batas simpan belum tersedia'
-                                    }}
-                                </p>
-                            </div>
-                            <strong class="shrink-0 text-sm tabular-nums"
-                                >{{ number(item.quantity) }}
-                                {{ item.unit }}</strong
+                            <Link
+                                :href="show.url(item.id)"
+                                class="flex items-start justify-between gap-3 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                             >
-                        </Link>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-medium">
+                                        {{ item.waste_type }}
+                                    </p>
+                                    <p
+                                        class="mt-1 text-xs text-muted-foreground"
+                                    >
+                                        {{ item.record_number }} · Input:
+                                        {{ item.input_by }}
+                                    </p>
+                                    <p
+                                        class="mt-1 text-xs"
+                                        :class="
+                                            item.urgency === 'expired'
+                                                ? 'text-destructive'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{
+                                            item.expiry_date
+                                                ? 'Batas simpan: ' +
+                                                  item.expiry_date
+                                                : 'Batas simpan belum tersedia'
+                                        }}
+                                    </p>
+                                </div>
+                                <strong class="shrink-0 text-sm tabular-nums"
+                                    >{{ number(item.quantity) }}
+                                    {{ item.unit }}</strong
+                                > </Link
+                            ><Link
+                                v-if="analysis.canPlan"
+                                :href="
+                                    scheduleIndex.url({
+                                        query: { waste_record: item.id },
+                                    })
+                                "
+                                class="mx-3 inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm font-medium hover:bg-muted"
+                                >Buat rencana</Link
+                            >
+                        </div>
                     </div>
                 </section>
                 <section
@@ -483,5 +529,63 @@ function apply() {
                 dipilih, bukan status persetujuan pada masa lampau.
             </p>
         </div>
-    </WasteManagementLayout>
+        <section
+            v-if="analysis.monthly.length || analysis.plans.length"
+            id="tren-b3"
+            class="mx-4 mb-5 space-y-4 rounded-xl border bg-card p-5"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-semibold">Timbulan per jenis limbah</h2>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-for="u in units"
+                        :key="u"
+                        class="min-h-11"
+                        :variant="
+                            monthly[0]?.unit === u ? 'default' : 'outline'
+                        "
+                        @click="selectedUnit = u"
+                        >{{ u }}</Button
+                    >
+                </div>
+            </div>
+            <div class="max-h-72 space-y-3 overflow-auto">
+                <div v-for="(row, i) in monthly" :key="i" class="text-sm">
+                    <div class="mb-1 flex justify-between gap-3">
+                        <span>{{ row.period }} · {{ row.type }}</span
+                        ><strong
+                            >{{ row.total.toLocaleString('id-ID') }}
+                            {{ row.unit }}</strong
+                        >
+                    </div>
+                    <div class="h-2 rounded bg-muted">
+                        <div
+                            class="h-full rounded bg-teal-600"
+                            :style="{ width: (row.total / peak) * 100 + '%' }"
+                        ></div>
+                    </div>
+                </div>
+            </div>
+            <h3
+                v-if="analysis.plans.length"
+                class="border-t pt-4 font-semibold"
+            >
+                Rencana dan realisasi pengangkutan
+            </h3>
+            <div
+                v-for="p in analysis.plans"
+                :key="p.unit"
+                class="grid gap-2 rounded-lg bg-muted/60 p-4 text-sm sm:grid-cols-3"
+            >
+                <span
+                    >Rencana <b>{{ p.planned }} {{ p.unit }}</b></span
+                ><span
+                    >Realisasi <b>{{ p.actual }} {{ p.unit }}</b></span
+                ><span
+                    >Tepat waktu
+                    <b>{{ p.onTime }} dari {{ p.due }} batch</b></span
+                >
+            </div>
+        </section></WasteManagementLayout
+    >
 </template>

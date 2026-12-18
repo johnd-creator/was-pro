@@ -259,7 +259,7 @@ class WasteRecordsController extends Controller
             $wasteRecord->load('wasteSource');
         }
 
-        return Inertia::render('waste-management/records/Show', [
+        return Inertia::render('waste-management/records/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->operational('waste_records', $id),
             'wasteRecord' => $this->serializeWasteRecord($wasteRecord, true),
             'abilities' => [
                 'can_edit' => $wasteRecord->canBeEdited() && $this->canModifyRecord($wasteRecord),

@@ -8,6 +8,7 @@ import {
     reject,
     show,
 } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
+import { schedule } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import {
     create as createActual,
     show as showActual,
@@ -24,19 +25,47 @@ import {
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { haulingActualStatus, haulingPlanStatus } from '@/lib/hauling-plan';
 import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
-const props = defineProps<{ plan: HaulingPlan; record: HaulingPlanRecord }>();
+const props = defineProps<{
+    scheduleEnabled: boolean;
+    scheduleInfo: {
+        schedule_request_id?: string;
+        reschedule_reason?: string;
+        schedule_note?: string;
+    };
+    plan: HaulingPlan;
+    record: HaulingPlanRecord;
+}>();
 const page = usePage();
 const { hasPermission } = usePermissions();
 const flash = computed(
     () => page.props.flash as { success?: string; error?: string } | undefined,
 );
 const { scopedUrl } = useOrganizationContext();
+const scheduleForm = useForm({
+    requested_date: '',
+    reason: '',
+    decision: '',
+    schedule_request_id: '',
+});
+const owner = computed(
+    () => props.plan.created_by?.id === page.props.auth.user.id,
+);
+function changeDate(decision: string) {
+    scheduleForm.decision = decision;
+    scheduleForm.schedule_request_id =
+        props.scheduleInfo.schedule_request_id ?? '';
+    scheduleForm.post(scopedUrl(schedule.url(props.plan.id)), {
+        preserveScroll: true,
+        onSuccess: () => scheduleForm.reset(),
+    });
+}
 const approveForm = useForm({ approval_notes: '' });
 const rejectForm = useForm({ rejection_reason: '' });
 const closeForm = useForm({ closure_reason: '' });
@@ -322,5 +351,99 @@ function closePlan(): void {
                 ><Link :href="index.url()">Kembali ke rencana</Link></Button
             >
         </div>
-    </WasteManagementLayout>
+        <section
+            v-if="
+                scheduleEnabled &&
+                plan.status === 'approved' &&
+                plan.remaining_plan_quantity > 0 &&
+                !plan.pending_actual_quantity
+            "
+            class="mx-4 mb-4 space-y-3 rounded-xl border bg-card p-5"
+        >
+            <h2 class="font-semibold">Jadwal pengangkutan</h2>
+            <p v-if="plan.group_number" class="text-sm">
+                {{ plan.group_number }}
+            </p>
+            <template v-if="plan.schedule_decision === 'pending'">
+                <p>
+                    {{ plan.planned_date }} → {{ plan.requested_date }} ·
+                    {{ scheduleInfo.reschedule_reason }}
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    Realisasi menunggu keputusan perubahan jadwal.
+                </p>
+                <div
+                    v-if="
+                        !owner &&
+                        (hasPermission('waste_hauling.approve') ||
+                            hasPermission('waste_hauling.reject'))
+                    "
+                    class="flex flex-wrap gap-2"
+                >
+                    <label class="w-full"
+                        >Catatan keputusan<textarea
+                            v-model="scheduleForm.reason"
+                            class="block w-full rounded border p-2"
+                            placeholder="Wajib jika ditolak"
+                        ></textarea>
+                    </label>
+                    <Button
+                        v-if="hasPermission('waste_hauling.approve')"
+                        :disabled="scheduleForm.processing"
+                        @click="changeDate('approve')"
+                        >Setujui jadwal baru</Button
+                    >
+                    <Button
+                        v-if="hasPermission('waste_hauling.reject')"
+                        variant="outline"
+                        :disabled="scheduleForm.processing"
+                        @click="changeDate('reject')"
+                        >Tolak perubahan</Button
+                    >
+                </div>
+            </template>
+            <template v-else>
+                <p v-if="plan.schedule_decision === 'rejected'">
+                    Perubahan ditolak · {{ scheduleInfo.schedule_note }}
+                </p>
+                <details v-if="owner && hasPermission('waste_hauling.submit')">
+                    <summary class="cursor-pointer py-3">
+                        Jadwalkan ulang
+                    </summary>
+                    <form
+                        class="grid gap-3"
+                        @submit.prevent="changeDate('request')"
+                    >
+                        <label
+                            >Tanggal baru<input
+                                type="date"
+                                v-model="scheduleForm.requested_date"
+                                required
+                                class="block min-h-11 rounded border p-2"
+                        /></label>
+                        <label
+                            >Alasan perubahan<textarea
+                                v-model="scheduleForm.reason"
+                                required
+                                maxlength="500"
+                                class="block w-full rounded border p-2"
+                            ></textarea>
+                        </label>
+                        <Button :disabled="scheduleForm.processing"
+                            >Ajukan perubahan</Button
+                        >
+                    </form>
+                </details></template
+            >
+            <p
+                v-for="error in scheduleForm.errors"
+                :key="error"
+                role="alert"
+                class="text-destructive"
+            >
+                {{ error }}
+            </p>
+        </section>
+        <ActivityTimeline
+    /></WasteManagementLayout>
 </template>

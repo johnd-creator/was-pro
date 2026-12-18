@@ -41,7 +41,7 @@ class B3DashboardService
             ->sortBy(fn (array $row): int => $row['days_remaining'] ?? PHP_INT_MAX)->values();
 
         return [
-            'report' => $report,
+            'analysis' => app(DashboardAnalysis::class)->b3($user, $start, $end), 'report' => $report,
             'stats' => [
                 'period_records' => (clone $period)->count(),
                 'pending_records' => (clone $period)->pendingApproval()->count(),

@@ -535,6 +535,7 @@ test('faba dashboard exposes verification queues and latest movements', function
     $response->assertSuccessful();
     $response->assertInertia(fn (AssertableInertia $page) => $page
         ->component('waste-management/faba/Dashboard')
+        ->has('analysis.process.months')->has('analysis.process.revisions')->has('trend.2.fly_ash')->where('trend.2.fly_ash.production', 12)->where('trend.2.bottom_ash.production', 0)
         ->has('pendingApprovals', 1)
         ->has('pendingTransactionApprovals', 1)
         ->has('readyClosingPeriods', 1)

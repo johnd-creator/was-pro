@@ -1,4 +1,5 @@
 export interface HaulingPlanRecord {
+    expiry_date?: string | null;
     waste_type_id: string;
     waste_type: { name: string | null; code: string | null } | null;
     id: string;
@@ -10,6 +11,9 @@ export interface HaulingPlanRecord {
     available_quantity: number;
 }
 export interface HaulingPlan {
+    group_number?: string | null;
+    schedule_decision?: string | null;
+    requested_date?: string | null;
     id: string;
     waste_record_id: string;
     record_number: string;

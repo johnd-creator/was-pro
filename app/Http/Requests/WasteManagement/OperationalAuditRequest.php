@@ -14,7 +14,7 @@ class OperationalAuditRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['module' => ['nullable', Rule::in(['waste_records', 'waste_haulings', 'waste_hauling_plans'])], 'action' => ['nullable', 'string', 'max:50'], 'reference_id' => ['nullable', 'uuid'], 'actor_id' => ['nullable', 'uuid'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', ...($this->filled('from') ? ['after_or_equal:from'] : [])], 'page' => ['sometimes', 'integer', 'min:1', 'max:100000']];
+        return ['actor' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'string', 'max:50'], 'previous' => ['nullable', 'string', 'max:50'], 'number' => ['nullable', 'string', 'max:100'], 'export' => ['nullable', 'boolean'], 'module' => ['nullable', Rule::in(['waste_records', 'waste_haulings', 'waste_hauling_plans'])], 'action' => ['nullable', 'string', 'max:50'], 'reference_id' => ['nullable', 'uuid'], 'actor_id' => ['nullable', 'uuid'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', ...($this->filled('from') ? ['after_or_equal:from'] : [])], 'page' => ['sometimes', 'integer', 'min:1', 'max:100000']];
     }
 
     public function messages(): array

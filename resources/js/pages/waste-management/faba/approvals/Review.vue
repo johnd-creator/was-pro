@@ -1004,7 +1004,11 @@ const { scopedUrl } = useOrganizationContext();
                                         <p
                                             class="text-sm font-medium text-slate-900 dark:text-slate-100"
                                         >
-                                            {{ log.actor?.name || 'Sistem' }}
+                                            {{
+                                                log.details?.actor_name ||
+                                                log.actor?.name ||
+                                                'Pelaku tidak tercatat'
+                                            }}
                                         </p>
                                         <p
                                             class="mt-1 text-xs text-slate-500 dark:text-slate-400"

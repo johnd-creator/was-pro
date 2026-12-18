@@ -26,6 +26,7 @@ class RolesController extends Controller
             return response()->json([
                 'roles' => $roles,
                 'permissions' => $permissions,
+                'activity' => \App\Models\AdministrationEvent::recent(),
                 'can_manage' => request()->user()?->isSuperAdmin() ?? false,
             ]);
         }
@@ -33,6 +34,7 @@ class RolesController extends Controller
         return Inertia::render('admin/Roles', [
             'roles' => $roles,
             'permissions' => $permissions,
+            'activity' => \App\Models\AdministrationEvent::recent(),
             'can_manage' => request()->user()?->isSuperAdmin() ?? false,
         ]);
     }
@@ -49,7 +51,13 @@ class RolesController extends Controller
             'permissions.*' => ['uuid', Rule::exists('permissions', 'id')],
         ]);
 
-        $role->permissions()->sync($validated['permissions'] ?? []);
+        $role->getConnection()->transaction(function () use ($role, $validated): void {
+            $role->newQuery()->lockForUpdate()->findOrFail($role->id);
+            $before = $role->permissions()->pluck('slug');
+            $role->permissions()->sync($validated['permissions'] ?? []);
+            $after = $role->permissions()->pluck('slug');
+            \App\Models\AdministrationEvent::record($role, 'Hak akses diubah', ['ditambahkan' => $after->diff($before)->values(), 'dicabut' => $before->diff($after)->values()]);
+        });
 
         if (request()->expectsJson() || request()->wantsJson()) {
             return response()->json(['success' => true]);

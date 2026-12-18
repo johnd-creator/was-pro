@@ -131,28 +131,33 @@ const { scopedUrl } = useOrganizationContext();
                 ></Button
             >
             <div class="space-y-2">
-                <Label for="actual-plan">Rencana yang direalisasikan</Label
-                ><select
-                    id="actual-plan"
-                    v-model="form.waste_hauling_plan_id"
-                    class="h-11 w-full rounded-md border bg-background px-3 text-sm"
-                >
-                    <option v-if="!record.requires_plan" value="">
-                        Tanpa tautan rencana (alur lama)
-                    </option>
-                    <option v-else value="" disabled>
-                        Pilih rencana koordinator yang disetujui
-                    </option>
-                    <option
-                        v-for="plan in eligiblePlans"
-                        :key="plan.id"
-                        :value="plan.id"
+                <fieldset class="space-y-2">
+                    <legend>Rencana yang direalisasikan</legend>
+                    <label
+                        v-if="!record.requires_plan"
+                        class="flex min-h-11 items-center gap-2"
+                        ><input
+                            type="radio"
+                            v-model="form.waste_hauling_plan_id"
+                            value=""
+                        />Tanpa rencana</label
                     >
-                        {{ plan.planned_date }} · sisa alokasi
-                        {{ formatNumber(plan.remaining_plan_quantity) }}
-                        {{ plan.unit }}
-                    </option></select
-                ><InputError :message="form.errors.waste_hauling_plan_id" />
+                    <label
+                        v-for="plan in eligiblePlans.filter(
+                            (p) => p.schedule_decision !== 'pending',
+                        )"
+                        :key="plan.id"
+                        class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 text-sm has-checked:border-teal-600"
+                        ><input
+                            type="radio"
+                            v-model="form.waste_hauling_plan_id"
+                            :value="plan.id"
+                        />{{ plan.planned_date }} · {{ plan.group_number }} ·
+                        Sisa {{ formatNumber(plan.remaining_plan_quantity) }}
+                        {{ plan.unit }}</label
+                    >
+                </fieldset>
+                <InputError :message="form.errors.waste_hauling_plan_id" />
             </div>
             <p v-if="selectedPlan">
                 Tanggal rencana: {{ selectedPlan.planned_date }}. Isi tanggal

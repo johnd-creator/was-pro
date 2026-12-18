@@ -2,12 +2,18 @@
 import { Head, router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import { index } from '@/actions/App/Http/Controllers/WasteManagement/OperationalAuditController';
+import { show as plan } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
+import { show as hauling } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
+import { show as record } from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
+import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
-interface Entry {
+import { activityTime, eventTitle, statuses } from '@/lib/activity';
+import type { Activity } from '@/lib/activity';
+interface Entry extends Activity {
     id: string;
     actor_id: string | null;
     module: string;
@@ -19,6 +25,7 @@ interface Entry {
 }
 const props = defineProps<{
     entries: Entry[];
+    canExport: boolean;
     page: number;
     hasMore: boolean;
     total: number;
@@ -26,6 +33,10 @@ const props = defineProps<{
 }>();
 const { scopedUrl } = useOrganizationContext();
 const filters = reactive({
+    actor: props.filters.actor ?? '',
+    number: props.filters.number ?? '',
+    status: props.filters.status ?? '',
+    previous: props.filters.previous ?? '',
     module: props.filters.module ?? '',
     action: props.filters.action ?? '',
     reference_id: props.filters.reference_id ?? '',
@@ -40,10 +51,51 @@ function load(page = 1): void {
         { preserveState: true },
     );
 }
+const labels: Record<string, string> = {
+    group_number: 'Nomor rencana',
+    planned_date: 'Tanggal rencana',
+    quantity: 'Jumlah',
+    unit: 'Satuan',
+    requested_date: 'Tanggal usulan',
+    reschedule_reason: 'Alasan perubahan',
+    schedule_decision: 'Keputusan jadwal',
+    schedule_note: 'Catatan keputusan',
+    submitted_at: 'Waktu pengajuan',
+    approved_at: 'Waktu keputusan',
+    approval_notes: 'Catatan persetujuan',
+    notes: 'Catatan',
+    status: 'Status',
+    date: 'Tanggal',
+    closure_reason: 'Alasan penutupan',
+    rejection_reason: 'Alasan penolakan',
+    hauling_date: 'Tanggal angkut',
+    record_number: 'Nomor catatan',
+    hauling_number: 'Nomor pengangkutan',
+    expiry_date: 'Batas penyimpanan',
+    source: 'Sumber',
+    description: 'Keterangan',
+    driver_name: 'Pengemudi',
+    vehicle_number: 'Nomor kendaraan',
+    destination: 'Tujuan',
+    receiver: 'Penerima',
+    document_number: 'Nomor dokumen',
+    closed_at: 'Waktu penutupan',
+    deleted_at: 'Waktu penghapusan',
+};
+function display(key: string, value: unknown) {
+    if (value == null) return '—';
+    if (key.endsWith('_at')) return activityTime(String(value));
+    if (key === 'status' || key === 'schedule_decision')
+        return (
+            statuses[String(value)] ??
+            (value === 'pending' ? 'Menunggu keputusan' : value)
+        );
+    return value;
+}
 function fields(entry: Entry): string[] {
     return [
         ...new Set([...Object.keys(entry.before), ...Object.keys(entry.after)]),
-    ].filter((key) => entry.before[key] !== entry.after[key]);
+    ].filter((key) => labels[key] && entry.before[key] !== entry.after[key]);
 }
 </script>
 <template>
@@ -66,20 +118,55 @@ function fields(entry: Entry): string[] {
                         <option value="">Semua yang diizinkan</option>
                         <option value="waste_records">Catatan limbah</option>
                         <option value="waste_haulings">Pengangkutan</option>
+                        <option value="waste_hauling_plans">
+                            Rencana angkut
+                        </option>
                     </select></label
                 >
                 <label
-                    >Aksi<Input
+                    >Aktivitas<select
                         v-model="filters.action"
-                        placeholder="Contoh: updated"
+                        class="block min-h-11 w-full rounded border bg-background px-2"
+                    >
+                        <option value="">Semua aktivitas</option>
+                        <option value="create">Pembuatan</option>
+                        <option value="update">Perubahan</option>
+                        <option value="delete">Penghapusan</option>
+                    </select></label
+                >
+                <label>Nama pelaku<Input v-model="filters.actor" /></label
+                ><label
+                    >Nomor transaksi<Input v-model="filters.number"
                 /></label>
-                <label
-                    >ID catatan<Input v-model="filters.reference_id"
-                /></label>
-                <label>ID pelaku<Input v-model="filters.actor_id" /></label>
+                <label v-for="key in ['previous', 'status'] as const" :key="key"
+                    >{{ key === 'previous' ? 'Status awal' : 'Status akhir'
+                    }}<select
+                        v-model="filters[key]"
+                        class="block min-h-11 w-full rounded border bg-background px-2"
+                    >
+                        <option value="">Semua status</option>
+                        <option
+                            v-for="(label, value) in statuses"
+                            :key="value"
+                            :value="value"
+                        >
+                            {{ label }}
+                        </option>
+                    </select></label
+                >
                 <label>Dari<Input v-model="filters.from" type="date" /></label>
                 <label>Sampai<Input v-model="filters.to" type="date" /></label>
                 <Button>Terapkan filter</Button>
+                <Button v-if="canExport" variant="outline" as-child
+                    ><a
+                        :href="
+                            scopedUrl(
+                                index.url({ query: { ...filters, export: 1 } }),
+                            )
+                        "
+                        >Unduh Excel</a
+                    ></Button
+                >
             </form>
             <p class="text-sm text-muted-foreground">
                 {{ total }} peristiwa yang dapat diakses.
@@ -93,45 +180,75 @@ function fields(entry: Entry): string[] {
                     {{
                         entry.module === 'waste_records'
                             ? 'Catatan limbah'
-                            : 'Pengangkutan'
+                            : entry.module === 'waste_hauling_plans'
+                              ? 'Rencana angkut'
+                              : 'Pengangkutan'
                     }}
-                    · {{ entry.action }}
+                    · {{ eventTitle(entry) }}
                 </h2>
-                <p class="text-xs break-all text-muted-foreground">
-                    {{ entry.occurred_at }} · Pelaku:
-                    {{ entry.actor_id ?? 'Tidak tercatat' }} · Catatan:
-                    {{ entry.reference_id }}
+                <p>
+                    {{ entry.actor_name || 'Pelaku tidak tercatat' }}
+                    {{ entry.actor_role }} ·
+                    {{ activityTime(entry.occurred_at) }}
                 </p>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead>
-                            <tr>
-                                <th>Kolom</th>
-                                <th>Sebelum</th>
-                                <th>Sesudah</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="field in fields(entry)"
-                                :key="field"
-                                class="border-t"
-                            >
-                                <td class="p-2">{{ field }}</td>
-                                <td
-                                    class="max-w-lg break-words whitespace-pre-wrap"
+                <Link
+                    class="text-sm font-medium underline"
+                    :href="
+                        (entry.module === 'waste_records'
+                            ? record
+                            : entry.module === 'waste_hauling_plans'
+                              ? plan
+                              : hauling
+                        ).url(entry.reference_id)
+                    "
+                    >{{
+                        entry.after.group_number ||
+                        entry.after.record_number ||
+                        entry.after.hauling_number ||
+                        'Buka transaksi'
+                    }}</Link
+                >
+                <details v-if="fields(entry).length">
+                    <summary
+                        class="min-h-11 cursor-pointer py-3 text-sm font-medium"
+                    >
+                        Rincian perubahan ({{ fields(entry).length }})
+                    </summary>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Kolom</th>
+                                    <th>Sebelum</th>
+                                    <th>Sesudah</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="field in fields(entry)"
+                                    :key="field"
+                                    class="border-t"
                                 >
-                                    {{ entry.before[field] ?? '—' }}
-                                </td>
-                                <td
-                                    class="max-w-lg break-words whitespace-pre-wrap"
-                                >
-                                    {{ entry.after[field] ?? '—' }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                                    <td class="p-2">
+                                        {{ labels[field] }}
+                                    </td>
+                                    <td
+                                        class="max-w-lg break-words whitespace-pre-wrap"
+                                    >
+                                        {{
+                                            display(field, entry.before[field])
+                                        }}
+                                    </td>
+                                    <td
+                                        class="max-w-lg break-words whitespace-pre-wrap"
+                                    >
+                                        {{ display(field, entry.after[field]) }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
                 <p
                     v-if="fields(entry).length === 0"
                     class="text-sm text-muted-foreground"

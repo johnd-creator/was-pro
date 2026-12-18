@@ -24,6 +24,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { activityTime } from '@/lib/activity';
 import type { BreadcrumbItem } from '@/types';
 
 interface Permission {
@@ -44,6 +45,15 @@ interface Role {
 }
 
 type Props = {
+    activity?: {
+        id: string;
+        created_at: string;
+        actor_name: string;
+        actor_role: string;
+        action: string;
+        target_name: string;
+        changes: Record<string, unknown>;
+    }[];
     roles: Role[];
     permissions: Permission[];
     can_manage: boolean;
@@ -580,5 +590,29 @@ function formatModuleName(module: string): string {
                 </div>
             </div>
         </div>
-    </AppLayout>
+        <section
+            v-if="can_manage && activity?.length"
+            class="m-4 space-y-2 rounded-xl border bg-card p-4"
+        >
+            <h2 class="font-semibold">Riwayat administrasi</h2>
+            <details
+                v-for="row in activity"
+                :key="row.id"
+                class="border-t py-2 text-sm"
+            >
+                <summary class="cursor-pointer py-3">
+                    {{ row.action }} · {{ row.target_name }} ·
+                    {{ row.actor_name }} {{ row.actor_role }} ·
+                    {{ activityTime(row.created_at) }}
+                </summary>
+                <p
+                    v-for="(value, key) in row.changes"
+                    :key="key"
+                    class="break-words"
+                >
+                    {{ key }} · {{ value }}
+                </p>
+            </details>
+        </section></AppLayout
+    >
 </template>

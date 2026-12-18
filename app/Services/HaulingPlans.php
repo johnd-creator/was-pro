@@ -92,7 +92,7 @@ class HaulingPlans
             if (auth()->user() && ! auth()->user()->hasPermission('waste_hauling.view_all') && $plan->created_by !== auth()->id() && ! $ignoreHauling && ! $this->canOperatePlan($planId, $record->id)) {
                 abort(403);
             }
-            if ($plan->waste_record_id !== $record->id || $plan->status !== 'approved' || $plan->unit !== $record->unit) {
+            if ($plan->schedule_decision === 'pending' || $plan->waste_record_id !== $record->id || $plan->status !== 'approved' || $plan->unit !== $record->unit) {
                 throw new OperationalConflict('Realisasi harus mengacu pada rencana disetujui untuk catatan dan satuan yang sama.');
             }
             $used = $plan->haulings()->whereIn('status', ['pending_approval', 'approved'])
@@ -184,7 +184,15 @@ class HaulingPlans
         }
         if ($model instanceof WasteHaulingPlan) {
             $record = WasteRecord::query()->findOrFail($model->waste_record_id);
-            if ($current && $model->isDirty(['waste_record_id', 'quantity', 'unit', 'planned_date', 'created_by', 'submitted_by'])) {
+            if ($current && $model->isDirty('planned_date')) {
+                $actor = auth()->user();
+                if (! $actor?->hasPermission('waste_hauling.approve') || ! app(ApprovalSeparation::class)->canApprove($actor, $current)
+                    || $current->status !== 'approved' || $current->schedule_decision !== 'pending' || $model->schedule_decision !== 'approved'
+                    || $current->requested_date !== $model->planned_date->toDateString() || $current->schedule_request_id !== $model->schedule_request_id) {
+                    throw new OperationalConflict('Perubahan tanggal membutuhkan persetujuan supervisor lain.');
+                }
+            }
+            if ($current && $model->isDirty(['waste_record_id', 'quantity', 'unit', 'group_number', 'created_by', 'submitted_by'])) {
                 throw new OperationalConflict('Rencana yang diajukan tidak dapat diubah; tolak dan buat rencana baru.');
             }
             if (! $current && $model->status !== 'pending_approval') {

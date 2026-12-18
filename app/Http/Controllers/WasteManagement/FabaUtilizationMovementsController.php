@@ -193,7 +193,7 @@ class FabaUtilizationMovementsController extends Controller
     {
         $movement = $this->findMovementOrFail($utilization);
 
-        return Inertia::render('waste-management/faba/utilization/Show', [
+        return Inertia::render('waste-management/faba/utilization/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($movement->id),
             'entry' => $this->transformMovement($movement),
         ]);
     }

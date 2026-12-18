@@ -40,6 +40,8 @@ test('super admin can update role permissions', function () {
     ]);
 
     $response->assertRedirect(route('admin.roles.index'));
+    $event = \App\Models\AdministrationEvent::query()->sole();
+    expect($event->actor_id)->toBe($user->id)->and($event->target_id)->toBe($role->id)->and($event->changes['ditambahkan'])->toContain($p1->slug);
     $this->assertDatabaseHas('role_permissions', [
         'role_id' => $role->id,
         'permission_id' => $p1->id,

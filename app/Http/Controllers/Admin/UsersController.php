@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveUserRequest;
+use App\Models\AdministrationEvent;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\User;
@@ -47,16 +48,19 @@ class UsersController extends Controller
     {
         $validated = $request->validated();
 
-        User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'organization_id' => $request->superAdminStatus() ? null : $validated['organization_id'],
-            'role_id' => $validated['role_id'],
-            'is_super_admin' => $request->superAdminStatus(),
-            'created_by' => auth()->id(),
-            'updated_by' => auth()->id(),
-        ]);
+        (new User)->getConnection()->transaction(function () use ($validated, $request): void {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                'organization_id' => $request->superAdminStatus() ? null : $validated['organization_id'],
+                'role_id' => $validated['role_id'],
+                'is_super_admin' => $request->superAdminStatus(),
+                'created_by' => auth()->id(),
+                'updated_by' => auth()->id(),
+            ]);
+            AdministrationEvent::record($user, 'Akun dibuat', $user->only(['role_id', 'is_super_admin', 'organization_id']));
+        });
 
         return Redirect::route('admin.users.index')
             ->with('success', 'User created successfully.');
@@ -69,14 +73,20 @@ class UsersController extends Controller
     {
         $validated = $request->validated();
 
-        $user->update([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'organization_id' => $request->superAdminStatus() ? null : $validated['organization_id'],
-            'role_id' => $validated['role_id'],
-            'is_super_admin' => $request->superAdminStatus(),
-            'updated_by' => auth()->id(),
-        ]);
+        $user->getConnection()->transaction(function () use ($user, $validated, $request): void {
+            $fields = ['name', 'role_id', 'organization_id', 'is_super_admin'];
+            $before = $user->only($fields);
+            $user->update([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'organization_id' => $request->superAdminStatus() ? null : $validated['organization_id'],
+                'role_id' => $validated['role_id'],
+                'is_super_admin' => $request->superAdminStatus(),
+                'updated_by' => auth()->id(),
+            ]);
+
+            AdministrationEvent::record($user, 'Akun diubah', ['sebelum' => $before, 'sesudah' => $user->only($fields)]);
+        });
 
         return Redirect::route('admin.users.index')
             ->with('success', 'User updated successfully.');
@@ -102,6 +112,7 @@ class UsersController extends Controller
                 'updated_by' => auth()->id(),
             ]);
             $user->apiTokens()->delete();
+            AdministrationEvent::record($user, 'Kata sandi diatur ulang');
         });
 
         return Redirect::route('admin.users.index')
@@ -124,7 +135,10 @@ class UsersController extends Controller
                 ->with('error', 'You cannot delete your own account.');
         }
 
-        $user->delete();
+        $user->getConnection()->transaction(function () use ($user): void {
+            $user->delete();
+            AdministrationEvent::record($user, 'Akun dihapus');
+        });
 
         return Redirect::route('admin.users.index')
             ->with('success', 'User deleted successfully.');

@@ -25,7 +25,21 @@ test('FABA dashboard retains all twelve backend months without changing values',
         utilization: i * 5.5,
         closing_balance: i - 3,
     }));
-    const result = Function('props', `return (${expression});`)({ trend });
+    const sample = Function('props', 'material', `return (${expression});`);
+    const result = sample(
+        { trend, year: 2025, currentPeriod: '202612' },
+        { value: 'all' },
+    );
+    assert.equal(
+        sample({ trend, year: 2026, currentPeriod: '202604' }, { value: 'all' })
+            .length,
+        4,
+    );
+    assert.equal(
+        sample({ trend, year: 2027, currentPeriod: '202604' }, { value: 'all' })
+            .length,
+        0,
+    );
     assert.equal(result.length, 12);
     result.forEach((row, index) =>
         Object.keys(trend[index]).forEach((key) =>

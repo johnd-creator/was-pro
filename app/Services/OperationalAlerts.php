@@ -157,13 +157,14 @@ class OperationalAlerts
         if ($wasteReady && $canReviewHaulings && config('hauling-plans.enabled', false)
             && $this->hasTables($organization, ['waste_hauling_plans'])
             && app(HaulingPlans::class)->enabled()) {
-            $plans = WasteHaulingPlan::query()->where('status', 'pending_approval')
+            $schedules = Schema::hasColumn('waste_hauling_plans', 'schedule_decision');
+            $plans = WasteHaulingPlan::query()->where(fn ($rows) => $rows->where('status', 'pending_approval')->when($schedules, fn ($q) => $q->orWhere('schedule_decision', 'pending')))
                 ->with('wasteRecord')->orderBy('submitted_at')->get()
                 ->filter(fn (WasteHaulingPlan $plan): bool => app(ApprovalSeparation::class)->canApprove($user, $plan));
             $result['summary']['pending_hauling_plans_count'] = $plans->count();
             foreach ($plans as $plan) {
                 $result['alerts'][] = [
-                    'id' => 'hauling_plan_'.$plan->id, 'title' => 'Rencana angkut menunggu ditinjau',
+                    'id' => 'hauling_plan_'.$plan->id, 'title' => $plan->schedule_decision === 'pending' ? 'Perubahan jadwal menunggu ditinjau' : 'Rencana angkut menunggu ditinjau',
                     'description' => ($plan->wasteRecord?->record_number ?? 'Catatan limbah').' - Rencana '.$plan->planned_date?->toDateString(),
                     'count' => 1, 'tone' => 'orange',
                     'source_url' => route('waste-management.hauling-plans.show', ['wasteHaulingPlan' => $plan->id, 'organization_id' => $organization->id]),
@@ -197,6 +198,18 @@ class OperationalAlerts
                     'count' => 1, 'tone' => $critical ? 'red' : 'orange',
                     'source_url' => route('waste-management.faba.recaps.monthly', ['year' => $snapshot->year, 'month' => $snapshot->month, 'organization_id' => $organization->id]),
                 ];
+            }
+        }
+        if ($wasteReady && config('hauling-plans.enabled', false) && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))
+            && $this->hasTables($organization, ['waste_hauling_plans']) && app(HaulingPlans::class)->enabled()) {
+            $service = app(HaulingPlans::class);
+            $late = WasteHaulingPlan::query()->where('status', 'approved')
+                ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($q) => $q->where(fn ($rows) => $rows->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
+                ->whereDate('planned_date', '<', min($snapshot->toDateString(), $service->actualDateLimit()))
+                ->whereRaw("quantity > (select coalesce(sum(quantity),0) from waste_haulings where waste_hauling_plan_id=waste_hauling_plans.id and deleted_at is null and status in ('approved','pending_approval'))")->count();
+            if ($late) {
+                $result['summary']['overdue_hauling_plans_count'] = $late;
+                $result['alerts'][] = ['id' => 'overdue_plans', 'title' => 'Jadwal angkut terlewat', 'description' => 'Periksa sisa alokasi atau ajukan perubahan jadwal.', 'count' => $late, 'tone' => 'red', 'source_url' => route('waste-management.hauling-plans.index', ['organization_id' => $organization->id, 'view' => 'overdue'])];
             }
         }
         $result['summary']['total_count'] = array_sum($result['summary']);

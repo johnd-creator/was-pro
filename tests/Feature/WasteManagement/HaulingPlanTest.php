@@ -897,7 +897,7 @@ test('multi batch checks ownership of every item before creating any plan', func
 });
 
 test('multi batch identifiers must all belong to the selected tenant', function () {
-    $foreign = Organization::factory()->create();
+    $foreign = Organization::factory()->create(['code' => 'EXT-'.fake()->unique()->numerify('######')]);
     $this->tenants->createSchema($foreign->schema_name);
     $this->tenants->runMigrationsForTenant($foreign->schema_name, 'database/migrations/tenant');
     $this->tenants->switchToSchema($foreign->schema_name);
@@ -953,4 +953,46 @@ test('parallel multi batch requests cannot overallocate or leave partial plans',
     expect(WasteHaulingPlan::count())->toBe(2)->and($this->record->getReservedHaulingQuantity())->toBe(60.0)
         ->and($second->getReservedHaulingQuantity())->toBe(15.0)->and($this->record->getRemainingQuantity())->toBe(100.0)
         ->and(OperationalAuditLog::where('module', 'waste_hauling_plans')->count())->toBe(2);
+});
+
+test('calendar groups batches and records each schedule decision without moving stock', function () {
+    $original = now()->addDays(3)->toDateString();
+    $next = now()->addDays(5)->toDateString();
+    $this->post(planRoute($this, 'store'), ['planned_date' => $original, 'items' => [['waste_record_id' => $this->record->id, 'quantity' => 20]]])->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $plan = WasteHaulingPlan::sole();
+    expect($plan->group_number)->toStartWith('RP-');
+    $this->actingAs($this->supervisor);
+    $plan->approve($this->supervisor->id);
+    $url = planRoute($this, 'schedule', $plan);
+    $this->actingAs($this->creator)->post($url, ['decision' => 'request', 'requested_date' => $next, 'reason' => 'Jadwal vendor'])->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $plan->refresh();
+    expect($plan->planned_date->toDateString())->toBe($original)->and($plan->schedule_decision)->toBe('pending');
+    $data = ['decision' => 'approve', 'schedule_request_id' => $plan->schedule_request_id];
+    $this->post($url, $data)->assertForbidden();
+    $this->actingAs($this->supervisor)->post($url, $data)->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($plan->refresh()->planned_date->toDateString())->toBe($next)->and($this->record->refresh()->getRemainingQuantity())->toEqual(100);
+    $this->get(planRoute($this, 'show', $plan))->assertInertia(fn (AssertableInertia $page) => $page->has('activity', 4));
+    $this->get(route('waste-management.audit.index', ['organization_id' => $this->organization->id, 'actor' => $this->supervisor->name, 'number' => $plan->group_number]))->assertInertia(fn (AssertableInertia $page) => $page->has('entries', 2)->where('entries.0.actor_name', $this->supervisor->name));
+});
+
+test('rejected schedule preserves its day and a stale review cannot approve a later request', function () {
+    $plan = haulingPlan($this);
+    $original = $plan->planned_date->toDateString();
+    $this->actingAs($this->supervisor);
+    $plan->approve($this->supervisor->id);
+    $url = planRoute($this, 'schedule', $plan);
+    $request = ['decision' => 'request', 'requested_date' => now()->addDays(8)->toDateString(), 'reason' => 'Vendor'];
+    $this->actingAs($this->creator)->post($url, $request)->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $id = $plan->refresh()->schedule_request_id;
+    expect(fn () => haulingActual($this, $plan))->toThrow(OperationalConflict::class);
+    $this->actingAs($this->supervisor)->post($url, ['decision' => 'reject', 'reason' => 'Jadwal penuh', 'schedule_request_id' => $id])->assertSessionHasNoErrors();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($plan->refresh()->planned_date->toDateString())->toBe($original)->and($plan->schedule_decision)->toBe('rejected');
+    $this->actingAs($this->creator)->post($url, $request)->assertSessionHasNoErrors();
+    $this->actingAs($this->supervisor)->post($url, ['decision' => 'approve', 'schedule_request_id' => $id])->assertSessionHasErrors('decision');
+    $this->get(route('waste-management.audit.index', ['organization_id' => $this->organization->id, 'export' => 1]))->assertDownload('aktivitas-b3.xlsx');
 });

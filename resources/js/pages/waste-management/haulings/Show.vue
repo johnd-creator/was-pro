@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
@@ -560,5 +561,6 @@ const { scopedUrl } = useOrganizationContext();
                 </CardContent>
             </Card>
         </div>
-    </WasteManagementLayout>
+        <ActivityTimeline
+    /></WasteManagementLayout>
 </template>

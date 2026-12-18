@@ -325,7 +325,9 @@ const latestAuditCount = computed(() => props.auditLogs.length);
                                     <TableCell>{{ log.module }}</TableCell>
                                     <TableCell>{{ log.action }}</TableCell>
                                     <TableCell>{{
-                                        log.actor?.name || '-'
+                                        log.details?.actor_name ||
+                                        log.actor?.name ||
+                                        'Pelaku tidak tercatat'
                                     }}</TableCell>
                                     <TableCell
                                         class="max-w-md text-sm text-slate-600 dark:text-slate-300"

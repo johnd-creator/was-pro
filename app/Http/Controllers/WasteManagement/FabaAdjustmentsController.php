@@ -126,7 +126,7 @@ class FabaAdjustmentsController extends Controller
 
     public function show(string $adjustment): Response
     {
-        return Inertia::render('waste-management/faba/adjustments/Show', [
+        return Inertia::render('waste-management/faba/adjustments/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->faba($adjustment),
             'entry' => $this->transformMovement($this->findMovementOrFail($adjustment)),
         ]);
     }

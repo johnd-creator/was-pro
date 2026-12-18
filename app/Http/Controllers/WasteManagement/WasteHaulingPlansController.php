@@ -41,7 +41,7 @@ class WasteHaulingPlansController extends Controller
             ->when(! $this->all() && ! $this->reviewer(), fn ($q) => $q->where(fn ($own) => $own->where('created_by', auth()->id())->orWhereIn('id', app(HaulingPlans::class)->operatorPlans()->select('id'))))->latest()->get();
         $records = WasteRecord::query()->with('wasteType')->approved()->when(! $this->all(), fn ($q) => $q->where('created_by', auth()->id()))->orderBy('date')->get();
 
-        return Inertia::render('waste-management/hauling-plans/Index', ['plansEnabled' => true,
+        return Inertia::render('waste-management/hauling-plans/Index', ['plansEnabled' => true, 'today' => app(HaulingPlans::class)->actualDateLimit(),
             'plans' => $plans->map(fn ($plan) => $this->serialize($plan)),
             'records' => $records->map(fn ($record) => $this->record($record)),
         ]);
@@ -63,10 +63,13 @@ class WasteHaulingPlansController extends Controller
             throw ValidationException::withMessages(['items' => 'Pilih batch dari satu jenis limbah yang sama.']);
         }
 
+        $group = \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'group_number')
+            ? ['group_number' => 'RP-'.str_replace('-', '', $data['planned_date']).'-'.strtoupper(bin2hex(random_bytes(6)))] : [];
         $plans = [];
         foreach ($items as $index => $item) {
             try {
                 $plans[] = WasteHaulingPlan::query()->create([
+                    ...$group,
                     'waste_record_id' => $records[$index]->id,
                     'quantity' => $item['quantity'],
                     'unit' => $records[$index]->unit,
@@ -97,7 +100,50 @@ class WasteHaulingPlansController extends Controller
         $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
         abort_unless($this->all() || $this->reviewer() || $plan->created_by === auth()->id() || app(HaulingPlans::class)->canOperatePlan($plan->id), 403);
 
-        return Inertia::render('waste-management/hauling-plans/Show', ['plan' => $this->serialize($plan), 'record' => $this->record($plan->wasteRecord)]);
+        return Inertia::render('waste-management/hauling-plans/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->operational('waste_hauling_plans', $wasteHaulingPlan), 'scheduleEnabled' => \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date'),
+            'scheduleInfo' => $plan->only(['schedule_request_id', 'reschedule_reason', 'schedule_note']),
+            'plan' => $this->serialize($plan), 'record' => $this->record($plan->wasteRecord)]);
+    }
+
+    public function schedule(\App\Http\Requests\WasteManagement\HaulingScheduleRequest $request, string $wasteHaulingPlan): RedirectResponse
+    {
+        $this->enabled();
+        abort_unless(\Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date'), 404);
+
+        return app(\App\Services\OperationalTransactionService::class)->run(function () use ($request, $wasteHaulingPlan): RedirectResponse {
+            $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
+            $user = $request->user();
+            $decision = $request->validated('decision');
+            $isRequest = $decision === 'request';
+            abort_unless($isRequest
+                ? $user->id === $plan->created_by && $user->hasPermission('waste_hauling.submit')
+                : $user->hasPermission('waste_hauling.'.$decision) && app(ApprovalSeparation::class)->canApprove($user, $plan), 403);
+            if ($plan->status !== 'approved' || $isRequest === ($plan->schedule_decision === 'pending')
+                || (! $isRequest && $plan->schedule_request_id !== $request->validated('schedule_request_id'))
+                || $plan->haulings()->pendingApproval()->exists() || $plan->haulings()->approved()->sum('quantity') >= $plan->quantity) {
+                throw ValidationException::withMessages(['decision' => 'Jadwal berubah atau realisasi belum selesai ditinjau. Muat ulang rencana.']);
+            }
+            if ($isRequest) {
+                $date = $request->validated('requested_date');
+                if ($date === $plan->planned_date->toDateString() || $date < $plan->wasteRecord->date->toDateString()) {
+                    throw ValidationException::withMessages(['requested_date' => 'Pilih tanggal berbeda setelah pencatatan limbah.']);
+                }
+                $plan->forceFill(['schedule_request_id' => (string) \Illuminate\Support\Str::uuid(), 'schedule_decision' => 'pending',
+                    'requested_date' => $date, 'reschedule_reason' => $request->validated('reason'), 'schedule_note' => null]);
+            } else {
+                if ($decision === 'approve') {
+                    if ($plan->requested_date < app(HaulingPlans::class)->actualDateLimit()) {
+                        throw ValidationException::withMessages(['decision' => 'Tanggal sudah lewat. Tolak dan minta jadwal baru.']);
+                    }
+                    $plan->planned_date = $plan->requested_date;
+                }
+                $plan->schedule_decision = $decision === 'approve' ? 'approved' : 'rejected';
+                $plan->schedule_note = $request->validated('reason');
+            }
+            $plan->save();
+
+            return back()->with('success', $isRequest ? 'Perubahan jadwal diajukan.' : 'Keputusan jadwal tersimpan.');
+        });
     }
 
     public function approve(ApproveWasteHaulingRequest $request, string $wasteHaulingPlan): RedirectResponse
@@ -136,7 +182,7 @@ class WasteHaulingPlansController extends Controller
     public function record(WasteRecord $record): array
     {
         return ['waste_type_id' => $record->waste_type_id, 'waste_type' => $record->wasteType?->only(['name', 'code']),
-            'id' => $record->id, 'record_number' => $record->record_number, 'date' => $record->date?->toDateString(), 'unit' => $record->unit, 'quantity' => (float) $record->quantity,
+            'expiry_date' => $record->expiry_date?->toDateString(), 'id' => $record->id, 'record_number' => $record->record_number, 'date' => $record->date?->toDateString(), 'unit' => $record->unit, 'quantity' => (float) $record->quantity,
             'remaining_quantity' => $record->getRemainingQuantity(), 'available_quantity' => app(HaulingPlans::class)->availableFor($record)];
     }
 
@@ -149,7 +195,8 @@ class WasteHaulingPlansController extends Controller
         $canAct ??= $this->all() || $plan->created_by === auth()->id() || app(HaulingPlans::class)->canOperatePlan($plan->id);
 
         return ['id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'record_number' => $plan->wasteRecord?->record_number,
-            'planned_date' => $plan->planned_date?->toDateString(), 'quantity' => (float) $plan->quantity, 'unit' => $plan->unit,
+            'group_number' => $plan->group_number, 'schedule_decision' => $plan->schedule_decision,
+            'requested_date' => $plan->requested_date, 'planned_date' => $plan->planned_date?->toDateString(), 'quantity' => (float) $plan->quantity, 'unit' => $plan->unit,
             'notes' => $plan->notes, 'status' => $plan->status, 'created_by' => $plan->createdBy?->only(['id', 'name']),
             'approved_by' => $plan->approvedByUser?->only(['id', 'name']), 'submitted_at' => $plan->submitted_at?->toIso8601String(),
             'approved_at' => $plan->approved_at?->toIso8601String(), 'approval_notes' => $plan->approval_notes, 'rejection_reason' => $plan->rejection_reason,
@@ -159,7 +206,7 @@ class WasteHaulingPlansController extends Controller
             'abilities' => ['can_approve' => $separated && $plan->canBeApproved() && auth()->user()->hasPermission('waste_hauling.approve'),
                 'can_reject' => $separated && $plan->canBeApproved() && auth()->user()->hasPermission('waste_hauling.reject'),
                 'can_close' => $separated && $plan->canBeClosed() && $pending === 0.0 && auth()->user()->hasPermission('waste_hauling.approve'),
-                'can_realize' => $canAct && $plan->status === 'approved' && $approved + $pending < (float) $plan->quantity && auth()->user()->hasPermission('waste_hauling.submit') && auth()->user()->hasPermission('waste_hauling.create')],
+                'can_realize' => $canAct && $plan->schedule_decision !== 'pending' && $plan->status === 'approved' && $approved + $pending < (float) $plan->quantity && auth()->user()->hasPermission('waste_hauling.submit') && auth()->user()->hasPermission('waste_hauling.create')],
             'actuals' => $plan->haulings->filter(fn ($row) => $this->all() || $this->reviewer() || $plan->created_by === auth()->id() || $row->created_by === auth()->id())->values()->map(fn ($row) => ['id' => $row->id, 'can_view' => $this->all() || $this->reviewer() || $row->created_by === auth()->id(), 'hauling_number' => $row->hauling_number, 'hauling_date' => $row->hauling_date?->toDateString(), 'quantity' => (float) $row->quantity, 'unit' => $row->unit, 'status' => $row->status])->all()];
     }
 }
