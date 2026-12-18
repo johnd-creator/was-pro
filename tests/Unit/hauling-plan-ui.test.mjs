@@ -586,7 +586,10 @@ test('empty plan choices explain date filters and ownership without granting acc
         'utf8',
     );
     assert.match(source, /form\.processing \|\| !wasteTypes\.length/);
-    assert.match(source, /!invalidDateRange && !periodRecords\.length/);
+    assert.match(
+        source.replace(/\s+/g, ' '),
+        /!invalidDateRange && !periodRecords\.length/,
+    );
     assert.match(source, /Kosongkan atau ubah rentang tanggal/);
     assert.match(source, /Pengajuan memakai catatan Anda/);
     assert.match(source, /jadwal\s+yang disetujui untuk\s+realisasi/);
