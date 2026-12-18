@@ -220,25 +220,51 @@ class WasteRecordsController extends Controller
         $organization = $request->attributes->get(\App\Http\Middleware\UseOrganizationContext::ATTRIBUTE);
         abort_unless($organization instanceof Organization, 409);
 
-        // Generate record number: WR-{ORG_CODE}-{YYYY}-{MM}-{SEQ}
-        $prefix = 'WR-'.$organization->code.'-'.now()->format('Y-m');
-        $recordNumber = app(\App\Services\DocumentNumberService::class)->next(WasteRecord::class, 'record_number', $prefix);
+        $key = $request->validated('field_key');
+        $scope = Auth::id().'/'.$organization->id;
+        if ($key && $request->validated('field_scope') !== $scope) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['field_key' => 'Akun atau organisasi berubah. Kembali ke sesi asal.']);
+        }
+        $wasteRecord = (new WasteRecord)->getConnection()->transaction(function () use ($key, $scope, $organization, $request): WasteRecord {
+            $id = null;
+            if ($key) {
+                $id = (string) \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, 'waspro/field/'.$scope.'/'.$key);
+                (new WasteRecord)->getConnection()->select('select pg_advisory_xact_lock(hashtextextended(?, 0))', [$id]);
+                $existing = WasteRecord::withTrashed()->find($id);
+                if ($existing) {
+                    if ($existing->trashed() || $existing->created_by !== Auth::id() || $existing->waste_type_id !== $request->validated('waste_type_id') || (float) $existing->quantity !== (float) $request->validated('quantity') || $existing->unit !== $request->validated('unit') || $existing->date->toDateString() !== $request->validated('date') || $existing->notes !== $request->validated('notes') || $existing->source_id !== $request->validated('source_id')) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['field_key' => 'Draf berbeda dari catatan tersimpan. Periksa daftar sebelum membuat catatan baru.']);
+                    }
 
-        $wasteRecord = WasteRecord::create([
-            'record_number' => $recordNumber,
-            'date' => $request->validated('date'),
-            'waste_type_id' => $request->validated('waste_type_id'),
-            'quantity' => $request->validated('quantity'),
-            'unit' => $request->validated('unit'),
-            'source' => $request->validated('source'),
-            ...$request->safe()->only(['source_id']),
-            'description' => $request->validated('description'),
-            'notes' => $request->validated('notes'),
-            'status' => 'draft',
-            'created_by' => Auth::id(),
-            'updated_by' => Auth::id(),
-        ]);
-        app(\App\Services\GeoService::class)->capture($wasteRecord, 'record');
+                    return $existing;
+                }
+            }
+            // Generate record number: WR-{ORG_CODE}-{YYYY}-{MM}-{SEQ}
+            $prefix = 'WR-'.$organization->code.'-'.now()->format('Y-m');
+            $recordNumber = app(\App\Services\DocumentNumberService::class)->next(WasteRecord::class, 'record_number', $prefix);
+
+            $wasteRecord = new WasteRecord([
+                'record_number' => $recordNumber,
+                'date' => $request->validated('date'),
+                'waste_type_id' => $request->validated('waste_type_id'),
+                'quantity' => $request->validated('quantity'),
+                'unit' => $request->validated('unit'),
+                'source' => $request->validated('source'),
+                ...$request->safe()->only(['source_id']),
+                'description' => $request->validated('description'),
+                'notes' => $request->validated('notes'),
+                'status' => 'draft',
+                'created_by' => Auth::id(),
+                'updated_by' => Auth::id(),
+            ]);
+            if ($id) {
+                $wasteRecord->id = $id;
+            }
+            $wasteRecord->save();
+            app(\App\Services\GeoService::class)->capture($wasteRecord, 'record');
+
+            return $wasteRecord;
+        });
 
         return Redirect::route('waste-management.records.show', $wasteRecord)
             ->with('success', 'Catatan limbah berhasil dibuat.');
@@ -263,6 +289,7 @@ class WasteRecordsController extends Controller
         }
 
         return Inertia::render('waste-management/records/Show', [
+            'passportQr' => 'data:image/svg+xml;base64,'.base64_encode((new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(256, 4), new \BaconQrCode\Renderer\Image\SvgImageBackEnd)))->writeString(route('waste-management.records.show', [$wasteRecord->id, 'organization_id' => request()->attributes->get(\App\Http\Middleware\UseOrganizationContext::ATTRIBUTE)?->id]))),
             'activePlans' => $this->visibleBatchPlans($wasteRecord),
             'geoConfig' => app(\App\Services\GeoService::class)->config(), 'locations' => app(\App\Services\GeoService::class)->detail($wasteRecord, 'record'), 'activity' => fn () => app(\App\Services\ActivityHistory::class)->journey($wasteRecord),
             'wasteRecord' => $this->serializeWasteRecord($wasteRecord, true),

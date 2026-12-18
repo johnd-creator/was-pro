@@ -36,7 +36,12 @@ function calendar(width) {
         ref,
         unref,
         useRemember: (v) => v,
-        usePage: () => ({ url: '/plans' }),
+        useOrganizationContext: () => ({ scopedUrl: (v) => v }),
+        useForm: (initial) => reactive(initial),
+        usePage: () => ({
+            url: '/plans',
+            props: { auth: { user: { id: 1 } } },
+        }),
         defineEmits:
             () =>
             (...event) =>

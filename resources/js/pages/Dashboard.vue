@@ -14,6 +14,7 @@ import Link from '@/components/OrganizationLink.vue';
 
 // UI components
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import ActionCenter from '@/components/waste-management/ActionCenter.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -86,6 +87,13 @@ interface DashboardTaskItem {
 }
 
 interface Props {
+    dailyPlans?: {
+        id: string;
+        date: string;
+        late: boolean;
+        unit: string;
+        balance: number;
+    }[];
     organizationName: string;
     operationalAlerts: OperationalAlert[];
     notificationSummary: NotificationSummary;
@@ -328,6 +336,11 @@ function refreshDashboard(): void {
                     </button>
                 </div>
             </div>
+            <ActionCenter
+                section="operasional"
+                :tasks="[...wasteTasks, ...haulingAttentionTasks, ...fabaTasks]"
+                :plans="dailyPlans"
+            />
             <section
                 id="ringkasan"
                 aria-label="Ringkasan periode terpilih"

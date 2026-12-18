@@ -27,8 +27,10 @@ import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue
 import BatchProgress from '@/components/waste-management/BatchProgress.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
+import FieldBar from '@/components/waste-management/FieldBar.vue';
 import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
+import WastePassport from '@/components/waste-management/WastePassport.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { batchState } from '@/lib/batch-journey';
@@ -303,8 +305,8 @@ const { scopedUrl } = useOrganizationContext();
         title="Detail Catatan Limbah"
     >
         <Head
-            :title="`${wasteRecord.record_number} - Catatan Limbah`" /><BatchProgress
-            :record="wasteRecord" />
+            :title="`${wasteRecord.record_number} - Catatan Limbah`" /><FieldBar /><WastePassport
+            :record="wasteRecord" /><BatchProgress :record="wasteRecord" />
         <section
             v-if="activePlans?.length"
             class="mx-4 mb-4 rounded-xl border bg-card p-4"

@@ -12,6 +12,40 @@ use Illuminate\Database\Eloquent\Builder;
 
 class DashboardAnalysis
 {
+    public function dailyPlans(?User $user): array
+    {
+        $service = app(HaulingPlans::class);
+        if (! $user || ! $service->enabled() || (! $user->hasPermission('waste_hauling.view_all') && ! $user->hasPermission('waste_hauling.view_own'))) {
+            return [];
+        }
+        $day = $service->actualDateLimit();
+
+        return WasteHaulingPlan::query()->where('status', 'approved')->whereDate('planned_date', '<=', $day)
+            ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
+            ->withSum(['haulings as used' => fn ($q) => $q->whereIn('status', ['approved', 'pending_approval'])], 'quantity')
+            ->orderBy('planned_date')->get()->filter(fn ($plan) => $plan->schedule_decision !== 'pending' && (float) $plan->used < (float) $plan->quantity)
+            ->map(fn ($plan) => ['id' => $plan->id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
+    }
+
+    private function logistics(Builder $records, string $start, string $end, bool $enabled): array
+    {
+        $ids = (clone $records)->select('id');
+        $trips = \App\Models\WasteHauling::query()->approved()->whereIn('waste_record_id', $ids)->whereBetween('hauling_date', [$start, $end]);
+        $vendors = (clone $trips)->selectRaw('vendor_id,unit,count(*) as trips,sum(quantity) as volume')->with('vendor:id,name')->groupBy('vendor_id', 'unit')->get()->map(fn ($v) => ['name' => $v->vendor?->name ?? 'Tanpa vendor', 'unit' => $v->unit, 'trips' => (int) $v->trips, 'volume' => (float) $v->volume]);
+        $sources = (clone $records)->whereBetween('date', [$start, $end])->selectRaw('source,unit,sum(quantity) as volume')->groupBy('source', 'unit')->orderByDesc('volume')->limit(8)->get()->map(fn ($v) => ['name' => $v->source ?: 'Tidak tercatat', 'unit' => $v->unit, 'volume' => (float) $v->volume]);
+        $limit = app(HaulingPlans::class)->actualDateLimit();
+        $since = \Carbon\CarbonImmutable::parse($limit)->subDays(29)->toDateString();
+        $incoming = (clone $records)->whereDate('date', '<=', $limit)->selectRaw('unit,sum(quantity) as total,sum(quantity) filter(where date>=?) as recent,count(distinct date) filter(where date>=?) as days', [$since, $since])->groupBy('unit')->get();
+        $out = \App\Models\WasteHauling::query()->approved()->whereIn('waste_record_id', $ids)->whereDate('hauling_date', '<=', $limit)->selectRaw('unit,sum(quantity) as total,sum(quantity) filter(where hauling_date>=?) as recent', [$since])->groupBy('unit')->get()->keyBy('unit');
+        $stock = $incoming->map(function ($r) use ($out): array {
+            $sent = $out->get($r->unit);
+
+            return ['unit' => $r->unit, 'balance' => round($r->total - ($sent?->total ?? 0), 2), 'rate' => $r->days >= 7 ? ($r->recent - ($sent?->recent ?? 0)) / 30 : null, 'days' => (int) $r->days];
+        });
+
+        return compact('vendors', 'sources', 'stock');
+    }
+
     public function faba(int $year): array
     {
         $base = FabaMovement::query()->where('period_year', $year)->whereDate('transaction_date', '<=', today());
@@ -27,16 +61,17 @@ class DashboardAnalysis
             AVG(EXTRACT(EPOCH FROM (approved_at - submitted_at))/3600) FILTER (WHERE approval_status='approved' AND approved_at >= submitted_at) AS hours")->first();
         $growth = [];
         if ($year === now()->year) {
-            $growth = FabaMovement::query()->approved()->whereBetween('transaction_date', [today()->subDays(29), today()])
+            $rates = FabaMovement::query()->approved()->whereBetween('transaction_date', [today()->subDays(29), today()])
                 ->whereNotIn('movement_type', [FabaMovement::TYPE_ADJUSTMENT_IN, FabaMovement::TYPE_ADJUSTMENT_OUT, FabaMovement::TYPE_OPENING_BALANCE])
                 ->selectRaw("material_type, SUM(CASE WHEN stock_effect='in' THEN quantity ELSE -quantity END) AS net, COUNT(DISTINCT transaction_date) AS days")
-                ->groupBy('material_type')->get()->filter(fn ($row) => $row->net > 0 && $row->days >= 7)->mapWithKeys(fn ($row) => [$row->material_type => $row->net / 30])->all();
+                ->groupBy('material_type')->get()->filter(fn ($row) => $row->days >= 7)->mapWithKeys(fn ($row) => [$row->material_type => $row->net / 30])->all();
         }
 
+        $growth = array_filter($rates ?? [], fn ($v) => $v > 0);
         $process->setAttribute('revisions', FabaAuditLog::query()->where('year', $year)->where('module', FabaAuditLog::MODULE_APPROVAL)->whereIn('action', ['reject', 'reopen'])->count());
         $process->setAttribute('months', FabaMonthlyApproval::query()->where('year', $year)->where('status', FabaMonthlyApproval::STATUS_APPROVED)->count());
 
-        return ['destinations' => $destinations, 'growth' => $growth, 'process' => $process->only(['approved', 'rejected', 'pending', 'hours', 'corrections', 'revisions', 'months'])];
+        return ['rates' => $rates ?? [], 'destinations' => $destinations, 'growth' => $growth, 'process' => $process->only(['approved', 'rejected', 'pending', 'hours', 'corrections', 'revisions', 'months'])];
     }
 
     public function b3(User $user, string $start, string $end): array
@@ -59,6 +94,6 @@ class DashboardAnalysis
                     'onTime' => $rows->filter(fn ($p) => $p->planned_date->toDateString() <= min($end, $service->actualDateLimit()) && round($p->haulings->filter(fn ($h) => $h->hauling_date <= $p->planned_date)->sum('quantity'), 2) >= (float) $p->quantity)->count()])->values();
         }
 
-        return ['monthly' => $monthly, 'plans' => $plans, 'canPlan' => $enabled && $user->hasPermission('waste_hauling.submit') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))];
+        return ['logistics' => $user->hasPermission('waste_hauling.view_all') ? $this->logistics($records, $start, $end, $enabled) : null, 'monthly' => $monthly, 'plans' => $plans, 'canPlan' => $enabled && $user->hasPermission('waste_hauling.submit') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))];
     }
 }

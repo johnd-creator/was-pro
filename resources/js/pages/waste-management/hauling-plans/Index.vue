@@ -31,12 +31,14 @@ import {
     planRecordsForDateRange,
     planQuantityError,
 } from '@/lib/hauling-plan';
+import { allocate } from '@/lib/operations';
 import { totals } from '@/lib/schedule';
 import { index, show, store } from '@/routes/waste-management/hauling-plans';
 import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
 
 const props = defineProps<{
     plansEnabled: boolean;
+    scheduleEnabled?: boolean;
     today: string;
     plans: HaulingPlan[];
     records: HaulingPlanRecord[];
@@ -165,12 +167,97 @@ const selectedItems = computed(() =>
         };
     }),
 );
+const capacity = ref<number | string>('');
+const preferred = computed(
+    () =>
+        periodRecords.value
+            .filter((r) => r.available_quantity > 0)
+            .sort((a, b) =>
+                (a.expiry_date || '9999').localeCompare(
+                    b.expiry_date || '9999',
+                ),
+            )[0],
+);
+const suggested = computed(() => {
+    const start =
+        [props.today, preferred.value?.date ?? ''].sort().pop() || props.today;
+    for (let i = 0; i < 31; i++) {
+        const day = new Date(
+            new Date(start + 'T00:00:00Z').getTime() + i * 86400000,
+        )
+            .toISOString()
+            .slice(0, 10);
+        if (
+            preferred.value?.expiry_date &&
+            day > preferred.value.expiry_date.slice(0, 10)
+        )
+            return start;
+        if (
+            !props.plans.some(
+                (p) =>
+                    p.planned_date === day &&
+                    ['approved', 'pending_approval'].includes(p.status),
+            )
+        )
+            return day;
+    }
+    return start;
+});
+const collisions = computed(
+    () =>
+        props.plans.filter(
+            (p) =>
+                p.planned_date === form.planned_date &&
+                ['approved', 'pending_approval'].includes(p.status),
+        ).length,
+);
+const vehicleUnit = computed(
+    () =>
+        selectedItems.value[0]?.record?.unit ||
+        filteredRecords.value[0]?.unit ||
+        preferred.value?.unit,
+);
+const overload = computed(
+    () =>
+        capacity.value !== '' &&
+        (!(Number(capacity.value) > 0) ||
+            selectedItems.value.some(
+                (i) => i.record?.unit !== vehicleUnit.value,
+            ) ||
+            form.items.reduce(
+                (s, i) => s + Math.round(Number(i.quantity) * 100),
+                0,
+            ) > Math.round(Number(capacity.value) * 100)),
+);
+function recommend() {
+    if (
+        form.items.length &&
+        !window.confirm(
+            'Ganti pilihan dengan alokasi berdasarkan batas simpan?',
+        )
+    )
+        return;
+    if (!selectedWasteTypeId.value && preferred.value)
+        selectedWasteTypeId.value = preferred.value.waste_type_id;
+    const unit = vehicleUnit.value;
+    if (!unit) return;
+    form.items = allocate(
+        filteredRecords.value.filter(
+            (r) => !r.date || r.date.slice(0, 10) <= form.planned_date,
+        ),
+        unit,
+        capacity.value === ''
+            ? Number.MAX_SAFE_INTEGER
+            : Number(capacity.value),
+    );
+}
 const canSubmit = computed(
     () =>
         !form.processing &&
         !!form.planned_date &&
         !invalidDateRange.value &&
         !filtersChanged.value &&
+        !overload.value &&
         form.items.length > 0 &&
         form.items.length <= 50 &&
         new Set(form.items.map((item) => item.waste_record_id)).size ===
@@ -316,6 +403,7 @@ function submit(): void {
                 alokasi dan hak akses pada catatan.
             </p>
             <PlanCalendar
+                :schedule-enabled="scheduleEnabled"
                 v-if="plansEnabled"
                 :plans="plans"
                 :today="today"
@@ -474,6 +562,68 @@ function submit(): void {
                             class="grid gap-5 md:grid-cols-2"
                             @submit.prevent="canSubmit && review(true)"
                         >
+                            <section
+                                v-if="preferred"
+                                aria-label="Saran pengangkutan"
+                                class="space-y-3 rounded-xl border border-teal-600/30 bg-teal-50 p-4 text-sm md:col-span-2 dark:bg-teal-950"
+                            >
+                                <strong
+                                    >Prioritas batas simpan ·
+                                    {{ preferred.record_number }}</strong
+                                >
+                                <p>
+                                    {{ preferred.waste_type?.name }} ·
+                                    {{ preferred.available_quantity }}
+                                    {{ preferred.unit }} ·
+                                    {{
+                                        preferred.expiry_date?.slice(0, 10) ||
+                                        'Tanpa batas'
+                                    }}
+                                </p>
+                                <button
+                                    type="button"
+                                    class="min-h-11 underline"
+                                    @click="form.planned_date = suggested"
+                                >
+                                    Pakai tanggal saran · {{ suggested }}
+                                </button>
+                                <p
+                                    v-if="collisions"
+                                    class="font-medium text-amber-800 dark:text-amber-300"
+                                >
+                                    Ada {{ collisions }} rencana pada tanggal
+                                    ini. Pastikan kendaraan tersedia.
+                                </p>
+                                <label class="block"
+                                    >Kapasitas kendaraan ({{ vehicleUnit }},
+                                    opsional)<input
+                                        v-model="capacity"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        placeholder="Tanpa batas kapasitas"
+                                        class="mt-1 block h-11 w-full rounded-md border bg-background px-3"
+                                /></label>
+                                <Button
+                                    type="button"
+                                    :disabled="filtersChanged"
+                                    @click="recommend"
+                                    >Pilih otomatis berdasarkan batas
+                                    simpan</Button
+                                >
+                                <p class="text-xs">
+                                    Maksimal 50 catatan sejenis dengan satuan
+                                    sama. Pilihan bisa diubah.
+                                </p>
+                                <p
+                                    v-if="overload"
+                                    role="alert"
+                                    class="text-destructive"
+                                >
+                                    Sesuaikan jumlah dan satuan dengan kapasitas
+                                    kendaraan.
+                                </p>
+                            </section>
                             <p
                                 v-if="flash?.error"
                                 class="text-destructive md:col-span-2"

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import FabaDashboardLink from '@/components/waste-management/FabaDashboardLink.vue';
+import StockProjection from '@/components/waste-management/StockProjection.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -474,6 +475,28 @@ const { scopedUrl } = useOrganizationContext();
                 aria-labelledby="trend-heading"
                 class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
             >
+                <section
+                    v-if="year === Math.floor(Number(currentPeriod) / 100)"
+                    aria-label="Proyeksi FABA"
+                    class="space-y-3 p-4"
+                >
+                    <h2 class="font-semibold">Proyeksi stok FABA</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Simulasi dari saldo saat ini dan arus bersih 30 hari
+                        terakhir, tanpa koreksi atau saldo awal.
+                    </p>
+                    <div class="grid gap-3 xl:grid-cols-2">
+                        <StockProjection
+                            v-for="item in tpsCapacitySummary.materials"
+                            :key="item.material_type"
+                            :name="formatFabaMaterial(item.material_type)"
+                            unit="ton"
+                            :balance="Number(item.balance)"
+                            :capacity="Number(item.capacity)"
+                            :rate="analysis.rates?.[item.material_type]"
+                        />
+                    </div>
+                </section>
                 <div class="space-y-4 border-b p-4" id="analisis-material">
                     <div
                         class="flex flex-wrap items-center justify-between gap-2"

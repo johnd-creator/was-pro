@@ -232,7 +232,16 @@ function photo(e: Event) {
                     class="mt-1 block h-11 w-full rounded-md border bg-background px-3"
             /></label>
             <label class="block"
-                ><span class="block">Foto kegiatan · maks. 4 MB</span>
+                ><span class="block">Foto kegiatan · maks. 4 MB</span> </label
+            ><label
+                class="mt-2 mr-2 inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 focus-within:ring-2"
+                >Buka kamera<input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    class="sr-only"
+                    @change="photo" /></label
+            ><label>
                 <span
                     class="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 focus-within:ring-2"
                     ><span>{{ model.photo ? 'Ganti foto' : 'Pilih foto' }}</span

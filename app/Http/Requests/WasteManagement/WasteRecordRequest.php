@@ -45,6 +45,8 @@ class WasteRecordRequest extends FormRequest
             $sourceRule->where('is_active', true);
         }
         $rules = [
+            'field_key' => ['sometimes', 'uuid'],
+            'field_scope' => ['required_with:field_key', 'string', 'max:150'],
             'revision_action' => ['sometimes', 'nullable', Rule::in(['draft', 'resubmit'])],
             'source_id' => \App\Models\WasteSource::available()
                 ? ['sometimes', 'nullable', 'uuid', $sourceRule]
@@ -89,6 +91,8 @@ class WasteRecordRequest extends FormRequest
             'revision_action.in' => 'Pilih simpan draf atau ajukan ulang.',
             'source_id.exists' => 'Sumber limbah tidak tersedia untuk organisasi ini.',
             'source_id.prohibited' => 'Master sumber limbah belum diaktifkan.',
+            'field_key.uuid' => 'Identitas draf tidak valid.',
+            'field_scope.required_with' => 'Organisasi draf wajib tersedia.',
             'date.required' => 'Tanggal pencatatan wajib diisi.',
             'date.date' => 'Tanggal pencatatan harus berupa tanggal yang valid.',
             'date.before_or_equal' => 'Tanggal pencatatan tidak boleh melebihi hari ini.',

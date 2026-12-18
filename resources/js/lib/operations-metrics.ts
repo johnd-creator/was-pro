@@ -10,6 +10,7 @@ export interface TrendMonth extends MaterialTotals {
     bottom_ash: MaterialTotals;
 }
 export interface Analysis {
+    rates?: Partial<Record<'fly_ash' | 'bottom_ash', number>>;
     process: {
         approved: number;
         rejected: number;

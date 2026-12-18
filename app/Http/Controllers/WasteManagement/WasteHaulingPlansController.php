@@ -52,7 +52,7 @@ class WasteHaulingPlansController extends Controller
             ->orderBy('date')->get();
         $summaries = $service->summaries($records);
 
-        return Inertia::render('waste-management/hauling-plans/Index', ['plansEnabled' => true, 'today' => $service->actualDateLimit(),
+        return Inertia::render('waste-management/hauling-plans/Index', ['scheduleEnabled' => \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date'), 'plansEnabled' => true, 'today' => $service->actualDateLimit(),
             'plans' => $plans->map(fn (WasteHaulingPlan $plan): array => $this->serialize(
                 $plan,
                 $viewAll || $plan->created_by === auth()->id() || isset($operatorIds[$plan->id]),

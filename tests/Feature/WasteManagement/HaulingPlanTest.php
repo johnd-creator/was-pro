@@ -1122,3 +1122,28 @@ test('journey110 requires the recording location before saving a resubmission', 
     $this->tenants->switchToSchema($this->organization->schema_name);
     expect($record->refresh()->status)->toBe('rejected')->and((float) $record->quantity)->toBe(50.0);
 });
+
+test('field150 saves an offline draft once and rejects mismatched scope or edited replay', function () {
+    $params = ['organization_id' => $this->organization->id];
+    $payload = ['field_key' => (string) \Illuminate\Support\Str::uuid(), 'field_scope' => $this->creator->id.'/'.$this->organization->id, 'date' => today()->toDateString(), 'quantity' => 3, 'unit' => 'kg', 'waste_type_id' => $this->record->waste_type_id];
+    $url = route('waste-management.records.store', $params);
+    $this->post($url, [...$payload, 'field_scope' => 'wrong'])->assertSessionHasErrors('field_key');
+    $this->post($url, $payload)->assertSessionHasNoErrors()->assertRedirect();
+    $this->post($url, $payload)->assertSessionHasNoErrors()->assertRedirect();
+    $this->post($url, [...$payload, 'quantity' => 7])->assertSessionHasErrors('field_key');
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $draft = WasteRecord::where('status', 'draft')->sole();
+    expect((float) $draft->quantity)->toBe(3.0);
+    $this->get(route('waste-management.records.show', [$draft->id, ...$params]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('passportQr', fn ($value) => str_starts_with($value, 'data:image/svg+xml;base64,') && str_contains(base64_decode(explode(',', $value)[1]), '<svg')));
+});
+test('field150 only shows due and unfulfilled work and approved stock', function () {
+    $plan = haulingPlan($this);
+    $this->actingAs($this->supervisor);
+    $plan->approve($this->supervisor->id);
+    $analysis = app(\App\Services\DashboardAnalysis::class);
+    expect($analysis->dailyPlans($this->supervisor))->toBeEmpty();
+    $this->travel(4)->days();
+    expect($analysis->dailyPlans($this->supervisor)[0]['late'])->toBeTrue();
+    $data = $analysis->b3($this->supervisor, today()->subYears(2)->toDateString(), today()->toDateString());
+    expect($data['logistics']['stock']->first()['rate'])->toBeNull();
+});

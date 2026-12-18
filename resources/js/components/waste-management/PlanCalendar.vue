@@ -1,19 +1,56 @@
 <script setup lang="ts">
 import { usePage, useRemember } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next';
 import { computed, ref, reactive, unref } from 'vue';
 import { create } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
+import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { formatLocalDate } from '@/lib/date';
 import { calendarDays, statusFor, totals } from '@/lib/schedule';
-import { show } from '@/routes/waste-management/hauling-plans';
+import { schedule, show } from '@/routes/waste-management/hauling-plans';
 import type { HaulingPlan } from '@/types/hauling-plan';
 const props = defineProps<{
     plans: HaulingPlan[];
+    scheduleEnabled?: boolean;
     canCreate: boolean;
     today: string;
 }>();
+const { scopedUrl } = useOrganizationContext();
+const userId = usePage().props.auth.user?.id;
+const moving = ref<HaulingPlan>();
+const change = useForm({ decision: 'request', requested_date: '', reason: '' });
+const confirmMove = ref<HTMLDialogElement>();
+function movable(p: HaulingPlan) {
+    return (
+        !!props.scheduleEnabled &&
+        props.canCreate &&
+        p.status === 'approved' &&
+        p.schedule_decision !== 'pending' &&
+        p.pending_actual_quantity === 0 &&
+        p.remaining_plan_quantity > 0 &&
+        p.created_by?.id === userId
+    );
+}
+function requestMove(p: HaulingPlan, day: string) {
+    if (!movable(p)) return;
+    moving.value = p;
+    change.clearErrors();
+    change.reset();
+    change.requested_date = day;
+    confirmMove.value?.showModal();
+}
+function sendChange() {
+    if (!moving.value || change.processing) return;
+    change.post(scopedUrl(schedule.url(moving.value.id)), {
+        preserveScroll: true,
+        onSuccess: () => {
+            confirmMove.value?.close();
+            moving.value = undefined;
+        },
+    });
+}
 const emit = defineEmits<{ add: [day: string] }>();
 const state = unref(
     useRemember(
@@ -136,6 +173,50 @@ const groups = computed(() => {
 </script>
 <template>
     <section class="space-y-4" aria-label="Kalender pengangkutan">
+        <dialog
+            ref="confirmMove"
+            aria-label="Ubah jadwal"
+            class="fixed inset-0 m-auto w-[min(94vw,25rem)] rounded-xl bg-card p-5 text-card-foreground backdrop:bg-black/50"
+        >
+            <form class="space-y-4" @submit.prevent="sendChange">
+                <strong>Ajukan perubahan · {{ moving?.record_number }}</strong>
+                <p>
+                    Jadwal {{ moving?.planned_date }} tetap berlaku sampai
+                    disetujui.
+                </p>
+                <label class="block"
+                    >Tanggal baru<input
+                        required
+                        type="date"
+                        :min="today"
+                        v-model="change.requested_date"
+                        class="block min-h-11 w-full rounded-md border p-2" /></label
+                ><label class="block"
+                    >Alasan<textarea
+                        required
+                        maxlength="500"
+                        v-model="change.reason"
+                        class="block w-full rounded-md border p-2"
+                    />
+                </label>
+                <p class="text-destructive">
+                    {{ Object.values(change.errors)[0] }}
+                </p>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="confirmMove?.close()"
+                    >Batal</Button
+                >
+                <Button
+                    :disabled="
+                        change.processing ||
+                        change.requested_date === moving?.planned_date
+                    "
+                    >Ajukan perubahan</Button
+                >
+            </form>
+        </dialog>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <button
                 v-for="m in metrics"
@@ -225,6 +306,8 @@ const groups = computed(() => {
                 </div>
                 <button
                     v-for="day in days"
+                    @dragover.prevent
+                    @drop.prevent="moving && requestMove(moving, day)"
                     :key="day"
                     :aria-label="
                         label(day) +
@@ -353,9 +436,23 @@ const groups = computed(() => {
                     </div>
                     <div
                         v-for="p in g"
+                        :draggable="movable(p)"
+                        @dragstart="
+                            moving = p;
+                            $event.dataTransfer?.setData('text/plain', p.id);
+                        "
+                        @dragend="!confirmMove?.open && (moving = undefined)"
                         :key="p.id"
                         class="flex flex-wrap items-center gap-3 border-t px-3 py-2"
                     >
+                        <Button
+                            v-if="movable(p)"
+                            type="button"
+                            class="min-h-11"
+                            variant="outline"
+                            @click="requestMove(p, p.planned_date)"
+                            >Ubah jadwal</Button
+                        >
                         <Link
                             class="inline-flex min-h-11 min-w-0 items-center font-medium wrap-anywhere underline"
                             :href="show.url(p.id)"

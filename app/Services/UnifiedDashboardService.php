@@ -43,6 +43,7 @@ class UnifiedDashboardService
             request()->attributes->set('operational_alerts.'.$resolvedMonth, $this->notificationData);
 
             return [
+                'dailyPlans' => app(DashboardAnalysis::class)->dailyPlans(auth()->user()),
                 'waste_stats' => $this->getWasteStats(),
                 'pending_approvals' => $this->getPendingApprovals(),
                 'tasks' => $this->getDashboardTasks(),

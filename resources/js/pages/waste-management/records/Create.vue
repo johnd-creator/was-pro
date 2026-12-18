@@ -26,7 +26,9 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import FieldBar from '@/components/waste-management/FieldBar.vue';
 import GeoCapture from '@/components/waste-management/GeoCapture.vue';
+import { useFieldDraft } from '@/composables/useFieldDraft';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
@@ -68,6 +70,8 @@ const breadcrumbItems: BreadcrumbItem[] = [
 
 const geoBlocked = ref(false);
 const form = useForm({
+    field_key: '',
+    field_scope: '',
     geotag: null as GeoInput | null,
     date: formatLocalDate(),
     waste_type_id: '',
@@ -162,10 +166,40 @@ const expiryInfo = computed(() => {
     };
 });
 
+const draft = useFieldDraft(
+    form,
+    () => form.data(),
+    submit,
+    () => geoBlocked.value,
+);
 function submit(): void {
-    if (geoBlocked.value) return;
+    if (
+        !draft.ready.value ||
+        form.processing ||
+        !draft.valid() ||
+        geoBlocked.value
+    )
+        return;
+    if (draft.offline.value) {
+        if (draft.available()) draft.queue();
+        return;
+    }
+    draft.queued.value = false;
+    form.transform((data) =>
+        data.field_key
+            ? data
+            : Object.fromEntries(
+                  Object.entries(data).filter(([k]) => !k.startsWith('field_')),
+              ),
+    );
     form.post(scopedUrl(WasteRecordsController.store().url), {
         preserveScroll: true,
+        onSuccess: () => draft.clear(),
+        onFinish: () => {
+            if (!draft.done())
+                draft.status.value =
+                    'Belum tersinkron. Periksa koneksi dan isian, lalu simpan kembali.';
+        },
     });
 }
 
@@ -177,7 +211,7 @@ const { scopedUrl } = useOrganizationContext();
         :breadcrumbs="breadcrumbItems"
         title="Tambah Catatan Limbah"
     >
-        <Head title="Tambah Catatan Limbah - Manajemen Limbah" />
+        <FieldBar /><Head title="Tambah Catatan Limbah - Manajemen Limbah" />
 
         <div
             class="relative mx-auto w-full max-w-2xl overflow-x-hidden p-4 md:max-w-3xl lg:max-w-5xl"
@@ -194,6 +228,40 @@ const { scopedUrl } = useOrganizationContext();
                 </Alert>
 
                 <form @submit.prevent="submit" class="space-y-4">
+                    <div
+                        role="status"
+                        class="rounded-xl border bg-muted/40 p-4 text-sm"
+                    >
+                        <strong>{{
+                            draft.offline.value
+                                ? 'Offline · Mode lapangan'
+                                : 'Terhubung · Mode lapangan'
+                        }}</strong>
+                        <p>
+                            {{
+                                draft.status.value ||
+                                'Isi draf di tab ini. Tetap buka tab sampai tersinkron.'
+                            }}
+                        </p>
+                        <p
+                            v-if="form.errors.field_key"
+                            class="text-destructive"
+                        >
+                            {{ form.errors.field_key }}
+                        </p>
+                        <button
+                            type="button"
+                            v-if="draft.queued.value"
+                            class="min-h-11 underline"
+                            @click="
+                                draft.queued.value = false;
+                                draft.status.value = 'Pengiriman dibatalkan';
+                                draft.cancel();
+                            "
+                        >
+                            Batalkan antrean
+                        </button>
+                    </div>
                     <AlertError
                         v-if="form.hasErrors"
                         :errors="Object.values(form.errors)"
@@ -326,7 +394,7 @@ const { scopedUrl } = useOrganizationContext();
                                                     calculatedExpiryDate
                                                         ? format(
                                                               calculatedExpiryDate,
-                                                              'PPP',
+                                                              'dd/MM/yyyy',
                                                           )
                                                         : '-'
                                                 }}
@@ -532,7 +600,13 @@ const { scopedUrl } = useOrganizationContext();
                             >
                                 <Button
                                     type="submit"
-                                    :disabled="geoBlocked || form.processing"
+                                    :disabled="
+                                        geoBlocked ||
+                                        form.processing ||
+                                        !draft.ready.value ||
+                                        (draft.offline.value &&
+                                            !draft.available())
+                                    "
                                     class="min-h-11"
                                 >
                                     <Spinner
@@ -542,7 +616,9 @@ const { scopedUrl } = useOrganizationContext();
                                     <span v-if="form.processing"
                                         >Menyimpan...</span
                                     >
-                                    <span v-else>Simpan catatan</span>
+                                    <span v-else-if="draft.offline.value"
+                                        >Antrekan draf</span
+                                    ><span v-else>Simpan catatan</span>
                                 </Button>
                                 <Button
                                     type="button"

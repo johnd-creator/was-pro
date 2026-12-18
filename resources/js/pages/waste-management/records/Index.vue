@@ -39,6 +39,7 @@ import BatchProgress from '@/components/waste-management/BatchProgress.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import CreateWasteRecordForm from '@/components/waste-management/CreateWasteRecordForm.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
+import FieldBar from '@/components/waste-management/FieldBar.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -305,7 +306,7 @@ function handleCreateSuccess(): void {
         :breadcrumbs="breadcrumbItems"
         title="Catatan Limbah"
     >
-        <Head title="Catatan Limbah - Manajemen Limbah" />
+        <FieldBar /><Head title="Catatan Limbah - Manajemen Limbah" />
 
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">

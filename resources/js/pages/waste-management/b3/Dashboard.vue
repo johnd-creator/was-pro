@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import GeoStats from '@/components/waste-management/GeoStats.vue';
+import StockProjection from '@/components/waste-management/StockProjection.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import balanceRoutes from '@/routes/waste-management/balance';
@@ -64,6 +65,16 @@ interface Recent {
 }
 interface Props {
     analysis: {
+        logistics?: {
+            stock: { unit: string; balance: number; rate: number | null }[];
+            sources: { name: string; unit: string; volume: number }[];
+            vendors: {
+                name: string;
+                unit: string;
+                volume: number;
+                trips: number;
+            }[];
+        } | null;
         canPlan: boolean;
         monthly: {
             period: string;
@@ -530,6 +541,52 @@ function apply() {
                 dipilih, bukan status persetujuan pada masa lampau.
             </p>
         </div>
+        <section
+            v-if="analysis.logistics"
+            aria-label="Proyeksi B3"
+            class="mx-4 my-4 space-y-3 rounded-xl border bg-card p-4"
+        >
+            <h2 class="font-semibold">Kebutuhan pengangkutan B3</h2>
+            <p class="text-sm text-muted-foreground">
+                Saldo terkini per satuan · Simulasi arus masuk dan angkut
+                disetujui selama 30 hari terakhir. Kapasitas hanya untuk
+                simulasi.
+            </p>
+            <StockProjection
+                v-for="r in analysis.logistics.stock"
+                :key="r.unit"
+                name="Saldo"
+                :unit="r.unit"
+                :rate="r.rate"
+                :balance="r.balance"
+            />
+            <div class="grid gap-4 text-sm md:grid-cols-2">
+                <div>
+                    <strong>Sumber terbesar · periode terpilih</strong>
+                    <p
+                        v-for="(r, i) in analysis.logistics.sources"
+                        :key="i"
+                        class="mt-2 border-t pt-2"
+                    >
+                        {{ r.name }} · {{ r.volume }} {{ r.unit }}
+                    </p>
+                </div>
+                <div>
+                    <strong>Pengangkutan per vendor · periode terpilih</strong>
+                    <p v-if="!analysis.logistics.vendors.length">
+                        Belum ada perjalanan disetujui.
+                    </p>
+                    <p
+                        class="mt-2 border-t pt-2"
+                        v-for="(r, i) in analysis.logistics.vendors"
+                        :key="i"
+                    >
+                        {{ r.name }} · {{ r.trips }} perjalanan · {{ r.volume }}
+                        {{ r.unit }}
+                    </p>
+                </div>
+            </div>
+        </section>
         <section
             v-if="analysis.monthly.length || analysis.plans.length"
             id="tren-b3"

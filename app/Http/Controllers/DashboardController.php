@@ -31,6 +31,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             // Waste Management Data
+            'dailyPlans' => $data['dailyPlans'] ?? [],
             'stats' => $data['waste_stats'],
             'recentActivities' => $data['recent_activities'],
             'pendingApprovals' => $data['pending_approvals'],
