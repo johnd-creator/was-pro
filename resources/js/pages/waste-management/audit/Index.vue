@@ -85,6 +85,15 @@ const labels: Record<string, string> = {
 function display(key: string, value: unknown) {
     if (value == null) return '—';
     if (key.endsWith('_at')) return activityTime(String(value));
+    if (key.endsWith('_date') || key === 'date') {
+        const day = new Date(String(value).slice(0, 10) + 'T12:00:00');
+        if (Number.isFinite(day.getTime()))
+            return day.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            });
+    }
     if (key === 'status' || key === 'schedule_decision')
         return (
             statuses[String(value)] ??
@@ -95,7 +104,11 @@ function display(key: string, value: unknown) {
 function fields(entry: Entry): string[] {
     return [
         ...new Set([...Object.keys(entry.before), ...Object.keys(entry.after)]),
-    ].filter((key) => labels[key] && entry.before[key] !== entry.after[key]);
+    ].filter(
+        (key) =>
+            labels[key] &&
+            (entry.before[key] ?? null) !== (entry.after[key] ?? null),
+    );
 }
 </script>
 <template>
@@ -188,7 +201,10 @@ function fields(entry: Entry): string[] {
                 </h2>
                 <p>
                     {{ entry.actor_name || 'Pelaku tidak tercatat' }}
-                    {{ entry.actor_role }} ·
+                    <span v-if="entry.actor_role">
+                        · {{ entry.actor_role }}</span
+                    >
+                    ·
                     {{ activityTime(entry.occurred_at) }}
                 </p>
                 <Link

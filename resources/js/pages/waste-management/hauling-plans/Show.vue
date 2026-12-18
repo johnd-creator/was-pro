@@ -30,6 +30,7 @@ import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { activityTime } from '@/lib/activity';
 import { haulingActualStatus, haulingPlanStatus } from '@/lib/hauling-plan';
 import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
 const props = defineProps<{
@@ -138,14 +139,25 @@ function closePlan(): void {
                             {{ plan.unit }}
                         </p>
                         <p>Pembuat: {{ plan.created_by?.name ?? '-' }}</p>
-                        <p>Diajukan: {{ plan.submitted_at ?? '-' }}</p>
+                        <p>
+                            Diajukan:
+                            {{
+                                plan.submitted_at
+                                    ? activityTime(plan.submitted_at)
+                                    : '—'
+                            }}
+                        </p>
                         <p>
                             Penyetuju rencana:
                             {{ plan.approved_by?.name ?? '-' }}
                         </p>
                         <p>
                             Rencana disetujui pada:
-                            {{ plan.approved_at ?? '-' }}
+                            {{
+                                plan.approved_at
+                                    ? activityTime(plan.approved_at)
+                                    : '—'
+                            }}
                         </p>
                         <p>Catatan: {{ plan.notes || '-' }}</p>
                         <p v-if="plan.approval_notes">
@@ -161,7 +173,7 @@ function closePlan(): void {
                             Ditutup oleh: {{ plan.closed_by.name }}
                         </p>
                         <p v-if="plan.closed_at">
-                            Ditutup pada: {{ plan.closed_at }}
+                            Ditutup pada: {{ activityTime(plan.closed_at) }}
                         </p></CardContent
                     ></Card
                 >

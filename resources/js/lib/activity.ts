@@ -45,7 +45,12 @@ export function eventTitle(event: Activity) {
     );
 }
 export function activityTime(value: string) {
-    return new Date(value).toLocaleString('id-ID', {
+    const utc = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?$/.test(value)
+        ? value.replace(' ', 'T') + 'Z'
+        : value;
+    const date = new Date(utc);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return date.toLocaleString('id-ID', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',

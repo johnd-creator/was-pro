@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { activityTime } from '../../resources/js/lib/activity.ts';
+
+test('audit timestamps in UTC match the timeline and preserve explicit offsets', () => {
+    assert.equal(
+        activityTime('2026-12-18 10:51:00'),
+        activityTime('2026-12-18T17:51:00+07:00'),
+    );
+    assert.equal(
+        activityTime('2026-12-18 10:51:00.000'),
+        activityTime('2026-12-18T10:51:00Z'),
+    );
+    assert.equal(activityTime('invalid'), '—');
+});
 import {
     destinations,
     ratio,
