@@ -33,7 +33,7 @@ class ActivityHistory
             $query->where(fn ($q) => $q->where('module', 'waste_records')->where('reference_id', $record->id))
                 ->orWhere(fn ($q) => $q->where('module', 'waste_haulings')->whereIn('reference_id', $record->haulings()->select('id')));
             if (app(HaulingPlans::class)->installed()) {
-                $query->orWhere(fn ($q) => $q->where('module', 'waste_hauling_plans')->whereIn('reference_id', $record->haulingPlans()->select('id')));
+                $query->orWhere(fn ($q) => $q->where('module', 'waste_hauling_plans')->whereIn('reference_id', \App\Models\WasteHaulingPlan::query()->where('waste_record_id', $record->id)->select('id')));
             }
         })->latest()->orderByDesc('id')->get()->map(fn ($log) => $viewer->serialize($log))->all();
     }

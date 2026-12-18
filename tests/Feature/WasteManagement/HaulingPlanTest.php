@@ -1032,7 +1032,7 @@ test('geotags enforce required locations on API actuals atomically and report th
     $this->postJson($url, [...$payload, 'geotag' => ['method' => 'gps', 'latitude' => -6, 'longitude' => 106, 'accuracy' => 9, 'captured_at' => now()->toIso8601String()]])->assertCreated();
     $this->tenants->switchToSchema($this->organization->schema_name);
     expect(WasteHauling::count())->toBe(1)->and(\App\Models\OperationalGeotag::count())->toBe(1);
-    $this->get(route('waste-management.records.show', [$this->record->id, ...$params]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecord.approved_hauled_quantity', 0)->where('wasteRecord.pending_actual_quantity', 25)->where('wasteRecord.plan_reserved_quantity', 55)->where('wasteRecord.available_quantity', 20)->where('locations.tags.0.event', 'hauling')->has('activity.0.actor_name'));
+    $this->get(route('waste-management.records.show', [$this->record->id, ...$params]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecord.approved_hauled_quantity', 0)->where('wasteRecord.pending_actual_quantity', 25)->where('wasteRecord.plan_reserved_quantity', 55)->where('wasteRecord.available_quantity', 20)->where('locations.tags.0.event', 'hauling')->has('activity.0.actor_name')->where('activity', fn ($events): bool => collect($events)->contains('reference_id', $plan->id)));
 });
 
 test('geotags protect private photos and reject access to another owners evidence', function () {
