@@ -24,7 +24,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { activityTime } from '@/lib/activity';
+import { activityTime, adminChanges } from '@/lib/activity';
 import type { BreadcrumbItem } from '@/types';
 
 interface Permission {
@@ -595,24 +595,35 @@ function formatModuleName(module: string): string {
             class="m-4 space-y-2 rounded-xl border bg-card p-4"
         >
             <h2 class="font-semibold">Riwayat administrasi</h2>
-            <details
+            <article
                 v-for="row in activity"
                 :key="row.id"
-                class="border-t py-2 text-sm"
+                class="space-y-2 border-t py-3 text-sm"
             >
-                <summary class="cursor-pointer py-3">
-                    {{ row.action }} · {{ row.target_name }} ·
-                    {{ row.actor_name }} {{ row.actor_role }} ·
-                    {{ activityTime(row.created_at) }}
-                </summary>
-                <p
-                    v-for="(value, key) in row.changes"
-                    :key="key"
-                    class="break-words"
-                >
-                    {{ key }} · {{ value }}
+                <div class="flex flex-wrap justify-between gap-2">
+                    <strong>{{ row.action }} · {{ row.target_name }}</strong
+                    ><time class="text-xs text-muted-foreground">{{
+                        activityTime(row.created_at)
+                    }}</time>
+                </div>
+                <p>
+                    {{ row.actor_name }}
+                    <span v-if="row.actor_role" class="text-muted-foreground"
+                        >· {{ row.actor_role }}</span
+                    >
                 </p>
-            </details>
+                <p
+                    v-for="line in adminChanges(
+                        row.changes,
+                        permissions,
+                        roles,
+                    )"
+                    :key="line"
+                    class="rounded-lg bg-muted/60 px-3 py-2 break-words"
+                >
+                    {{ line }}
+                </p>
+            </article>
         </section></AppLayout
     >
 </template>

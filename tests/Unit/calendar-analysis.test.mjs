@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activityTime } from '../../resources/js/lib/activity.ts';
+import { activityTime, adminChanges } from '../../resources/js/lib/activity.ts';
 
 test('audit timestamps in UTC match the timeline and preserve explicit offsets', () => {
     assert.equal(
@@ -66,4 +66,29 @@ test('utilization can exceed production without dividing by zero', () => {
     ];
     assert.deepEqual(destinations(rows, 'all'), [['A', 6]]);
     assert.deepEqual(destinations(rows, 'fly_ash'), [['A', 2]]);
+});
+
+test('admin history displays meaningful permission changes and role names', () => {
+    assert.deepEqual(
+        adminChanges(
+            { ditambahkan: ['waste_hauling.approve'], dicabut: [] },
+            [],
+            [],
+        ),
+        ['Izin ditambahkan · Menyetujui pengangkutan limbah'],
+    );
+    assert.deepEqual(
+        adminChanges(
+            {
+                sebelum: { role_id: 'old', name: 'A' },
+                sesudah: { role_id: 'new', name: 'A' },
+            },
+            [],
+            [
+                { id: 'old', name: 'Operator' },
+                { id: 'new', name: 'Supervisor' },
+            ],
+        ),
+        ['Peran · Operator → Supervisor'],
+    );
 });

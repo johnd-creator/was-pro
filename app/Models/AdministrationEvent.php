@@ -12,6 +12,8 @@ class AdministrationEvent extends Model
 
     protected $table = 'public.administration_events';
 
+    protected $dateFormat = 'Y-m-d H:i:sP';
+
     public const UPDATED_AT = null;
 
     protected function casts(): array

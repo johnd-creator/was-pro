@@ -123,9 +123,16 @@ function statusLabel(status: string | null): string {
                         v-if="notificationContext"
                         class="mt-1 text-sm text-muted-foreground"
                     >
-                        Snapshot {{ notificationContext.as_of }}. Jumlah ini
-                        sama dengan indikator pada dashboard dan lonceng
-                        notifikasi untuk periode yang sama.
+                        Per
+                        {{
+                            new Date(
+                                notificationContext.as_of + 'T12:00:00',
+                            ).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                            })
+                        }}
                     </p>
                 </div>
                 <ul
