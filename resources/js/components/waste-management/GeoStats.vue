@@ -4,6 +4,13 @@ import { computed } from 'vue';
 import GeoController from '@/actions/App/Http/Controllers/WasteManagement/GeoController';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 const { scopedUrl } = useOrganizationContext();
+const indicators = {
+    review: ['Median waktu tinjau', 'jam'],
+    first: ['Rata-rata ke angkut pertama', 'hari'],
+    completion: ['Rata-rata hingga saldo nol', 'hari'],
+    active: ['Rata-rata umur saldo aktif', 'hari'],
+} as const;
+type Metric = { value: number | null; count: number };
 const stats = computed(
     () =>
         usePage().props.geoStats as
@@ -14,11 +21,15 @@ const stats = computed(
                   exceptions: number;
                   low: number;
                   admin: boolean;
-                  days: number | null;
+                  timing?: Record<keyof typeof indicators, Metric> | null;
                   areas: { name: string; count: number }[];
               }
             | undefined,
 );
+function duration(metric: Metric, unit: string): string {
+    if (metric.value === null) return '—';
+    return metric.value.toLocaleString('id-ID') + ' ' + unit;
+}
 </script>
 <template>
     <section
@@ -31,20 +42,18 @@ const stats = computed(
             </h2>
             <Link
                 v-if="stats.admin"
-                class="underline"
+                class="inline-flex min-h-11 items-center underline"
                 :href="scopedUrl(GeoController.settings.url())"
                 >Pengaturan lokasi</Link
             >
         </div>
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div
                 v-for="(v, k) in {
                     'Dengan lokasi': stats.located + ' / ' + stats.total,
                     'Di luar area': stats.outside,
                     'Akurasi rendah': stats.low,
                     'GPS terkendala': stats.exceptions,
-                    'Rata-rata ke angkut pertama':
-                        stats.days === null ? '—' : stats.days + ' hari',
                 }"
                 :key="k"
                 class="rounded-lg bg-muted/60 p-3"
@@ -66,6 +75,30 @@ const stats = computed(
                 ></div>
             </div>
             {{ area.count }}
+        </div>
+        <div v-if="stats.timing" class="space-y-3 border-t pt-4">
+            <h3 class="font-semibold">Waktu proses B3</h3>
+            <p class="text-muted-foreground">
+                Catatan masuk pada periode terpilih, dipantau hingga hari ini.
+                Waktu tinjau dihitung dari pengajuan hingga keputusan. Umur
+                saldo aktif dihitung dari tanggal masuk.
+            </p>
+            <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div
+                    v-for="([title, unit], key) in indicators"
+                    :key="key"
+                    class="flex flex-col rounded-lg border p-3"
+                >
+                    <dt class="mb-2 grow text-muted-foreground">{{ title }}</dt>
+                    <dd class="text-xl font-semibold tabular-nums">
+                        {{ duration(stats.timing[key], unit) }}
+                    </dd>
+                    <dd class="mt-1 text-xs text-muted-foreground">
+                        {{ stats.timing[key].count.toLocaleString('id-ID') }}
+                        catatan
+                    </dd>
+                </div>
+            </dl>
         </div>
     </section>
 </template>

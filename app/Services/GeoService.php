@@ -112,9 +112,15 @@ class GeoService
         return ['id' => $model->id, 'write' => $write, 'tags' => $tags];
     }
 
+    public function needsRecordLocation(WasteRecord $record): bool
+    {
+        return ($this->config()['modes']['record'] ?? null) === 'required'
+            && ! OperationalGeotag::query()->where('reference_id', $record->id)->where('event', 'record')->exists();
+    }
+
     public function requireRecord(WasteRecord $record): void
     {
-        if (($this->config()['modes']['record'] ?? null) === 'required' && ! OperationalGeotag::query()->where('reference_id', $record->id)->where('event', 'record')->exists()) {
+        if ($this->needsRecordLocation($record)) {
             throw ValidationException::withMessages(['geotag' => 'Lengkapi lokasi pencatatan sebelum mengajukan.']);
         }
     }
@@ -184,17 +190,55 @@ class GeoService
         if (! $this->settings()) {
             return null;
         }
-        $ids = $period->select('id');
+        $ids = (clone $period)->select('id');
         $tags = OperationalGeotag::query()->where('event', 'record')->whereIn('reference_id', $ids)
             ->whereIn('id', OperationalGeotag::query()->selectRaw('MAX(id)')->where('event', 'record')->groupBy('reference_id'))->get(['quality', 'area', 'reference_id']);
-        $days = null;
-        if (auth()->user()->hasPermission('waste_hauling.view_all')) {
-            $first = WasteHauling::query()->approved()->whereIn('waste_record_id', $ids)->selectRaw('waste_record_id, MIN(hauling_date) as first_date')->groupBy('waste_record_id');
-            $days = WasteRecord::query()->joinSub($first, 'first_actual', 'waste_records.id', '=', 'first_actual.waste_record_id')->whereColumn('first_date', '>=', 'date')->selectRaw('AVG(first_date::date - date::date) as days')->first()?->days;
-        }
+        $timing = auth()->user()->hasPermission('waste_hauling.view_all') ? $this->processingTimes($ids) : null;
         $located = $tags->where('quality', '!=', 'exception');
 
-        return ['admin' => auth()->user()->isSuperAdmin(), 'total' => $period->count(), 'located' => $located->count(), 'outside' => $tags->where('quality', 'outside')->count(), 'exceptions' => $tags->where('quality', 'exception')->count(), 'low' => $tags->where('quality', 'low')->count(), 'days' => $days === null ? null : round($days, 1),
+        return ['admin' => auth()->user()->isSuperAdmin(), 'total' => $period->count(), 'located' => $located->count(), 'outside' => $tags->where('quality', 'outside')->count(), 'exceptions' => $tags->where('quality', 'exception')->count(), 'low' => $tags->where('quality', 'low')->count(), 'days' => $timing['first']['value'] ?? null, 'timing' => $timing,
             'areas' => $located->countBy(fn ($tag) => $tag->quality === 'outside' ? 'Di luar area' : ($tag->area['name'] ?? 'Tanpa batas area'))->sortDesc()->map(fn ($count, $name) => ['name' => $name, 'count' => $count])->values()];
+    }
+
+    /** Follow records entered in the selected period through today, including later journeys. */
+    private function processingTimes(\Illuminate\Database\Eloquent\Builder $ids): array
+    {
+        $today = app(HaulingPlans::class)->actualDateLimit();
+        $actuals = WasteHauling::query()->approved()->whereIn('waste_record_id', $ids)
+            ->where('hauling_date', '<=', $today)
+            ->selectRaw('waste_record_id, unit, MIN(hauling_date) as first_date, MAX(hauling_date) as last_date, SUM(quantity) as hauled')
+            ->groupBy('waste_record_id', 'unit');
+        $durations = WasteRecord::query()->whereIn('waste_records.id', $ids)
+            ->leftJoinSub($actuals, 'actual', function (\Illuminate\Database\Query\JoinClause $join): void {
+                $join->on('waste_records.id', '=', 'actual.waste_record_id')
+                    ->on('waste_records.unit', '=', 'actual.unit');
+            })
+            ->whereIn('status', ['approved', 'rejected'])->where('date', '<=', $today)
+            ->selectRaw(<<<'SQL'
+                CASE WHEN approved_at >= submitted_at AND approved_at <= ?
+                    THEN EXTRACT(EPOCH FROM (approved_at - submitted_at)) / 3600 END AS review,
+                CASE WHEN status = 'approved' AND first_date >= date
+                    THEN first_date::date - date::date END AS first_days,
+                CASE WHEN status = 'approved' AND first_date >= date AND hauled = quantity
+                    THEN last_date::date - date::date END AS complete_days,
+                CASE WHEN status = 'approved' AND COALESCE(hauled, 0) < quantity AND (first_date IS NULL OR first_date >= date)
+                    THEN ?::date - date::date END AS active_days
+                SQL, [now(), $today]);
+        $summary = $ids->getQuery()->newQuery()->fromSub($durations, 'durations')
+            ->selectRaw(<<<'SQL'
+                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY review::double precision) AS review_hours,
+                COUNT(review) AS reviews,
+                AVG(first_days) AS first_days, COUNT(first_days) AS started,
+                AVG(complete_days) AS complete_days, COUNT(complete_days) AS completed,
+                AVG(active_days) AS active_days, COUNT(active_days) AS active
+                SQL)->first();
+        $metric = static fn ($value, int $count): array => ['value' => $value === null ? null : round((float) $value, 1), 'count' => $count];
+
+        return [
+            'review' => $metric($summary->review_hours, $summary->reviews),
+            'first' => $metric($summary->first_days, $summary->started),
+            'completion' => $metric($summary->complete_days, $summary->completed),
+            'active' => $metric($summary->active_days, $summary->active),
+        ];
     }
 }

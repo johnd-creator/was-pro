@@ -45,6 +45,7 @@ class WasteRecordRequest extends FormRequest
             $sourceRule->where('is_active', true);
         }
         $rules = [
+            'revision_action' => ['sometimes', 'nullable', Rule::in(['draft', 'resubmit'])],
             'source_id' => \App\Models\WasteSource::available()
                 ? ['sometimes', 'nullable', 'uuid', $sourceRule]
                 : ['exclude'],
@@ -85,6 +86,7 @@ class WasteRecordRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'revision_action.in' => 'Pilih simpan draf atau ajukan ulang.',
             'source_id.exists' => 'Sumber limbah tidak tersedia untuk organisasi ini.',
             'source_id.prohibited' => 'Master sumber limbah belum diaktifkan.',
             'date.required' => 'Tanggal pencatatan wajib diisi.',

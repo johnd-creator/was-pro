@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { Factory, Layers3 } from 'lucide-vue-next';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -62,7 +62,10 @@ const form = useForm<{
     note: '',
 });
 
+const geoBlocked = ref(false);
+
 function submit(): void {
+    if (geoBlocked.value || form.processing) return;
     form.post(scopedUrl(wasteManagementRoutes.faba.production.store.url()));
 }
 
@@ -157,13 +160,16 @@ const { scopedUrl } = useOrganizationContext();
                 >
                     <GeoCapture
                         v-model="form.geotag"
+                        @blocked="geoBlocked = $event"
                         :errors="form.errors"
                         event="production"
                     />
-                    <Card class="rounded-xl border-border bg-card shadow-sm">
+                    <Card
+                        class="@container/faba rounded-xl border-border bg-card shadow-sm"
+                    >
                         <CardContent class="space-y-4 px-4 py-0">
                             <div
-                                class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]"
+                                class="grid gap-6 @4xl/faba:grid-cols-[minmax(0,1fr)_280px]"
                             >
                                 <div class="space-y-6">
                                     <div
@@ -213,7 +219,7 @@ const { scopedUrl } = useOrganizationContext();
                                                 />
                                             </div>
                                             <div
-                                                class="grid gap-4 md:grid-cols-2"
+                                                class="grid gap-4 @xl/faba:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label>Material</Label>
@@ -319,7 +325,7 @@ const { scopedUrl } = useOrganizationContext();
 
                                         <div class="grid gap-6">
                                             <div
-                                                class="grid gap-4 md:grid-cols-2"
+                                                class="grid gap-4 @xl/faba:grid-cols-2"
                                             >
                                                 <div class="grid gap-2">
                                                     <Label for="quantity"
@@ -442,6 +448,7 @@ const { scopedUrl } = useOrganizationContext();
                                         submitting
                                         label="Ajukan produksi"
                                         :processing="form.processing"
+                                        :blocked="geoBlocked"
                                         :errors="form.errors"
                                         :cancel-href="
                                             hasPermission(

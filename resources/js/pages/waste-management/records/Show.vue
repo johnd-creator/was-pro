@@ -31,6 +31,7 @@ import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { batchState } from '@/lib/batch-journey';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -51,6 +52,8 @@ interface WasteRecord {
     approved_hauled_quantity: number;
     pending_actual_quantity?: number;
     plan_reserved_quantity?: number;
+    available_quantity?: number;
+    can_plan?: boolean;
     remaining_quantity: number;
     hauling_action?: 'plan' | 'actual' | null;
     has_simulated_hauling: boolean;
@@ -98,10 +101,19 @@ interface WasteRecord {
 }
 
 type Props = {
+    activePlans?: {
+        id: string;
+        day: string;
+        remaining: number;
+        waiting: boolean;
+    }[];
     wasteRecord: WasteRecord;
     abilities: {
         can_edit: boolean;
         can_submit: boolean;
+        can_approve: boolean;
+        can_reject: boolean;
+        needs_location?: boolean;
         can_return_to_draft: boolean;
     };
 };
@@ -130,35 +142,21 @@ const returnForm = useForm({});
 const statusMessage = ref<string | null>(null);
 const errorMessage = ref<string | null>(null);
 
-const currentUser = computed(
-    () =>
-        page.props.auth?.user as
-            | { is_super_admin?: boolean; permissions?: string[] }
-            | undefined,
+const canApprove = computed(() => props.abilities.can_approve);
+const canReject = computed(() => props.abilities.can_reject);
+const locationMissing = computed(() => props.abilities.needs_location);
+const canAddLocation = computed(() =>
+    (page.props.locations as { write: string[] } | undefined)?.write.includes(
+        'record',
+    ),
 );
-
-const canApprove = computed(() => {
-    if (currentUser.value?.is_super_admin) {
-        return true;
+function openLocation() {
+    const button = document.getElementById('lokasi-tambah-record');
+    if (button) {
+        button.focus();
+        if (button.getAttribute('aria-expanded') !== 'true') button.click();
     }
-
-    return (
-        currentUser.value?.permissions?.includes('waste_records.approve') ??
-        false
-    );
-});
-
-const canReject = computed(() => {
-    if (currentUser.value?.is_super_admin) {
-        return true;
-    }
-
-    return (
-        currentUser.value?.permissions?.includes('waste_records.reject') ??
-        false
-    );
-});
-
+}
 const canSubmit = computed(() => props.abilities.can_submit);
 const canEdit = computed(() => props.abilities.can_edit);
 const canReturnToDraft = computed(() => props.abilities.can_return_to_draft);
@@ -229,10 +227,11 @@ function submitForApproval(): void {
             preserveScroll: true,
             onSuccess: () => {
                 statusMessage.value =
-                    'Catatan berhasil diajukan untuk ditinjau oleh approver.';
+                    'Catatan berhasil diajukan untuk ditinjau.';
             },
-            onError: () => {
+            onError: (errors) => {
                 errorMessage.value =
+                    Object.values(errors)[0] ||
                     'Catatan belum dapat diajukan. Periksa kembali data lalu coba lagi.';
             },
         },
@@ -306,6 +305,29 @@ const { scopedUrl } = useOrganizationContext();
         <Head
             :title="`${wasteRecord.record_number} - Catatan Limbah`" /><BatchProgress
             :record="wasteRecord" />
+        <section
+            v-if="activePlans?.length"
+            class="mx-4 mb-4 rounded-xl border bg-card p-4"
+        >
+            <h2 class="mb-2 font-semibold">Rencana aktif</h2>
+            <Link
+                v-for="plan in activePlans"
+                :key="plan.id"
+                :href="wasteManagementRoutes.haulingPlans.show.url(plan.id)"
+                class="flex min-h-12 flex-wrap items-center justify-between gap-2 border-t py-2 text-sm"
+                ><span
+                    >{{ formatDate(plan.day) }} ·
+                    {{ plan.remaining.toLocaleString('id-ID') }}
+                    {{ wasteRecord.unit }} ·
+                    {{
+                        plan.waiting ? 'Menunggu persetujuan' : 'Disetujui'
+                    }}</span
+                ><span
+                    class="font-medium text-teal-800 underline dark:text-teal-300"
+                    >Lihat rencana</span
+                ></Link
+            >
+        </section>
 
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
@@ -375,6 +397,27 @@ const { scopedUrl } = useOrganizationContext();
                                         Kembali ke daftar
                                     </Link>
                                 </Button>
+                                <Button
+                                    v-if="
+                                        canSubmit &&
+                                        locationMissing &&
+                                        canAddLocation
+                                    "
+                                    @click="openLocation"
+                                    class="min-h-11"
+                                    >Lengkapi lokasi untuk mengajukan</Button
+                                >
+                                <p
+                                    v-if="
+                                        canSubmit &&
+                                        locationMissing &&
+                                        !canAddLocation
+                                    "
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    Minta petugas yang berwenang melengkapi
+                                    lokasi pencatatan.
+                                </p>
                                 <Button v-if="canEdit" as-child>
                                     <Link
                                         :href="
@@ -384,14 +427,15 @@ const { scopedUrl } = useOrganizationContext();
                                         "
                                     >
                                         <FilePenLine class="mr-2 h-4 w-4" />
-                                        Edit catatan
+                                        {{
+                                            wasteRecord.status === 'rejected'
+                                                ? 'Perbaiki catatan'
+                                                : 'Edit catatan'
+                                        }}
                                     </Link>
                                 </Button>
                                 <Button
-                                    v-if="
-                                        wasteRecord.status === 'draft' &&
-                                        canSubmit
-                                    "
+                                    v-if="canSubmit && !locationMissing"
                                     :disabled="submitForm.processing"
                                     @click="submitForApproval"
                                 >
@@ -400,7 +444,11 @@ const { scopedUrl } = useOrganizationContext();
                                         class="mr-2 h-4 w-4 animate-spin"
                                     />
                                     <Send v-else class="mr-2 h-4 w-4" />
-                                    Ajukan untuk ditinjau
+                                    {{
+                                        wasteRecord.status === 'rejected'
+                                            ? 'Ajukan ulang'
+                                            : 'Ajukan untuk ditinjau'
+                                    }}
                                 </Button>
                                 <Button
                                     v-if="canReturnToDraft"
@@ -487,7 +535,10 @@ const { scopedUrl } = useOrganizationContext();
                                 </div>
                             </div>
                             <div
-                                v-if="wasteRecord.rejection_reason"
+                                v-if="
+                                    wasteRecord.status === 'rejected' &&
+                                    wasteRecord.rejection_reason
+                                "
                                 class="rounded-xl border border-red-900/40 bg-red-950/30 p-4"
                             >
                                 <p
@@ -774,7 +825,10 @@ const { scopedUrl } = useOrganizationContext();
                                 <div
                                     v-if="
                                         wasteRecord.status === 'approved' &&
-                                        wasteRecord.remaining_quantity > 0 &&
+                                        batchState(wasteRecord).canAllocate &&
+                                        (wasteRecord.hauling_action !==
+                                            'plan' ||
+                                            wasteRecord.can_plan) &&
                                         wasteRecord.hauling_action
                                     "
                                     class="sm:col-span-2"
@@ -803,7 +857,14 @@ const { scopedUrl } = useOrganizationContext();
                                             {{
                                                 wasteRecord.hauling_action ===
                                                 'plan'
-                                                    ? 'Rencana angkut'
+                                                    ? 'Rencanakan ' +
+                                                      batchState(
+                                                          wasteRecord,
+                                                      ).free.toLocaleString(
+                                                          'id-ID',
+                                                      ) +
+                                                      ' ' +
+                                                      wasteRecord.unit
                                                     : 'Catat pengangkutan'
                                             }}
                                         </Link>
@@ -971,6 +1032,6 @@ const { scopedUrl } = useOrganizationContext();
                 </Card>
             </div>
         </div>
-        <GeoHistory /><ActivityTimeline journey
+        <GeoHistory /><ActivityTimeline id="riwayat-batch" journey
     /></WasteManagementLayout>
 </template>

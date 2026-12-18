@@ -2,12 +2,12 @@
 import { usePage, useRemember } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next';
 import { computed, ref, reactive, unref } from 'vue';
-import { show } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import { create } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import { formatLocalDate } from '@/lib/date';
 import { calendarDays, statusFor, totals } from '@/lib/schedule';
+import { show } from '@/routes/waste-management/hauling-plans';
 import type { HaulingPlan } from '@/types/hauling-plan';
 const props = defineProps<{
     plans: HaulingPlan[];
@@ -19,6 +19,7 @@ const state = unref(
     useRemember(
         reactive({
             day: props.today,
+            selectedDay: props.today,
             view:
                 typeof window !== 'undefined' && window.innerWidth < 640
                     ? 'Agenda'
@@ -34,6 +35,9 @@ const filter = ref(
         : '',
 );
 const date = computed(() => new Date(state.day + 'T12:00:00'));
+const monthLabel = computed(() =>
+    date.value.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+);
 const days = computed(() =>
     calendarDays(state.day, state.view === 'Minggu').map((d) =>
         formatLocalDate(d),
@@ -70,8 +74,11 @@ const metrics = computed(() => [
 ]);
 const byDay = computed(() => {
     const result = new Map<string, HaulingPlan[]>();
-    for (const p of props.plans)
-        result.set(p.planned_date, [...(result.get(p.planned_date) ?? []), p]);
+    for (const p of props.plans) {
+        const rows = result.get(p.planned_date);
+        if (rows) rows.push(p);
+        else result.set(p.planned_date, [p]);
+    }
     return result;
 });
 function summary(day: string) {
@@ -89,12 +96,13 @@ function move(step: number) {
     if (state.view === 'Minggu') d.setDate(d.getDate() + step * 7);
     else d.setMonth(d.getMonth() + step, 1);
     state.day = formatLocalDate(d);
+    state.selectedDay = '';
     filter.value = '';
 }
 function select(day: string) {
     filter.value = '';
-    state.day = day;
-    if (!byDay.value.has(day) && props.canCreate) emit('add', day);
+    state.selectedDay = day;
+    if (day) state.day = day;
 }
 function color(p: HaulingPlan) {
     if (waiting(p)) return 'bg-amber-100 text-amber-900';
@@ -113,13 +121,15 @@ const groups = computed(() => {
             ? props.plans.filter((p) =>
                   p.planned_date.startsWith(state.day.slice(0, 7)),
               )
-            : (byDay.value.get(state.day) ?? []));
+            : (byDay.value.get(state.selectedDay) ?? []));
     const map = new Map<string, HaulingPlan[]>();
     for (const p of [...rows].sort((a, b) =>
         a.planned_date.localeCompare(b.planned_date),
     )) {
         const key = p.planned_date + (p.group_number || p.id);
-        map.set(key, [...(map.get(key) ?? []), p]);
+        const group = map.get(key);
+        if (group) group.push(p);
+        else map.set(key, [p]);
     }
     return [...map.values()];
 });
@@ -148,23 +158,21 @@ const groups = computed(() => {
                         >batch</small
                     ></span
                 >
+                <span class="block text-xs text-muted-foreground">{{
+                    m.label === 'Hari ini' ? label(today) : 'Semua periode'
+                }}</span>
             </button>
         </div>
         <div class="rounded-xl border bg-card">
             <div class="flex flex-wrap items-center justify-between gap-2 p-3">
-                <div class="flex items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                     <Button
                         variant="ghost"
                         class="size-11"
                         aria-label="Sebelumnya"
                         @click="move(-1)"
                         ><ChevronLeft /></Button
-                    ><strong>{{
-                        date.toLocaleDateString('id-ID', {
-                            month: 'long',
-                            year: 'numeric',
-                        })
-                    }}</strong
+                    ><strong aria-live="polite">{{ monthLabel }}</strong
                     ><Button
                         variant="ghost"
                         class="size-11"
@@ -175,16 +183,14 @@ const groups = computed(() => {
                     <Button
                         variant="outline"
                         class="h-11"
-                        @click="
-                            state.day = today;
-                            filter = '';
-                        "
+                        @click="select(today)"
                         >Hari ini</Button
                     >
                 </div>
                 <div class="flex rounded-lg bg-muted p-1">
                     <Button
                         v-for="v in ['Bulan', 'Minggu', 'Agenda']"
+                        :aria-pressed="v === state.view && !filter"
                         :key="v"
                         :variant="
                             v === state.view && !filter ? 'default' : 'ghost'
@@ -197,12 +203,6 @@ const groups = computed(() => {
                         >{{ v }}</Button
                     >
                 </div>
-                <Button
-                    v-if="canCreate"
-                    class="h-11 bg-teal-700 text-white hover:bg-teal-800"
-                    @click="emit('add', state.day)"
-                    ><Plus />Buat rencana</Button
-                >
             </div>
             <div
                 v-if="!filter && state.view !== 'Agenda'"
@@ -232,10 +232,10 @@ const groups = computed(() => {
                         (byDay.get(day)?.length ?? 0) +
                         ' batch'
                     "
-                    :aria-pressed="day === state.day"
+                    :aria-pressed="day === state.selectedDay"
                     class="flex min-h-14 min-w-0 flex-col gap-1 border-t border-r p-1 text-left hover:bg-muted sm:min-h-20 sm:p-2"
                     :class="[
-                        day === state.day
+                        day === state.selectedDay
                             ? 'ring-2 ring-teal-600 ring-inset'
                             : '',
                         day.slice(0, 7) !== state.day.slice(0, 7)
@@ -269,15 +269,55 @@ const groups = computed(() => {
                 </button>
             </div>
             <div class="space-y-3 border-t p-4">
-                <h3 class="font-semibold">
+                <div
+                    v-if="canCreate && !filter"
+                    class="flex flex-wrap items-end justify-between gap-3 rounded-lg bg-teal-50 p-3 dark:bg-teal-950/50"
+                >
+                    <label
+                        class="flex min-w-0 basis-full flex-col gap-1 text-sm font-semibold sm:flex-1"
+                    >
+                        Tanggal angkut
+                        <input
+                            type="date"
+                            :value="state.selectedDay || ''"
+                            class="h-11 min-w-0 rounded-md border bg-background px-3 sm:max-w-56"
+                            @change="
+                                select(
+                                    ($event.target as HTMLInputElement).value,
+                                )
+                            "
+                        />
+                    </label>
+                    <Button
+                        type="button"
+                        class="min-h-11 w-full bg-teal-700 text-white hover:bg-teal-800 sm:w-auto"
+                        :disabled="!state.selectedDay"
+                        @click="emit('add', state.selectedDay)"
+                    >
+                        <Plus />Buat rencana<span v-if="state.selectedDay"
+                            >· {{ label(state.selectedDay) }}</span
+                        >
+                    </Button>
+                </div>
+                <h3 class="font-semibold" aria-live="polite">
                     {{
-                        filter ||
-                        (state.view === 'Agenda'
-                            ? 'Agenda bulan ini'
-                            : label(state.day))
+                        filter
+                            ? filter +
+                              (filter === 'Hari ini' ? '' : ' · Semua periode')
+                            : state.view === 'Agenda'
+                              ? 'Agenda ' + monthLabel
+                              : state.selectedDay
+                                ? label(state.selectedDay)
+                                : 'Pilih tanggal untuk melihat jadwal'
                     }}
                 </h3>
-                <p v-if="!groups.length" class="text-sm text-muted-foreground">
+                <p
+                    v-if="
+                        !groups.length &&
+                        (filter || state.view === 'Agenda' || state.selectedDay)
+                    "
+                    class="text-sm text-muted-foreground"
+                >
                     Belum ada jadwal.
                 </p>
                 <article
@@ -288,10 +328,28 @@ const groups = computed(() => {
                     <div
                         class="flex flex-wrap justify-between gap-2 rounded-t-lg bg-muted/60 p-3 font-medium"
                     >
-                        <span
+                        <span class="min-w-0 wrap-anywhere"
                             >{{ label(g[0].planned_date) }} ·
                             {{ g[0].group_number || g[0].record_number }}</span
                         >{{ totals(g) }}
+                        <Button
+                            v-if="
+                                canCreate && state.view === 'Agenda' && !filter
+                            "
+                            type="button"
+                            variant="outline"
+                            class="min-h-11"
+                            :aria-pressed="
+                                state.selectedDay === g[0].planned_date
+                            "
+                            @click="select(g[0].planned_date)"
+                            >{{
+                                state.selectedDay === g[0].planned_date
+                                    ? 'Terpilih'
+                                    : 'Pilih'
+                            }}
+                            · {{ label(g[0].planned_date) }}</Button
+                        >
                     </div>
                     <div
                         v-for="p in g"
@@ -299,7 +357,7 @@ const groups = computed(() => {
                         class="flex flex-wrap items-center gap-3 border-t px-3 py-2"
                     >
                         <Link
-                            class="inline-flex min-h-11 items-center font-medium underline"
+                            class="inline-flex min-h-11 min-w-0 items-center font-medium wrap-anywhere underline"
                             :href="show.url(p.id)"
                             >{{ p.record_number }}</Link
                         ><span

@@ -135,3 +135,35 @@ test('monthly analysis keeps B3 quantities separate by unit', function () {
     b3Record(['unit' => 'liter', 'quantity' => 15]);
     $this->get(b3Url())->assertInertia(fn (AssertableInertia $page) => $page->has('analysis.monthly', 2)->where('analysis.monthly.0.period', '2026-10'));
 });
+
+test('B3 processing times use visible entry cohorts and separate partial, complete and active balances', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-18 12:00:00'));
+    config(['hauling-plans.timezone' => 'UTC']);
+    $complete = b3Record(['submitted_at' => now()->subHours(2), 'approved_at' => now()]);
+    $partial = b3Record(['date' => '2026-10-03', 'submitted_at' => now()->subHours(4), 'approved_at' => now()]);
+    b3Record(['date' => '2026-10-05', 'submitted_at' => now(), 'approved_at' => now()->subHour()]);
+    b3Record(['date' => '2026-10-09', 'status' => 'pending_review']);
+    b3Record(['date' => '2026-09-30']);
+    foreach ([[$complete, '2026-10-03', 40], [$complete, '2026-11-01', 60], [$partial, '2026-10-07', 20]] as [$record, $day, $quantity]) {
+        WasteHauling::factory()->approved()->create([
+            'waste_record_id' => $record->id, 'created_by' => $this->admin->id,
+            'hauling_date' => $day, 'quantity' => $quantity, 'unit' => 'kg',
+        ]);
+    }
+    WasteHauling::factory()->pendingApproval()->create([
+        'waste_record_id' => $partial->id, 'created_by' => $this->admin->id,
+        'hauling_date' => '2026-10-08', 'quantity' => 80, 'unit' => 'kg',
+    ]);
+    $geo = app(\App\Services\GeoService::class);
+    $period = WasteRecord::query()->whereBetween('date', ['2026-10-01', '2026-10-31']);
+    $stats = $geo->stats($period);
+    expect($stats['days'])->toBe(3.0)
+        ->and($stats['timing']['review'])->toBe(['value' => 3.0, 'count' => 2])
+        ->and($stats['timing']['first'])->toBe(['value' => 3.0, 'count' => 2])
+        ->and($stats['timing']['completion'])->toBe(['value' => 31.0, 'count' => 1])
+        ->and($stats['timing']['active'])->toBe(['value' => 75.0, 'count' => 2])
+        ->and($geo->stats((clone $period)->whereKey($partial->id))['timing']['completion'])->toBe(['value' => null, 'count' => 0]);
+
+    $this->actingAs(User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => null, 'is_super_admin' => false]));
+    expect($geo->stats($period)['timing'])->toBeNull();
+});

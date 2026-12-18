@@ -119,3 +119,29 @@ export function planQuantityError(
     }
     return '';
 }
+
+export function matchingPlanTypes(
+    types: { id: string; label: string }[],
+    records: { waste_type_id: string; record_number: string }[],
+    search: string,
+) {
+    const term = search.trim().toLowerCase();
+    if (!term) return types;
+    const matchingIds = new Set(
+        records
+            .filter((r) => r.record_number.toLowerCase().includes(term))
+            .map((r) => r.waste_type_id),
+    );
+    return types.filter(
+        (t) => matchingIds.has(t.id) || t.label.toLowerCase().includes(term),
+    );
+}
+
+export function remainingAfterPlan(
+    available: number,
+    amount: number | string,
+): number {
+    return (
+        (Math.round(available * 100) - Math.round(Number(amount) * 100)) / 100
+    );
+}

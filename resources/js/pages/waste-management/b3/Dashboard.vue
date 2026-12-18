@@ -8,7 +8,6 @@ import {
     TriangleAlert,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
-import { index as scheduleIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +25,7 @@ import GeoStats from '@/components/waste-management/GeoStats.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import balanceRoutes from '@/routes/waste-management/balance';
+import { index as scheduleIndex } from '@/routes/waste-management/hauling-plans';
 import { index as recordsIndex, show } from '@/routes/waste-management/records';
 
 interface Amounts {

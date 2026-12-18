@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
-import { index as plansIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
+import { computed, watch, ref } from 'vue';
 import WasteHaulingsController from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import InputError from '@/components/InputError.vue';
 import Link from '@/components/OrganizationLink.vue';
@@ -25,6 +24,7 @@ import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { formatLocalDate } from '@/lib/date';
 import type { GeoInput } from '@/lib/geo';
 import { actualQuantityLimit, initialActualDate } from '@/lib/hauling-plan';
+import { index as plansIndex } from '@/routes/waste-management/hauling-plans';
 import type { HaulingActualFormProps } from '@/types/hauling-plan';
 
 const props = defineProps<HaulingActualFormProps>();
@@ -37,6 +37,7 @@ const page = usePage();
 const flash = computed(
     () => page.props.flash as { error?: string } | undefined,
 );
+const geoBlocked = ref(false);
 const form = useForm({
     geotag: null as GeoInput | null,
     waste_record_id: props.record.id,
@@ -93,6 +94,7 @@ function formatNumber(value: number): string {
 }
 
 function submit(): void {
+    if (geoBlocked.value) return;
     if (props.record.requires_plan && !selectedPlan.value) {
         form.setError(
             'waste_hauling_plan_id',
@@ -377,6 +379,7 @@ const { scopedUrl } = useOrganizationContext();
         </div>
 
         <GeoCapture
+            @blocked="geoBlocked = $event"
             v-model="form.geotag"
             :errors="form.errors"
             event="hauling"
@@ -392,6 +395,7 @@ const { scopedUrl } = useOrganizationContext();
                 type="button"
                 size="default"
                 :disabled="
+                    geoBlocked ||
                     form.processing ||
                     !form.quantity ||
                     maximumQuantity <= 0 ||

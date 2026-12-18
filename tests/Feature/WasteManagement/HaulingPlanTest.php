@@ -1048,3 +1048,77 @@ test('geotags protect private photos and reject access to another owners evidenc
     $this->actingAs($user)->get($photo)->assertForbidden();
     $this->put(route('waste-management.geo.save', $params), [])->assertForbidden();
 });
+
+test('journey110 separates physical balance from unallocated stock and executable plan balance', function () {
+    $plan = haulingPlan($this, '80.00');
+    $this->actingAs($this->supervisor);
+    $plan->approve($this->supervisor->id);
+    $this->actingAs($this->creator);
+    $actual = haulingActual($this, $plan, '40.00');
+    $this->actingAs($this->supervisor);
+    $actual->approve($this->supervisor->id);
+    $this->actingAs($this->creator);
+    haulingActual($this, $plan, '15.00');
+
+    $this->get(planRoute($this, 'index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('records.0.available_quantity', 20)
+        ->where('records.0.remaining_quantity', 60));
+    $this->get(route('waste-management.records.show', [$this->record->id, 'organization_id' => $this->organization->id]))
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('activePlans.0.remaining', 25)
+        ->where('wasteRecord.can_plan', true)
+        ->where('wasteRecord.pending_actual_quantity', 15)
+        ->where('wasteRecord.available_quantity', 20));
+});
+
+test('journey110 keeps a correction as draft or submits it for independent approval', function (string $action, string $status) {
+    $record = WasteRecord::factory()->create([
+        'created_by' => $this->creator->id,
+        'waste_type_id' => $this->record->waste_type_id,
+        'status' => 'rejected',
+        'rejection_reason' => 'Periksa berat.',
+        'unit' => 'kg',
+        'quantity' => 50,
+    ]);
+    $params = ['organization_id' => $this->organization->id];
+    $this->put(route('waste-management.records.update', [$record->id, ...$params]), [
+        'date' => today()->toDateString(),
+        'waste_type_id' => $record->waste_type_id,
+        'quantity' => 65,
+        'unit' => 'kg',
+        'revision_action' => $action,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($record->refresh()->status)->toBe($status)->and((float) $record->quantity)->toBe(65.0);
+    if ($action === 'resubmit') {
+        expect($record->rejection_reason)->toBeNull();
+        $url = route('waste-management.records.pending-approval', $params);
+        $this->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecords.0.can_approve', false));
+        $this->actingAs($this->supervisor)->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecords.0.can_approve', true));
+    }
+})->with([['draft', 'draft'], ['resubmit', 'pending_review']]);
+
+test('journey110 requires the recording location before saving a resubmission', function () {
+    $settings = app(\App\Services\GeoService::class)->settings();
+    $settings['modes']['record'] = 'required';
+    \App\Models\GeoSetting::create(['actor_id' => $this->creator->id, 'settings' => $settings]);
+    $record = WasteRecord::factory()->create([
+        'created_by' => $this->creator->id,
+        'waste_type_id' => $this->record->waste_type_id,
+        'status' => 'rejected',
+        'rejection_reason' => 'Periksa berat.',
+        'unit' => 'kg',
+        'quantity' => 50,
+    ]);
+    $params = [$record->id, 'organization_id' => $this->organization->id];
+    $this->get(route('waste-management.records.edit', $params))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('needsLocation', true));
+    $this->put(route('waste-management.records.update', $params), [
+        'date' => today()->toDateString(),
+        'waste_type_id' => $record->waste_type_id,
+        'quantity' => 65,
+        'unit' => 'kg',
+        'revision_action' => 'resubmit',
+    ])->assertSessionHasErrors('geotag');
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($record->refresh()->status)->toBe('rejected')->and((float) $record->quantity)->toBe(50.0);
+});

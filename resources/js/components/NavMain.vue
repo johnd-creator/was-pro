@@ -171,7 +171,10 @@ const sectionItems = computed<NavItem[]>(() =>
             class="px-0 py-0"
         >
             <SidebarGroupLabel
-                class="flex cursor-pointer items-center justify-between px-2 text-[11px] font-semibold tracking-[0.18em] text-sidebar-foreground/58 uppercase transition-colors select-none hover:text-sidebar-foreground/88"
+                as="button"
+                type="button"
+                :aria-expanded="!isSectionCollapsed(section.title)"
+                class="flex min-h-11 w-full cursor-pointer items-center justify-between px-2 text-[11px] font-semibold tracking-[0.18em] text-sidebar-foreground/75 uppercase transition-colors select-none hover:text-sidebar-foreground/88"
                 @click="toggleSection(section.title)"
             >
                 <span>{{ section.title }}</span>

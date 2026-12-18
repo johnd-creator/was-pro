@@ -5,7 +5,7 @@ import GeoController from '@/actions/App/Http/Controllers/WasteManagement/GeoCon
 import { Button } from '@/components/ui/button';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { activityTime } from '@/lib/activity';
-import { labels, currentLocationIds } from '@/lib/geo';
+import { labels, currentLocationIds, hasEvidenceAccess } from '@/lib/geo';
 import type { GeoInput, GeoPoint, EventKey, GeoConfig } from '@/lib/geo';
 import GeoCapture from './GeoCapture.vue';
 const page = usePage(),
@@ -19,6 +19,7 @@ const data = computed(
 const selected = ref<EventKey>(),
     focus = ref<number>();
 const form = useForm({ geotag: null as GeoInput | null });
+const blocked = ref(false);
 const quality: Record<string, string> = {
     good: 'GPS',
     outside: 'Di luar area',
@@ -43,12 +44,19 @@ function exists(key: EventKey) {
 }
 function selectPoint(id: number) {
     focus.value = id;
-    document
-        .getElementById('lokasi-' + id)
-        ?.scrollIntoView({ block: 'nearest' });
+    const point = document.getElementById('lokasi-' + id);
+    point?.focus({ preventScroll: true });
+    point?.scrollIntoView({ block: 'nearest' });
 }
 function save() {
-    if (!selected.value || !data.value) return;
+    if (
+        !selected.value ||
+        !data.value ||
+        blocked.value ||
+        form.processing ||
+        !form.geotag
+    )
+        return;
     form.post(
         scopedUrl(GeoController.store.url([selected.value, data.value.id])),
         {
@@ -110,16 +118,22 @@ const points = computed(() => {
 <template>
     <section
         v-if="data && (data.tags.length || data.write.length)"
-        class="mx-4 my-4 space-y-4 rounded-xl border bg-card p-5 text-sm"
+        id="lokasi-kegiatan"
+        class="mx-4 my-4 scroll-mt-28 space-y-4 rounded-xl border bg-card p-4 text-sm sm:p-5"
     >
         <div class="flex flex-wrap items-center gap-2">
             <h2 class="mr-auto text-base font-semibold">Lokasi kegiatan</h2>
             <Button
                 v-for="key in data.write"
                 :key="key"
+                :id="'lokasi-tambah-' + key"
+                :disabled="form.processing"
+                :aria-expanded="selected === key"
                 variant="outline"
+                class="min-h-11 scroll-mt-28 target:ring-2 target:ring-teal-600"
                 @click="
                     selected = selected === key ? undefined : key;
+                    blocked = false;
                     form.reset();
                     form.clearErrors();
                 "
@@ -141,7 +155,11 @@ const points = computed(() => {
                 :event="selected"
                 :correction="exists(selected)"
                 :errors="form.errors"
-            /><Button :disabled="form.processing || !form.geotag" @click="save"
+                @blocked="blocked = $event"
+            /><Button
+                class="min-h-11"
+                :disabled="blocked || form.processing || !form.geotag"
+                @click="save"
                 >Simpan lokasi</Button
             >
         </div>
@@ -194,7 +212,12 @@ const points = computed(() => {
                         v-for="(p, i) in points"
                         :key="p.id"
                         class="cursor-pointer"
+                        role="button"
+                        :aria-label="'Tampilkan bukti titik ' + (i + 1)"
+                        tabindex="0"
                         @click="selectPoint(p.id)"
+                        @keydown.enter.prevent="selectPoint(p.id)"
+                        @keydown.space.prevent="selectPoint(p.id)"
                     >
                         <circle
                             :cx="p.x"
@@ -215,7 +238,7 @@ const points = computed(() => {
                     </g>
                 </svg>
                 <p class="text-xs text-muted-foreground">
-                    Titik kegiatan dan batas area · bukan rute kendaraan
+                    Titik kegiatan dan batas area
                 </p>
             </div>
             <ol class="max-h-96 space-y-2 overflow-auto">
@@ -224,18 +247,20 @@ const points = computed(() => {
                     :key="t.id"
                     :id="'lokasi-' + t.id"
                     tabindex="-1"
-                    class="space-y-1 rounded-lg border p-3 target:border-teal-600"
+                    class="scroll-mt-4 space-y-1 rounded-lg border p-3 target:border-teal-600 target:ring-2 target:ring-teal-600"
                     :class="{ 'border-blue-500': focus === t.id }"
+                    @focus="focus = t.id"
                 >
-                    <button class="font-semibold" @click="focus = t.id">
-                        {{
-                            t.latitude != null
-                                ? points.findIndex((p) => p.id === t.id) +
-                                  1 +
-                                  ' · '
-                                : ''
-                        }}{{ labels[t.event] }}
+                    <button
+                        v-if="t.latitude != null"
+                        type="button"
+                        class="min-h-11 font-semibold"
+                        @click="focus = t.id"
+                    >
+                        {{ points.findIndex((p) => p.id === t.id) + 1 }} ·
+                        {{ labels[t.event] }}
                     </button>
+                    <strong v-else>{{ labels[t.event] }}</strong>
                     · {{ quality[t.quality] }}
                     <span
                         v-if="!latest.has(t.id)"
@@ -243,43 +268,59 @@ const points = computed(() => {
                         >Sebelum koreksi</span
                     >
                     <p class="text-xs text-muted-foreground">
-                        {{ t.actor_name }}
-                        {{ activityTime(t.captured_at || t.created_at) }}
+                        Disimpan {{ activityTime(t.created_at)
+                        }}<span v-if="t.actor_name"> · {{ t.actor_name }}</span>
                     </p>
-                    <p v-if="t.area">
-                        {{ t.area.name }} · {{ Math.round(t.area.distance) }} m
-                        dari pusat
+                    <p
+                        v-if="!hasEvidenceAccess(t)"
+                        class="text-muted-foreground"
+                    >
+                        Akses bukti lokasi terbatas
                     </p>
-                    <p v-if="t.reason">{{ t.reason }}</p>
-                    <div class="flex flex-wrap gap-3">
-                        <a
-                            v-if="t.latitude != null"
-                            target="_blank"
-                            rel="noreferrer"
-                            class="underline"
-                            :href="
-                                'https://www.openstreetmap.org/?mlat=' +
-                                t.latitude +
-                                '&mlon=' +
-                                t.longitude
-                            "
-                            >Buka peta
-                            {{
-                                t.accuracy
-                                    ? '±' + Math.round(t.accuracy) + ' m'
-                                    : ''
-                            }}
-                            ↗</a
+                    <template v-else>
+                        <p
+                            v-if="t.captured_at"
+                            class="text-xs text-muted-foreground"
                         >
-                        <a
-                            v-if="t.has_photo"
-                            target="_blank"
-                            rel="noreferrer"
-                            class="underline"
-                            :href="scopedUrl(GeoController.photo.url(t.id))"
-                            >Lihat foto</a
-                        >
-                    </div>
+                            Diambil {{ activityTime(t.captured_at) }}
+                        </p>
+                        <p v-if="t.area">
+                            {{ t.area.name }} ·
+                            {{ Math.round(t.area.distance) }} m dari pusat
+                        </p>
+                        <p v-if="t.reason" class="break-words">
+                            {{ t.reason }}
+                        </p>
+                        <div class="flex flex-wrap gap-x-4">
+                            <a
+                                v-if="t.latitude != null"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="inline-flex min-h-11 items-center underline"
+                                :href="
+                                    'https://www.openstreetmap.org/?mlat=' +
+                                    t.latitude +
+                                    '&mlon=' +
+                                    t.longitude
+                                "
+                                >Buka peta
+                                {{
+                                    t.accuracy
+                                        ? '±' + Math.round(t.accuracy) + ' m'
+                                        : ''
+                                }}
+                                ↗</a
+                            >
+                            <a
+                                v-if="t.has_photo"
+                                target="_blank"
+                                rel="noreferrer"
+                                class="inline-flex min-h-11 items-center underline"
+                                :href="scopedUrl(GeoController.photo.url(t.id))"
+                                >Lihat foto</a
+                            >
+                        </div>
+                    </template>
                 </li>
             </ol>
         </div>

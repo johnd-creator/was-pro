@@ -42,6 +42,7 @@ import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { batchState } from '@/lib/batch-journey';
 import {
     changeRecordListState,
     parseRecordListState,
@@ -82,6 +83,8 @@ interface WasteRecord {
     approved_hauled_quantity: number;
     pending_actual_quantity?: number;
     plan_reserved_quantity?: number;
+    available_quantity?: number;
+    can_plan?: boolean;
     remaining_quantity: number;
     hauling_action?: 'plan' | 'actual' | null;
     has_simulated_hauling: boolean;
@@ -637,240 +640,98 @@ function handleCreateSuccess(): void {
                         >
                             Memuat catatan...
                         </p>
-                        <Table :aria-busy="isLoading">
-                            <TableHeader>
-                                <TableRow
-                                    class="bg-slate-50/80 dark:bg-slate-900/70"
+                        <ul
+                            v-if="paginatedRecords.length"
+                            :aria-busy="isLoading"
+                            class="grid divide-y xl:hidden"
+                        >
+                            <li
+                                v-for="row in paginatedRecords"
+                                :key="row.id"
+                                class="min-w-0 space-y-2 p-4"
+                            >
+                                <div
+                                    class="flex flex-wrap items-center justify-between gap-x-4"
                                 >
-                                    <TableHead>Nomor catatan</TableHead>
-                                    <TableHead>Tanggal</TableHead>
-                                    <TableHead>Dicatat oleh</TableHead>
-                                    <TableHead>Jenis limbah</TableHead>
-                                    <TableHead>Sumber limbah</TableHead>
-                                    <TableHead>Jumlah</TableHead>
-                                    <TableHead>Pengangkutan</TableHead>
-                                    <TableHead>Masa simpan</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Aksi</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                <TableRow v-if="paginatedRecords.length === 0">
-                                    <TableCell
-                                        :colspan="10"
-                                        class="py-10 text-center"
+                                    <Link
+                                        :href="
+                                            wasteManagementRoutes.records.show.url(
+                                                row.id,
+                                            )
+                                        "
+                                        class="inline-flex min-h-11 items-center text-sm font-semibold break-all text-teal-800 underline underline-offset-4 dark:text-teal-300"
+                                        >{{ row.record_number }}</Link
                                     >
-                                        <div
-                                            class="flex flex-col items-center gap-3 text-muted-foreground"
-                                        >
-                                            <FileText
-                                                class="h-8 w-8 opacity-40"
-                                            />
-                                            <p
-                                                class="text-sm font-medium text-foreground"
-                                            >
-                                                {{
-                                                    hasAnyRecords
-                                                        ? 'Tidak ada catatan yang cocok'
-                                                        : 'Belum ada catatan limbah'
-                                                }}
-                                            </p>
-                                            <p class="max-w-md text-xs">
-                                                {{
-                                                    hasAnyRecords
-                                                        ? 'Ubah pencarian atau filter masa simpan untuk melihat catatan lain.'
-                                                        : 'Mulai pencatatan limbah pertama agar proses pemantauan dan persetujuan bisa berjalan.'
-                                                }}
-                                            </p>
-                                            <div
-                                                class="flex flex-wrap justify-center gap-2"
-                                            >
-                                                <Button
-                                                    v-if="
-                                                        hasAnyRecords &&
-                                                        hasActiveFilters
-                                                    "
-                                                    size="sm"
-                                                    variant="outline"
-                                                    @click="resetFilters"
-                                                >
-                                                    <RotateCcw
-                                                        class="mr-2 h-4 w-4"
-                                                    />
-                                                    Atur ulang filter
-                                                </Button>
-                                                <Button
-                                                    v-if="!hasAnyRecords"
-                                                    size="sm"
-                                                    @click="
-                                                        isCreateDialogOpen = true
-                                                    "
-                                                >
-                                                    Tambah catatan limbah
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                                <TableRow
-                                    v-for="record in paginatedRecords"
-                                    :key="record.id"
-                                    class="transition-colors hover:bg-slate-50/80 dark:bg-slate-900/70"
+                                    <ExpiryBadge
+                                        v-if="row.status === 'approved'"
+                                        :reference-date="filters.as_of"
+                                        :expiry-date="row.expiry_date"
+                                        :remaining-quantity="
+                                            row.remaining_quantity
+                                        "
+                                        :simulated="row.has_simulated_hauling"
+                                        size="sm"
+                                    />
+                                </div>
+                                <div
+                                    class="flex flex-wrap justify-between gap-x-3 text-sm"
                                 >
-                                    <TableCell class="font-mono text-xs">
-                                        {{ record.record_number
-                                        }}<BatchProgress
-                                            compact
-                                            :record="record"
-                                        />
-                                    </TableCell>
-                                    <TableCell>{{
-                                        formatDate(record.date)
-                                    }}</TableCell>
-                                    <TableCell>{{
-                                        record.created_by?.name ||
-                                        'Tidak tersedia'
-                                    }}</TableCell>
-                                    <TableCell>
-                                        <div class="text-sm">
-                                            <div class="font-medium">
-                                                {{
-                                                    record.waste_type?.name ||
-                                                    '-'
-                                                }}
-                                            </div>
-                                            <div
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                {{
-                                                    record.waste_type?.code ||
-                                                    '-'
-                                                }}
-                                            </div>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div class="space-y-1">
-                                            <span>{{
-                                                record.source_name ||
-                                                'Belum tercatat'
-                                            }}</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
+                                    <strong>{{
+                                        row.waste_type?.name ||
+                                        'Jenis belum tersedia'
+                                    }}</strong
+                                    ><span class="text-muted-foreground"
+                                        >{{ formatDate(row.date) }} ·
                                         {{
-                                            parseFloat(
-                                                String(record.quantity),
-                                            ).toFixed(2)
+                                            Number(row.quantity).toLocaleString(
+                                                'id-ID',
+                                            )
                                         }}
-                                        {{ record.unit }}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div class="space-y-1">
-                                            <div class="text-sm">
-                                                {{
-                                                    parseFloat(
-                                                        String(
-                                                            record.approved_hauled_quantity,
-                                                        ),
-                                                    ).toFixed(2)
-                                                }}
-                                                /
-                                                {{
-                                                    parseFloat(
-                                                        String(record.quantity),
-                                                    ).toFixed(2)
-                                                }}
-                                                {{ record.unit }}
-                                            </div>
-                                            <div
-                                                class="flex flex-wrap items-center gap-2"
-                                            >
-                                                <span
-                                                    class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
-                                                    :class="
-                                                        getOperationalStatusClass(
-                                                            record.operational_status,
-                                                        )
-                                                    "
-                                                >
-                                                    {{
-                                                        record.operational_status_label
-                                                    }}
-                                                </span>
-                                                <span
-                                                    class="text-xs text-muted-foreground"
-                                                >
-                                                    Sisa
-                                                    {{
-                                                        parseFloat(
-                                                            String(
-                                                                record.remaining_quantity,
-                                                            ),
-                                                        ).toFixed(2)
-                                                    }}
-                                                    {{ record.unit }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <ExpiryBadge
-                                            v-if="record.status === 'approved'"
-                                            :reference-date="filters.as_of"
-                                            :expiry-date="record.expiry_date"
-                                            :remaining-quantity="
-                                                record.remaining_quantity
-                                            "
-                                            :simulated="
-                                                record.has_simulated_hauling
-                                            "
-                                            size="sm"
-                                        />
-                                        <span
-                                            v-else
-                                            class="text-xs text-muted-foreground"
-                                            >Belum berlaku</span
-                                        >
-                                    </TableCell>
-                                    <TableCell>
-                                        <StatusBadge
-                                            :status="record.status"
-                                            size="sm"
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            as-child
-                                        >
-                                            <Link
-                                                :href="
-                                                    wasteManagementRoutes.records.show(
-                                                        {
-                                                            wasteRecord:
-                                                                record.id,
-                                                        },
-                                                    ).url
-                                                "
-                                            >
-                                                Lihat detail
-                                            </Link>
-                                        </Button>
+                                        {{ row.unit }}</span
+                                    >
+                                </div>
+                                <BatchProgress compact :record="row" />
+                                <div
+                                    class="flex flex-wrap items-center justify-between gap-2 text-sm"
+                                >
+                                    <span
+                                        v-if="
+                                            row.status === 'approved' &&
+                                            batchState(row).balance !== null
+                                        "
+                                        >Saldo
+                                        {{
+                                            batchState(
+                                                row,
+                                            ).balance?.toLocaleString('id-ID')
+                                        }}
+                                        {{ row.unit }} · Bebas
+                                        {{
+                                            batchState(row).free.toLocaleString(
+                                                'id-ID',
+                                            )
+                                        }}
+                                        {{ row.unit }}</span
+                                    >
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
                                         <Button
                                             v-if="
-                                                record.status === 'approved' &&
-                                                record.remaining_quantity > 0 &&
-                                                record.hauling_action
+                                                row.status === 'approved' &&
+                                                batchState(row).canAllocate &&
+                                                (row.hauling_action ===
+                                                    'actual' ||
+                                                    (row.hauling_action ===
+                                                        'plan' &&
+                                                        row.can_plan))
                                             "
-                                            variant="ghost"
-                                            size="sm"
                                             as-child
-                                        >
-                                            <Link
+                                            class="min-h-11"
+                                            variant="outline"
+                                            ><Link
                                                 :href="
-                                                    (record.hauling_action ===
+                                                    (row.hauling_action ===
                                                     'plan'
                                                         ? wasteManagementRoutes
                                                               .haulingPlans
@@ -880,23 +741,349 @@ function handleCreateSuccess(): void {
                                                     ).url({
                                                         query: {
                                                             waste_record:
-                                                                record.id,
+                                                                row.id,
                                                         },
                                                     })
                                                 "
-                                            >
-                                                {{
-                                                    record.hauling_action ===
+                                                >{{
+                                                    row.hauling_action ===
                                                     'plan'
-                                                        ? 'Rencana angkut'
+                                                        ? 'Buat rencana'
                                                         : 'Catat pengangkutan'
-                                                }}
-                                            </Link>
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            </TableBody>
-                        </Table>
+                                                }}</Link
+                                            ></Button
+                                        >
+                                        <Button
+                                            v-else
+                                            as-child
+                                            class="min-h-11"
+                                            variant="outline"
+                                            ><Link
+                                                :href="
+                                                    wasteManagementRoutes.records.show.url(
+                                                        row.id,
+                                                    )
+                                                "
+                                                >{{
+                                                    row.status === 'rejected'
+                                                        ? 'Lihat alasan'
+                                                        : row.plan_reserved_quantity
+                                                          ? 'Lihat jadwal dan detail'
+                                                          : 'Lihat detail'
+                                                }}</Link
+                                            ></Button
+                                        >
+                                        <Button
+                                            v-if="row.can_delete"
+                                            type="button"
+                                            variant="ghost"
+                                            class="min-h-11 text-destructive"
+                                            :disabled="
+                                                deletingRecordId !== null
+                                            "
+                                            @click="deleteRecord(row)"
+                                            >Hapus</Button
+                                        >
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                        <div
+                            :class="{
+                                'hidden xl:block': paginatedRecords.length > 0,
+                            }"
+                        >
+                            <Table :aria-busy="isLoading">
+                                <TableHeader>
+                                    <TableRow
+                                        class="bg-slate-50/80 dark:bg-slate-900/70"
+                                    >
+                                        <TableHead>Nomor catatan</TableHead>
+                                        <TableHead>Tanggal</TableHead>
+                                        <TableHead>Dicatat oleh</TableHead>
+                                        <TableHead>Jenis limbah</TableHead>
+                                        <TableHead>Sumber limbah</TableHead>
+                                        <TableHead>Jumlah</TableHead>
+                                        <TableHead>Pengangkutan</TableHead>
+                                        <TableHead>Masa simpan</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Aksi</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow
+                                        v-if="paginatedRecords.length === 0"
+                                    >
+                                        <TableCell
+                                            :colspan="10"
+                                            class="py-10 text-center"
+                                        >
+                                            <div
+                                                class="flex flex-col items-center gap-3 text-muted-foreground"
+                                            >
+                                                <FileText
+                                                    class="h-8 w-8 opacity-40"
+                                                />
+                                                <p
+                                                    class="text-sm font-medium text-foreground"
+                                                >
+                                                    {{
+                                                        hasAnyRecords
+                                                            ? 'Tidak ada catatan yang cocok'
+                                                            : 'Belum ada catatan limbah'
+                                                    }}
+                                                </p>
+                                                <p class="max-w-md text-xs">
+                                                    {{
+                                                        hasAnyRecords
+                                                            ? 'Ubah pencarian atau filter masa simpan untuk melihat catatan lain.'
+                                                            : 'Mulai pencatatan limbah pertama agar proses pemantauan dan persetujuan bisa berjalan.'
+                                                    }}
+                                                </p>
+                                                <div
+                                                    class="flex flex-wrap justify-center gap-2"
+                                                >
+                                                    <Button
+                                                        v-if="
+                                                            hasAnyRecords &&
+                                                            hasActiveFilters
+                                                        "
+                                                        size="sm"
+                                                        variant="outline"
+                                                        @click="resetFilters"
+                                                    >
+                                                        <RotateCcw
+                                                            class="mr-2 h-4 w-4"
+                                                        />
+                                                        Atur ulang filter
+                                                    </Button>
+                                                    <Button
+                                                        v-if="!hasAnyRecords"
+                                                        size="sm"
+                                                        @click="
+                                                            isCreateDialogOpen = true
+                                                        "
+                                                    >
+                                                        Tambah catatan limbah
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow
+                                        v-for="record in paginatedRecords"
+                                        :key="record.id"
+                                        class="transition-colors hover:bg-slate-50/80 dark:bg-slate-900/70"
+                                    >
+                                        <TableCell class="font-mono text-xs">
+                                            <Link
+                                                class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                                                :href="
+                                                    wasteManagementRoutes.records.show.url(
+                                                        record.id,
+                                                    )
+                                                "
+                                                >{{
+                                                    record.record_number
+                                                }}</Link
+                                            ><BatchProgress
+                                                compact
+                                                :record="record"
+                                            />
+                                        </TableCell>
+                                        <TableCell>{{
+                                            formatDate(record.date)
+                                        }}</TableCell>
+                                        <TableCell>{{
+                                            record.created_by?.name ||
+                                            'Tidak tersedia'
+                                        }}</TableCell>
+                                        <TableCell>
+                                            <div class="text-sm">
+                                                <div class="font-medium">
+                                                    {{
+                                                        record.waste_type
+                                                            ?.name || '-'
+                                                    }}
+                                                </div>
+                                                <div
+                                                    class="text-xs text-muted-foreground"
+                                                >
+                                                    {{
+                                                        record.waste_type
+                                                            ?.code || '-'
+                                                    }}
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div class="space-y-1">
+                                                <span>{{
+                                                    record.source_name ||
+                                                    'Belum tercatat'
+                                                }}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            {{
+                                                parseFloat(
+                                                    String(record.quantity),
+                                                ).toFixed(2)
+                                            }}
+                                            {{ record.unit }}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div class="space-y-1">
+                                                <div class="text-sm">
+                                                    {{
+                                                        parseFloat(
+                                                            String(
+                                                                record.approved_hauled_quantity,
+                                                            ),
+                                                        ).toFixed(2)
+                                                    }}
+                                                    /
+                                                    {{
+                                                        parseFloat(
+                                                            String(
+                                                                record.quantity,
+                                                            ),
+                                                        ).toFixed(2)
+                                                    }}
+                                                    {{ record.unit }}
+                                                </div>
+                                                <div
+                                                    class="flex flex-wrap items-center gap-2"
+                                                >
+                                                    <span
+                                                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                                                        :class="
+                                                            getOperationalStatusClass(
+                                                                record.operational_status,
+                                                            )
+                                                        "
+                                                    >
+                                                        {{
+                                                            record.operational_status_label
+                                                        }}
+                                                    </span>
+                                                    <span
+                                                        class="text-xs text-muted-foreground"
+                                                    >
+                                                        Sisa
+                                                        {{
+                                                            parseFloat(
+                                                                String(
+                                                                    record.remaining_quantity,
+                                                                ),
+                                                            ).toFixed(2)
+                                                        }}
+                                                        {{ record.unit }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <ExpiryBadge
+                                                v-if="
+                                                    record.status === 'approved'
+                                                "
+                                                :reference-date="filters.as_of"
+                                                :expiry-date="
+                                                    record.expiry_date
+                                                "
+                                                :remaining-quantity="
+                                                    record.remaining_quantity
+                                                "
+                                                :simulated="
+                                                    record.has_simulated_hauling
+                                                "
+                                                size="sm"
+                                            />
+                                            <span
+                                                v-else
+                                                class="text-xs text-muted-foreground"
+                                                >Belum berlaku</span
+                                            >
+                                        </TableCell>
+                                        <TableCell>
+                                            <StatusBadge
+                                                :status="record.status"
+                                                size="sm"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                as-child
+                                            >
+                                                <Link
+                                                    :href="
+                                                        wasteManagementRoutes.records.show(
+                                                            {
+                                                                wasteRecord:
+                                                                    record.id,
+                                                            },
+                                                        ).url
+                                                    "
+                                                >
+                                                    Lihat detail
+                                                </Link>
+                                            </Button>
+                                            <Button
+                                                v-if="
+                                                    record.status ===
+                                                        'approved' &&
+                                                    batchState(record)
+                                                        .canAllocate &&
+                                                    (record.hauling_action !==
+                                                        'plan' ||
+                                                        record.can_plan) &&
+                                                    record.hauling_action
+                                                "
+                                                variant="ghost"
+                                                size="sm"
+                                                as-child
+                                            >
+                                                <Link
+                                                    :href="
+                                                        (record.hauling_action ===
+                                                        'plan'
+                                                            ? wasteManagementRoutes
+                                                                  .haulingPlans
+                                                                  .index
+                                                            : wasteManagementRoutes
+                                                                  .haulings
+                                                                  .create
+                                                        ).url({
+                                                            query: {
+                                                                waste_record:
+                                                                    record.id,
+                                                            },
+                                                        })
+                                                    "
+                                                >
+                                                    {{
+                                                        record.hauling_action ===
+                                                        'plan'
+                                                            ? 'Rencanakan ' +
+                                                              batchState(
+                                                                  record,
+                                                              ).free.toLocaleString(
+                                                                  'id-ID',
+                                                              ) +
+                                                              ' ' +
+                                                              record.unit
+                                                            : 'Catat pengangkutan'
+                                                    }}
+                                                </Link>
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
                     </div>
                 </section>
 

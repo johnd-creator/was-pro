@@ -55,6 +55,7 @@ class FabaDashboardController extends Controller
                 'closing_balance' => $period['recap']['closing_balance'],
             ]);
         $latestMovements = FabaMovement::query()
+            ->where('period_year', $year)
             ->with([
                 'vendor:id,name',
                 'internalDestination:id,name',

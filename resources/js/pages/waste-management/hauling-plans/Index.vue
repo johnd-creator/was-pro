@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { onMounted, computed, ref, watch } from 'vue';
-import {
-    index,
-    show,
-    store,
-} from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import { index as haulingsIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import InputError from '@/components/InputError.vue';
 import Link from '@/components/OrganizationLink.vue';
@@ -30,11 +25,14 @@ import {
     availablePlanRecords,
     availablePlanWasteTypes,
     haulingPlanStatus,
+    matchingPlanTypes,
+    remainingAfterPlan,
     planRecordsForType,
     planRecordsForDateRange,
     planQuantityError,
 } from '@/lib/hauling-plan';
 import { totals } from '@/lib/schedule';
+import { index, show, store } from '@/routes/waste-management/hauling-plans';
 import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
 
 const props = defineProps<{
@@ -56,6 +54,20 @@ const preselectedRecord = selectableRecords.value.find(
 );
 const startDate = ref('');
 const endDate = ref('');
+const pendingStart = ref('');
+const pendingEnd = ref('');
+const filtersChanged = computed(
+    () =>
+        pendingStart.value !== startDate.value ||
+        pendingEnd.value !== endDate.value,
+);
+const reviewing = ref(false);
+const pendingInvalid = computed(
+    () =>
+        !!pendingStart.value &&
+        !!pendingEnd.value &&
+        pendingStart.value > pendingEnd.value,
+);
 const invalidDateRange = computed(
     () =>
         !!startDate.value && !!endDate.value && startDate.value > endDate.value,
@@ -70,6 +82,9 @@ const periodRecords = computed(() =>
 );
 const wasteTypes = computed(() => availablePlanWasteTypes(periodRecords.value));
 const search = ref('');
+const visibleTypes = computed(() =>
+    matchingPlanTypes(wasteTypes.value, periodRecords.value, search.value),
+);
 const dialog = ref<HTMLDialogElement>();
 const filteredRecords = computed(() =>
     planRecordsForType(periodRecords.value, selectedWasteTypeId.value)
@@ -90,14 +105,53 @@ function clearSelection(): void {
     form.items = [];
     form.clearErrors();
 }
-watch(
-    [startDate, endDate],
-    () => {
+function guardTypeChange(event: Event, typeId: string): void {
+    if (
+        typeId !== selectedWasteTypeId.value &&
+        form.items.length &&
+        !window.confirm(
+            'Ganti jenis limbah? ' +
+                form.items.length +
+                ' batch terpilih dan jumlahnya akan dihapus dari rencana.',
+        )
+    )
+        event.preventDefault();
+}
+function resetFilters(): void {
+    pendingStart.value = startDate.value;
+    pendingEnd.value = endDate.value;
+}
+function applyDateRange(): void {
+    if (form.processing || pendingInvalid.value) return;
+    const eligible = planRecordsForDateRange(
+        selectableRecords.value,
+        pendingStart.value,
+        pendingEnd.value,
+    );
+    const ids = new Set(eligible.map((r) => r.id));
+    const retained = form.items.filter((item) => ids.has(item.waste_record_id));
+    const removed = form.items.length - retained.length;
+    if (
+        removed &&
+        !window.confirm(
+            removed +
+                ' batch di luar rentang akan dilepas beserta jumlahnya. ' +
+                retained.length +
+                ' batch tetap dipilih. Terapkan filter?',
+        )
+    ) {
+        resetFilters();
+        return;
+    }
+    startDate.value = pendingStart.value;
+    endDate.value = pendingEnd.value;
+    if (removed) {
+        form.items = retained;
+        form.clearErrors();
+    }
+    if (!eligible.some((r) => r.waste_type_id === selectedWasteTypeId.value))
         selectedWasteTypeId.value = '';
-        clearSelection();
-    },
-    { flush: 'sync' },
-);
+}
 watch(selectedWasteTypeId, clearSelection, { flush: 'sync' });
 const selectedItems = computed(() =>
     form.items.map((item) => {
@@ -116,6 +170,7 @@ const canSubmit = computed(
         !form.processing &&
         !!form.planned_date &&
         !invalidDateRange.value &&
+        !filtersChanged.value &&
         form.items.length > 0 &&
         form.items.length <= 50 &&
         new Set(form.items.map((item) => item.waste_record_id)).size ===
@@ -152,7 +207,20 @@ const quantity = (value: number) =>
     value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 let submissionKey: string | undefined;
 let submissionFingerprint: string | undefined;
+const planDateLabel = computed(() =>
+    form.planned_date
+        ? new Date(form.planned_date + 'T12:00:00').toLocaleDateString(
+              'id-ID',
+              { day: 'numeric', month: 'long', year: 'numeric' },
+          )
+        : 'Pilih tanggal',
+);
+function review(enabled: boolean): void {
+    reviewing.value = enabled;
+    if (dialog.value) dialog.value.scrollTop = 0;
+}
 function openPlan(day: string) {
+    review(false);
     form.planned_date = day;
     dialog.value?.showModal();
 }
@@ -182,10 +250,12 @@ function submit(): void {
         preserveScroll: true,
         headers: { 'Idempotency-Key': submissionKey },
         onError: () => {
+            review(false);
             submissionKey = undefined;
             submissionFingerprint = undefined;
         },
         onSuccess: () => {
+            review(false);
             if (!flash.value?.error) {
                 submissionKey = undefined;
                 submissionFingerprint = undefined;
@@ -237,6 +307,14 @@ function submit(): void {
             >
                 {{ flash.error }}
             </p>
+            <p
+                v-if="preselectedRecordId && !preselectedRecord"
+                role="status"
+                class="rounded-lg border bg-muted/40 p-4 text-sm"
+            >
+                Batch yang dipilih tidak tersedia untuk rencana baru. Periksa
+                alokasi dan hak akses pada catatan.
+            </p>
             <PlanCalendar
                 v-if="plansEnabled"
                 :plans="plans"
@@ -255,19 +333,7 @@ function submit(): void {
                     ><div
                         class="sticky top-0 z-10 flex items-center justify-between border-b bg-card px-5 py-2"
                     >
-                        <strong
-                            >Rencana ·
-                            {{
-                                form.planned_date
-                                    ? new Date(
-                                          form.planned_date + 'T12:00:00',
-                                      ).toLocaleDateString('id-ID', {
-                                          day: 'numeric',
-                                          month: 'long',
-                                          year: 'numeric',
-                                      })
-                                    : 'Pilih tanggal'
-                            }}</strong
+                        <strong>Rencana · {{ planDateLabel }}</strong
                         ><Button
                             variant="outline"
                             type="button"
@@ -278,20 +344,163 @@ function submit(): void {
                         >
                     </div>
                     <CardHeader
-                        ><CardTitle>Buat rencana angkut</CardTitle
+                        ><CardTitle>{{
+                            reviewing
+                                ? 'Tinjau rencana angkut'
+                                : 'Buat rencana angkut'
+                        }}</CardTitle
                         ><CardDescription
                             >Saldo berkurang setelah realisasi
                             disetujui.</CardDescription
                         ></CardHeader
                     >
                     <CardContent>
-                        <form
-                            class="grid gap-5 md:grid-cols-2"
-                            @submit.prevent="submit"
+                        <section
+                            v-if="reviewing"
+                            class="space-y-4 text-sm"
+                            aria-live="polite"
+                            aria-label="Ringkasan pengajuan"
                         >
+                            <div
+                                class="rounded-lg bg-teal-50 p-4 dark:bg-teal-950/40"
+                            >
+                                <p class="font-semibold">
+                                    {{ planDateLabel }} ·
+                                    {{ form.items.length }} batch
+                                </p>
+                                <p class="mt-1 text-xl font-semibold">
+                                    {{ totalLabel }}
+                                </p>
+                                <p v-if="form.notes" class="mt-2 wrap-anywhere">
+                                    {{ form.notes }}
+                                </p>
+                            </div>
+                            <ul class="divide-y rounded-lg border px-3">
+                                <li
+                                    v-for="{
+                                        item,
+                                        record,
+                                        error,
+                                    } in selectedItems"
+                                    :key="item.waste_record_id"
+                                    class="space-y-1 py-3"
+                                >
+                                    <div
+                                        class="flex flex-wrap justify-between gap-2"
+                                    >
+                                        <strong class="wrap-anywhere">{{
+                                            record?.record_number ||
+                                            'Batch tidak tersedia'
+                                        }}</strong
+                                        ><b
+                                            >{{
+                                                quantity(Number(item.quantity))
+                                            }}
+                                            {{ record?.unit }}</b
+                                        >
+                                    </div>
+                                    <p
+                                        v-if="error"
+                                        role="alert"
+                                        class="text-destructive"
+                                    >
+                                        {{ error }}
+                                    </p>
+                                    <template v-else-if="record">
+                                        <p>
+                                            <span v-if="record.waste_type?.name"
+                                                >{{
+                                                    record.waste_type.name
+                                                }}
+                                                · </span
+                                            >Setelah diajukan,
+                                            {{
+                                                quantity(
+                                                    remainingAfterPlan(
+                                                        record.available_quantity,
+                                                        item.quantity,
+                                                    ),
+                                                )
+                                            }}
+                                            {{ record.unit }} masih bisa
+                                            direncanakan.
+                                        </p>
+                                        <p
+                                            v-if="record.expiry_date"
+                                            :class="
+                                                record.expiry_date <
+                                                form.planned_date
+                                                    ? 'font-medium text-amber-800 dark:text-amber-300'
+                                                    : 'text-muted-foreground'
+                                            "
+                                        >
+                                            {{
+                                                record.expiry_date <
+                                                form.planned_date
+                                                    ? 'Jadwal melewati batas simpan'
+                                                    : 'Batas simpan'
+                                            }}
+                                            {{ record.expiry_date }}
+                                        </p>
+                                    </template>
+                                </li>
+                            </ul>
+                            <div
+                                class="sticky bottom-0 flex flex-wrap justify-between gap-3 border-t bg-card py-3"
+                            >
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11"
+                                    type="button"
+                                    :disabled="form.processing"
+                                    @click="review(false)"
+                                    >Ubah isian</Button
+                                >
+                                <Button
+                                    type="button"
+                                    class="min-h-11"
+                                    :disabled="!canSubmit"
+                                    @click="submit"
+                                    >{{
+                                        form.processing
+                                            ? 'Mengajukan…'
+                                            : 'Ajukan rencana'
+                                    }}</Button
+                                >
+                            </div>
+                        </section>
+                        <form
+                            v-else
+                            class="grid gap-5 md:grid-cols-2"
+                            @submit.prevent="canSubmit && review(true)"
+                        >
+                            <p
+                                v-if="flash?.error"
+                                class="text-destructive md:col-span-2"
+                                role="alert"
+                            >
+                                {{ flash.error }}
+                            </p>
+                            <div class="space-y-2 md:col-span-2">
+                                <Label for="planned-date"
+                                    >Tanggal rencana angkut</Label
+                                ><Input
+                                    id="planned-date"
+                                    v-model="form.planned_date"
+                                    :disabled="form.processing"
+                                    type="date"
+                                    required
+                                    class="h-11"
+                                /><InputError
+                                    :message="form.errors.planned_date"
+                                />
+                            </div>
+
                             <details
-                                class="md:col-span-2"
-                                :open="!!startDate || !!endDate"
+                                class="min-w-0 md:col-span-2"
+                                :open="
+                                    !!startDate || !!endDate || filtersChanged
+                                "
                             >
                                 <summary
                                     class="min-h-11 cursor-pointer py-2 text-sm font-medium"
@@ -305,7 +514,7 @@ function submit(): void {
                                         >
                                         <Input
                                             id="plan-start"
-                                            v-model="startDate"
+                                            v-model="pendingStart"
                                             type="date"
                                             :disabled="form.processing"
                                             class="h-11"
@@ -317,15 +526,15 @@ function submit(): void {
                                         >
                                         <Input
                                             id="plan-end"
-                                            v-model="endDate"
+                                            v-model="pendingEnd"
                                             type="date"
                                             :disabled="form.processing"
                                             class="h-11"
-                                            :min="startDate || undefined"
+                                            :min="pendingStart || undefined"
                                         />
                                     </div>
                                     <p
-                                        v-if="invalidDateRange"
+                                        v-if="pendingInvalid"
                                         class="text-sm text-destructive md:col-span-2"
                                         role="alert"
                                     >
@@ -340,9 +549,40 @@ function submit(): void {
                                         yang masih tersedia. Kosongkan untuk
                                         melihat semua tanggal.
                                     </p>
+                                    <div
+                                        class="flex flex-wrap items-center gap-2 sm:col-span-2"
+                                    >
+                                        <Button
+                                            type="button"
+                                            class="h-11"
+                                            :disabled="
+                                                !filtersChanged ||
+                                                pendingInvalid ||
+                                                form.processing
+                                            "
+                                            @click="applyDateRange"
+                                            >Terapkan filter</Button
+                                        >
+                                        <Button
+                                            v-if="filtersChanged"
+                                            type="button"
+                                            variant="outline"
+                                            class="h-11"
+                                            @click="resetFilters"
+                                            >Batal</Button
+                                        >
+                                    </div>
                                 </div>
                             </details>
-                            <div class="space-y-2">
+                            <div class="min-w-0 space-y-2">
+                                <p
+                                    v-if="search && !visibleTypes.length"
+                                    class="text-sm text-muted-foreground"
+                                    role="status"
+                                >
+                                    Tidak ada hasil. Ubah nama, kode, atau nomor
+                                    batch.
+                                </p>
                                 <Label for="plan-waste-type"
                                     >Jenis limbah</Label
                                 >
@@ -359,32 +599,15 @@ function submit(): void {
                                     class="mt-2 max-h-40 overflow-auto rounded-lg border empty:hidden"
                                 >
                                     <label
-                                        v-for="type in wasteTypes.filter(
-                                            (t) =>
-                                                t.label
-                                                    .toLowerCase()
-                                                    .includes(
-                                                        search
-                                                            .trim()
-                                                            .toLowerCase(),
-                                                    ) ||
-                                                periodRecords.some(
-                                                    (r) =>
-                                                        r.waste_type_id ===
-                                                            t.id &&
-                                                        r.record_number
-                                                            .toLowerCase()
-                                                            .includes(
-                                                                search
-                                                                    .trim()
-                                                                    .toLowerCase(),
-                                                            ),
-                                                ),
-                                        )"
+                                        v-for="type in visibleTypes"
                                         :key="type.id"
                                         class="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-muted"
                                         ><input
                                             v-model="selectedWasteTypeId"
+                                            name="plan-kind"
+                                            @click="
+                                                guardTypeChange($event, type.id)
+                                            "
                                             type="radio"
                                             :disabled="form.processing"
                                             :value="type.id"
@@ -460,7 +683,7 @@ function submit(): void {
                                                 )
                                         "
                                         :key="record.id"
-                                        class="flex cursor-pointer items-start gap-3 rounded p-2 hover:bg-muted/50"
+                                        class="flex min-h-11 cursor-pointer items-start gap-3 rounded p-2 wrap-anywhere hover:bg-muted/50"
                                     >
                                         <input
                                             type="checkbox"
@@ -514,7 +737,7 @@ function submit(): void {
                                     { item, record, error }, itemIndex
                                 ) in selectedItems"
                                 :key="item.waste_record_id"
-                                class="space-y-2 rounded-md border p-3 md:col-span-2"
+                                class="min-w-0 space-y-2 rounded-md border p-3 wrap-anywhere md:col-span-2"
                             >
                                 <Label
                                     :for="`plan-quantity-${item.waste_record_id}`"
@@ -573,15 +796,31 @@ function submit(): void {
                                 >
                                     Saldo tercatat
                                     {{ quantity(record.remaining_quantity) }}
-                                    {{ record.unit }}; tersedia untuk alokasi
+                                    {{ record.unit }} · tersedia untuk alokasi
                                     baru
                                     {{ quantity(record.available_quantity) }}
                                     {{ record.unit }}. Jumlah diisi sesuai
                                     rencana muatan yang diperiksa. Satuan tidak
                                     dikonversi otomatis.
                                 </p>
+                                <p
+                                    v-if="record && !error"
+                                    class="text-sm font-medium text-teal-800 dark:text-teal-300"
+                                >
+                                    Setelah diajukan,
+                                    {{
+                                        quantity(
+                                            remainingAfterPlan(
+                                                record.available_quantity,
+                                                item.quantity,
+                                            ),
+                                        )
+                                    }}
+                                    {{ record.unit }} masih bisa direncanakan.
+                                </p>
                                 <Button
                                     type="button"
+                                    class="min-h-11 max-w-full wrap-anywhere whitespace-normal"
                                     variant="outline"
                                     :disabled="form.processing"
                                     @click="toggleRecord(item.waste_record_id)"
@@ -589,21 +828,7 @@ function submit(): void {
                                     {{ record?.record_number }}</Button
                                 >
                             </div>
-                            <div class="space-y-2">
-                                <Label for="planned-date"
-                                    >Tanggal rencana angkut</Label
-                                ><Input
-                                    id="planned-date"
-                                    v-model="form.planned_date"
-                                    :disabled="form.processing"
-                                    type="date"
-                                    required
-                                    class="h-11"
-                                /><InputError
-                                    :message="form.errors.planned_date"
-                                />
-                            </div>
-                            <div class="space-y-2">
+                            <div class="space-y-2 md:col-span-2">
                                 <Label for="plan-notes">Catatan rencana</Label
                                 ><Textarea
                                     id="plan-notes"
@@ -623,12 +848,16 @@ function submit(): void {
                                     class="min-h-11"
                                     type="submit"
                                     :disabled="!canSubmit"
-                                    >{{
-                                        form.processing
-                                            ? 'Mengajukan...'
-                                            : 'Ajukan rencana'
-                                    }}</Button
+                                    >Tinjau rencana</Button
                                 >
+                                <p
+                                    v-if="filtersChanged"
+                                    class="w-full text-sm text-muted-foreground"
+                                    role="status"
+                                >
+                                    Terapkan atau batalkan filter tanggal masuk
+                                    sebelum meninjau.
+                                </p>
                                 <p
                                     v-if="!selectableRecords.length"
                                     class="mt-2 text-sm text-muted-foreground"

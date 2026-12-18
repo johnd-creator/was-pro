@@ -471,7 +471,7 @@ class WasteRecord extends Model
      */
     public function submitForApproval(string $submittedBy): bool
     {
-        return $this->transitionOperationally('canBeSubmitted', ['status' => 'pending_review', 'submitted_by' => $submittedBy, 'submitted_at' => now()]);
+        return $this->transitionOperationally('canBeSubmitted', ['status' => 'pending_review', 'submitted_by' => $submittedBy, 'submitted_at' => now(), 'rejection_reason' => null, 'approved_by' => null, 'approved_at' => null, 'approval_notes' => null]);
     }
 
     /**

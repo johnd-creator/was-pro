@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import FabaDashboardLink from '@/components/waste-management/FabaDashboardLink.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
@@ -87,6 +89,33 @@ const breadcrumbItems: BreadcrumbItem[] = [
         href: wasteManagementRoutes.faba.dashboard.url(),
     },
 ];
+const { hasPermission } = usePermissions();
+const canViewRecaps = computed(() => hasPermission('faba_recaps.view'));
+const canViewApprovals = computed(() => hasPermission('faba_approvals.view'));
+function periodDestination(month: number): string | undefined {
+    if (!canViewRecaps.value) return undefined;
+    const query = { year: props.year, month };
+    return material.value === 'all'
+        ? wasteManagementRoutes.faba.recaps.monthly.url({ query })
+        : wasteManagementRoutes.faba.recaps.stockCard.url({
+              query: { ...query, material_type: material.value },
+          });
+}
+function transactionDestination(
+    item: FabaPendingTransactionApprovalItem,
+): string | undefined {
+    if (item.movement_type.startsWith('adjustment'))
+        return hasPermission('faba_adjustments.view')
+            ? wasteManagementRoutes.faba.adjustments.show(item.id).url
+            : undefined;
+    if (item.movement_type.startsWith('utilization'))
+        return hasPermission('faba_utilization.view')
+            ? wasteManagementRoutes.faba.utilization.show(item.id).url
+            : undefined;
+    return hasPermission('faba_production.view')
+        ? wasteManagementRoutes.faba.production.show(item.id).url
+        : undefined;
+}
 const latestOperationalMovements = computed(() =>
     props.latestMovements.slice(0, 6),
 );
@@ -431,7 +460,12 @@ const { scopedUrl } = useOrganizationContext();
                     </li>
                 </ul>
                 <Link
-                    :href="wasteManagementRoutes.faba.recaps.monthly.url()"
+                    v-if="canViewRecaps && visibleWarnings[0]"
+                    :href="
+                        wasteManagementRoutes.faba.recaps.monthly.url({
+                            query: { year, month: visibleWarnings[0].month },
+                        })
+                    "
                     class="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-2"
                     >Periksa rekap dan rekonsiliasi<ArrowRight class="size-4"
                 /></Link>
@@ -486,14 +520,10 @@ const { scopedUrl } = useOrganizationContext();
                                 Saldo akhir bulanan · ton
                             </h3>
                             <div class="flex h-36 items-end gap-1 border-b">
-                                <Link
+                                <FabaDashboardLink
                                     v-for="r in trendRows"
                                     :key="r.month"
-                                    :href="
-                                        wasteManagementRoutes.faba.recaps.monthly.url(
-                                            { query: { year, month: r.month } },
-                                        )
-                                    "
+                                    :href="periodDestination(r.month)"
                                     :title="
                                         r.label +
                                         ' · ' +
@@ -519,7 +549,9 @@ const { scopedUrl } = useOrganizationContext();
                                                 '%',
                                         }"
                                     ></span
-                                    >{{ r.label.slice(0, 3) }}</Link
+                                    >{{
+                                        r.label.slice(0, 3)
+                                    }}</FabaDashboardLink
                                 >
                             </div>
                             <p
@@ -619,18 +651,24 @@ const { scopedUrl } = useOrganizationContext();
                     </div>
                     <div v-if="latestApprovedPeriod" class="text-sm">
                         <p class="text-xs text-slate-500">
-                            Periode terakhir disetujui
+                            Terakhir disetujui · Semua tahun
                         </p>
-                        <Link
+                        <FabaDashboardLink
                             :href="
-                                wasteManagementRoutes.faba.approvals.review([
-                                    latestApprovedPeriod.year,
-                                    latestApprovedPeriod.month,
-                                ]).url
+                                canViewApprovals
+                                    ? wasteManagementRoutes.faba.approvals.review(
+                                          [
+                                              latestApprovedPeriod.year,
+                                              latestApprovedPeriod.month,
+                                          ],
+                                      ).url
+                                    : undefined
                             "
                             class="mt-1 inline-flex min-h-11 items-center gap-2 font-medium text-blue-700 dark:text-blue-300"
                             >{{ latestApprovedPeriod.period_label
-                            }}<ArrowRight class="size-4" /></Link
+                            }}<ArrowRight
+                                v-if="canViewApprovals"
+                                class="size-4" /></FabaDashboardLink
                         ><Badge variant="secondary" class="ml-2">{{
                             formatFabaStatus(latestApprovedPeriod.status)
                         }}</Badge>
@@ -643,7 +681,8 @@ const { scopedUrl } = useOrganizationContext();
                     v-if="!trendRows.length"
                     class="px-4 pb-4 text-sm text-slate-500"
                 >
-                    Belum ada data produksi atau pemanfaatan pada tahun ini.
+                    Belum ada data produksi atau pemanfaatan pada tahun
+                    {{ year }}.
                 </p>
                 <div v-else class="overflow-x-auto">
                     <table class="w-full min-w-[540px] text-left text-sm">
@@ -675,19 +714,11 @@ const { scopedUrl } = useOrganizationContext();
                                     scope="row"
                                     class="px-4 py-3 font-medium text-slate-900 dark:text-white"
                                 >
-                                    <Link
-                                        :href="
-                                            wasteManagementRoutes.faba.recaps.monthly.url(
-                                                {
-                                                    query: {
-                                                        year,
-                                                        month: item.month,
-                                                    },
-                                                },
-                                            )
-                                        "
-                                        class="font-medium underline"
-                                        >{{ item.label }}</Link
+                                    <FabaDashboardLink
+                                        :href="periodDestination(item.month)"
+                                        class="font-medium"
+                                        :class="{ underline: canViewRecaps }"
+                                        >{{ item.label }}</FabaDashboardLink
                                     >
                                     <span
                                         class="block text-xs text-muted-foreground"
@@ -779,7 +810,7 @@ const { scopedUrl } = useOrganizationContext();
                             <p
                                 class="text-[11px] font-semibold tracking-[0.16em] text-sky-700/70 uppercase"
                             >
-                                Pemeriksaan transaksi
+                                Pemeriksaan transaksi · Semua tahun
                             </p>
                             <CardTitle class="text-lg tracking-tight">
                                 Transaksi perlu diperiksa
@@ -794,26 +825,10 @@ const { scopedUrl } = useOrganizationContext();
                                 persetujuan.
                             </div>
                             <div v-else class="space-y-3">
-                                <Link
+                                <FabaDashboardLink
                                     v-for="item in pendingTransactionApprovals"
                                     :key="item.id"
-                                    :href="
-                                        item.movement_type.startsWith(
-                                            'adjustment',
-                                        )
-                                            ? wasteManagementRoutes.faba.adjustments.show(
-                                                  item.id,
-                                              ).url
-                                            : item.movement_type.startsWith(
-                                                    'utilization',
-                                                )
-                                              ? wasteManagementRoutes.faba.utilization.show(
-                                                    item.id,
-                                                ).url
-                                              : wasteManagementRoutes.faba.production.show(
-                                                    item.id,
-                                                ).url
-                                    "
+                                    :href="transactionDestination(item)"
                                     class="group block rounded-xl px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:bg-slate-800"
                                 >
                                     <div
@@ -862,7 +877,7 @@ const { scopedUrl } = useOrganizationContext();
                                             </p>
                                         </div>
                                     </div>
-                                </Link>
+                                </FabaDashboardLink>
                             </div>
                         </CardContent> </Card
                     ><Card
@@ -887,17 +902,19 @@ const { scopedUrl } = useOrganizationContext();
                                 penutupan bulan.
                             </div>
                             <div v-else class="space-y-3">
-                                <Link
+                                <FabaDashboardLink
                                     v-for="item in displayClosingPeriods"
                                     :key="`${item.year}-${item.month}`"
                                     :href="
-                                        wasteManagementRoutes.faba.approvals.index.url(
-                                            {
-                                                query: {
-                                                    year: item.year,
-                                                },
-                                            },
-                                        )
+                                        canViewApprovals
+                                            ? wasteManagementRoutes.faba.approvals.index.url(
+                                                  {
+                                                      query: {
+                                                          year: item.year,
+                                                      },
+                                                  },
+                                              )
+                                            : undefined
                                     "
                                     class="group block rounded-xl px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:bg-slate-800"
                                 >
@@ -931,7 +948,7 @@ const { scopedUrl } = useOrganizationContext();
                                             Siap diajukan
                                         </Badge>
                                     </div>
-                                </Link>
+                                </FabaDashboardLink>
                             </div>
                         </CardContent> </Card
                     ><Card
@@ -941,7 +958,7 @@ const { scopedUrl } = useOrganizationContext();
                             <p
                                 class="text-[11px] font-semibold tracking-[0.16em] text-orange-700/70 uppercase"
                             >
-                                Antrian Persetujuan
+                                Antrean persetujuan · Semua tahun
                             </p>
                             <CardTitle class="text-lg tracking-tight">
                                 Rekap menunggu pemeriksaan
@@ -955,13 +972,15 @@ const { scopedUrl } = useOrganizationContext();
                                 Tidak ada rekap yang menunggu pemeriksaan.
                             </div>
                             <div v-else class="space-y-3">
-                                <Link
+                                <FabaDashboardLink
                                     v-for="item in pendingApprovals"
                                     :key="item.id"
                                     :href="
-                                        wasteManagementRoutes.faba.approvals.review(
-                                            [item.year, item.month],
-                                        ).url
+                                        canViewApprovals
+                                            ? wasteManagementRoutes.faba.approvals.review(
+                                                  [item.year, item.month],
+                                              ).url
+                                            : undefined
                                     "
                                     class="group block rounded-xl px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:bg-slate-800"
                                 >
@@ -987,7 +1006,7 @@ const { scopedUrl } = useOrganizationContext();
                                             {{ formatFabaStatus(item.status) }}
                                         </Badge>
                                     </div>
-                                </Link>
+                                </FabaDashboardLink>
                             </div>
                         </CardContent>
                     </Card>
@@ -1005,7 +1024,7 @@ const { scopedUrl } = useOrganizationContext();
                             >Transaksi terbaru</CardTitle
                         >
                         <p class="text-xs text-slate-500">
-                            Enam transaksi terakhir yang tersedia.
+                            Hingga enam transaksi terakhir pada {{ year }}.
                         </p></CardHeader
                     >
                     <CardContent class="px-4 pb-4">
@@ -1013,7 +1032,7 @@ const { scopedUrl } = useOrganizationContext();
                             v-if="!latestOperationalMovements.length"
                             class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-950"
                         >
-                            Belum ada transaksi pada tahun ini.
+                            Belum ada transaksi pada tahun {{ year }}.
                         </p>
                         <ul
                             v-else
@@ -1086,7 +1105,7 @@ const { scopedUrl } = useOrganizationContext();
                             class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-950"
                         >
                             Belum ada pemanfaatan oleh penerima eksternal pada
-                            tahun ini.
+                            tahun {{ year }}.
                         </p>
                         <ul
                             v-else

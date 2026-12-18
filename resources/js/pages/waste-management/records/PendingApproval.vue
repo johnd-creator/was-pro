@@ -43,6 +43,8 @@ import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
 interface WasteRecord {
+    can_approve: boolean;
+    can_reject: boolean;
     id: string;
     record_number: string;
     date: string;
@@ -67,6 +69,13 @@ type Props = {
 };
 
 const props = defineProps<Props>();
+const sortedQueue = computed(() =>
+    [...props.wasteRecords].sort(
+        (a, b) =>
+            Number(b.can_approve || b.can_reject) -
+            Number(a.can_approve || a.can_reject),
+    ),
+);
 
 const breadcrumbItems: BreadcrumbItem[] = [
     {
@@ -389,7 +398,7 @@ const { scopedUrl } = useOrganizationContext();
                                         </TableRow>
 
                                         <TableRow
-                                            v-for="record in wasteRecords"
+                                            v-for="record in sortedQueue"
                                             :key="record.id"
                                             class="align-top transition-colors hover:bg-slate-50/80 dark:bg-slate-900/70"
                                         >
@@ -469,6 +478,10 @@ const { scopedUrl } = useOrganizationContext();
                                                         </Link>
                                                     </Button>
                                                     <Button
+                                                        v-if="
+                                                            record.can_approve
+                                                        "
+                                                        class="min-h-11"
                                                         size="sm"
                                                         :disabled="
                                                             processing[
@@ -496,6 +509,8 @@ const { scopedUrl } = useOrganizationContext();
                                                         Setuju
                                                     </Button>
                                                     <Button
+                                                        v-if="record.can_reject"
+                                                        class="min-h-11"
                                                         size="sm"
                                                         variant="destructive"
                                                         :disabled="
@@ -515,7 +530,17 @@ const { scopedUrl } = useOrganizationContext();
                                                         Tolak
                                                     </Button>
                                                 </div>
-                                                <div class="space-y-2">
+                                                <p
+                                                    v-if="!record.can_approve"
+                                                    class="text-sm text-muted-foreground"
+                                                >
+                                                    Menunggu peninjau lain untuk
+                                                    menyetujui
+                                                </p>
+                                                <div
+                                                    v-if="record.can_approve"
+                                                    class="space-y-2"
+                                                >
                                                     <Label
                                                         :for="`approval-notes-${record.id}`"
                                                     >

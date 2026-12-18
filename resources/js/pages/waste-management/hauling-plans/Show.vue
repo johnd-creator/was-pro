@@ -2,14 +2,6 @@
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import {
-    approve,
-    close,
-    index,
-    reject,
-    show,
-} from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
-import { schedule } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
-import {
     create as createActual,
     show as showActual,
 } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
@@ -32,6 +24,14 @@ import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { activityTime } from '@/lib/activity';
 import { haulingActualStatus, haulingPlanStatus } from '@/lib/hauling-plan';
+import { schedule } from '@/routes/waste-management/hauling-plans';
+import {
+    approve,
+    close,
+    index,
+    reject,
+    show,
+} from '@/routes/waste-management/hauling-plans';
 import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
 const props = defineProps<{
     scheduleEnabled: boolean;

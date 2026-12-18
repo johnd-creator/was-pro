@@ -15,10 +15,10 @@ import {
 import { index as fabaMastersIndex } from '@/actions/App/Http/Controllers/WasteManagement/MasterData/FabaMastersController';
 import { index as sourcesIndex } from '@/actions/App/Http/Controllers/WasteManagement/MasterData/SourcesController';
 import { index as auditIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalAuditController';
-import { index as haulingPlansIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import { dashboard as dashboardRoute, guide } from '@/routes';
 import adminRoutes from '@/routes/admin';
 import wasteManagementRoutes from '@/routes/waste-management';
+import { index as haulingPlansIndex } from '@/routes/waste-management/hauling-plans';
 import type { NavItem } from '@/types';
 
 export const appNavigationItems: NavItem[] = [

@@ -7,7 +7,7 @@ import {
     ClipboardList,
     TriangleAlert,
 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import WasteRecordsController from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
 import AlertError from '@/components/AlertError.vue';
 import InputError from '@/components/InputError.vue';
@@ -66,6 +66,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
     },
 ];
 
+const geoBlocked = ref(false);
 const form = useForm({
     geotag: null as GeoInput | null,
     date: formatLocalDate(),
@@ -162,6 +163,7 @@ const expiryInfo = computed(() => {
 });
 
 function submit(): void {
+    if (geoBlocked.value) return;
     form.post(scopedUrl(WasteRecordsController.store().url), {
         preserveScroll: true,
     });
@@ -503,6 +505,7 @@ const { scopedUrl } = useOrganizationContext();
                     </Card>
 
                     <GeoCapture
+                        @blocked="geoBlocked = $event"
                         v-model="form.geotag"
                         :errors="form.errors"
                         event="record"
@@ -529,7 +532,8 @@ const { scopedUrl } = useOrganizationContext();
                             >
                                 <Button
                                     type="submit"
-                                    :disabled="form.processing"
+                                    :disabled="geoBlocked || form.processing"
+                                    class="min-h-11"
                                 >
                                     <Spinner
                                         v-if="form.processing"

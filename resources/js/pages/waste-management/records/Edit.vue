@@ -50,6 +50,8 @@ interface WasteRecord {
 }
 
 type Props = {
+    canRevise?: boolean;
+    needsLocation?: boolean;
     wasteRecord: WasteRecord;
     wasteTypes: WasteType[];
     wasteSources?: { id: string; name: string; is_active: boolean }[];
@@ -73,6 +75,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const form = useForm({
+    revision_action: props.canRevise ? 'draft' : (null as string | null),
     date: props.wasteRecord.date?.split('T')[0] ?? '',
     waste_type_id: props.wasteRecord.waste_type_id,
     quantity: String(props.wasteRecord.quantity),
@@ -429,8 +432,41 @@ const { scopedUrl } = useOrganizationContext();
                         </CardContent>
                     </Card>
 
+                    <fieldset
+                        v-if="canRevise"
+                        class="rounded-xl border bg-card p-4"
+                    >
+                        <legend class="font-medium">Setelah diperbaiki</legend>
+                        <label class="flex min-h-11 items-center gap-2"
+                            ><input
+                                type="radio"
+                                v-model="form.revision_action"
+                                value="draft"
+                            />Simpan sebagai draf</label
+                        ><label class="flex min-h-11 items-center gap-2"
+                            ><input
+                                type="radio"
+                                v-model="form.revision_action"
+                                :disabled="needsLocation"
+                                value="resubmit"
+                            />Ajukan ulang untuk ditinjau</label
+                        >
+                        <p
+                            v-if="needsLocation"
+                            class="text-sm text-amber-800 dark:text-amber-300"
+                        >
+                            Simpan sebagai draf dan lengkapi lokasi di detail
+                            catatan sebelum mengajukan ulang.
+                        </p>
+                    </fieldset>
                     <TransactionActions
-                        label="Simpan perubahan"
+                        :label="
+                            canRevise
+                                ? form.revision_action === 'resubmit'
+                                    ? 'Simpan dan ajukan ulang'
+                                    : 'Simpan draf'
+                                : 'Simpan perubahan'
+                        "
                         :processing="form.processing"
                         :errors="form.errors"
                         :cancel-href="

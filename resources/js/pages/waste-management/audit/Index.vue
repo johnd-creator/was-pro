@@ -2,7 +2,6 @@
 import { Head, router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import { index } from '@/actions/App/Http/Controllers/WasteManagement/OperationalAuditController';
-import { show as plan } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import { show as hauling } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import { show as record } from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
 import Link from '@/components/OrganizationLink.vue';
@@ -13,6 +12,7 @@ import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { activityTime, eventTitle, statuses } from '@/lib/activity';
 import type { Activity } from '@/lib/activity';
+import { show as plan } from '@/routes/waste-management/hauling-plans';
 interface Entry extends Activity {
     id: string;
     actor_id: string | null;

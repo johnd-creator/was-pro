@@ -10,6 +10,7 @@ import DistributionSummary from '@/components/dashboard/DistributionSummary.vue'
 import FabaTrendChart from '@/components/dashboard/FabaTrendChart.vue';
 import TaskListPanel from '@/components/dashboard/TaskListPanel.vue';
 import WasteFlowChart from '@/components/dashboard/WasteFlowChart.vue';
+import Link from '@/components/OrganizationLink.vue';
 
 // UI components
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -333,6 +334,7 @@ function refreshDashboard(): void {
                 class="scroll-mt-24 space-y-4"
             >
                 <ComplianceHero
+                    v-if="stats.expired_waste <= 0"
                     :total-indicators="notificationSummary.total_count"
                     :pending-hauling-approvals="
                         notificationSummary.pending_hauling_approvals_count ?? 0
@@ -356,6 +358,25 @@ function refreshDashboard(): void {
                     :action-href="criticalActionHref"
                     :inbox-href="notificationHref"
                 />
+                <div
+                    v-else
+                    role="status"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-950 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100"
+                >
+                    <strong
+                        >{{ stats.expired_waste }} catatan melewati batas
+                        simpan</strong
+                    >
+                    <Link
+                        :href="criticalActionHref ?? notificationHref"
+                        class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                        >{{
+                            canViewRecords
+                                ? 'Tinjau catatan kritis'
+                                : 'Buka pemberitahuan'
+                        }}</Link
+                    >
+                </div>
                 <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <CompactStat
                         title="Total Catatan Limbah"
@@ -423,6 +444,7 @@ function refreshDashboard(): void {
                         :organization-id="filters.organization_id"
                     />
                     <TaskListPanel
+                        section="b3"
                         :waste-tasks="wasteTasks"
                         :faba-tasks="fabaTasks"
                         :hauling-attention-tasks="haulingAttentionTasks"
@@ -560,7 +582,23 @@ function refreshDashboard(): void {
                         </div>
                     </dl>
                 </div>
-                <FabaTrendChart :data="fabaChart" />
+                <div
+                    :class="{
+                        'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]':
+                            hasPermission('faba_approvals.view'),
+                    }"
+                >
+                    <FabaTrendChart :data="fabaChart" /><TaskListPanel
+                        section="faba"
+                        :waste-tasks="wasteTasks"
+                        :faba-tasks="fabaTasks"
+                        :hauling-attention-tasks="haulingAttentionTasks"
+                        :task-context="taskContext"
+                        :waste-pending-count="wastePendingCount"
+                        :faba-pending-count="fabaPendingCount"
+                        :hauling-attention-count="haulingAttentionCount"
+                    />
+                </div>
                 <div
                     data-testid="dashboard-faba-composition"
                     class="grid items-start gap-4 lg:grid-cols-3"

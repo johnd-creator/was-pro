@@ -2,7 +2,6 @@
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { AlertCircle, CircleCheck } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { show as showPlan } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import WasteHaulingsController from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import Link from '@/components/OrganizationLink.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -22,6 +21,7 @@ import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { show as showPlan } from '@/routes/waste-management/hauling-plans';
 import type { BreadcrumbItem } from '@/types';
 
 interface HaulingItem {

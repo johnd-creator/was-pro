@@ -468,6 +468,19 @@ test('faba dashboard exposes verification queues and latest movements', function
     $this->tenantService->switchToSchema($this->organization->schema_name);
 
     FabaMovement::factory()->create([
+        'transaction_date' => '2027-03-05',
+        'material_type' => FabaMovement::MATERIAL_FLY_ASH,
+        'movement_type' => FabaMovement::TYPE_PRODUCTION,
+        'stock_effect' => FabaMovement::STOCK_EFFECT_IN,
+        'period_year' => 2027,
+        'period_month' => 3,
+        'quantity' => 15,
+        'created_by' => $this->operator->id,
+        'updated_by' => $this->operator->id,
+        'approval_status' => FabaMovement::STATUS_PENDING_APPROVAL,
+    ]);
+
+    FabaMovement::factory()->create([
         'transaction_date' => '2026-03-05',
         'material_type' => FabaMovement::MATERIAL_FLY_ASH,
         'movement_type' => FabaMovement::TYPE_PRODUCTION,
@@ -537,7 +550,8 @@ test('faba dashboard exposes verification queues and latest movements', function
         ->component('waste-management/faba/Dashboard')
         ->has('analysis.process.months')->has('analysis.process.revisions')->has('trend.2.fly_ash')->where('trend.2.fly_ash.production', 12)->where('trend.2.bottom_ash.production', 0)
         ->has('pendingApprovals', 1)
-        ->has('pendingTransactionApprovals', 1)
+        ->has('pendingTransactionApprovals', 2)
+        ->where('pendingTransactionApprovals.0.period_label', 'Maret 2027')
         ->has('readyClosingPeriods', 1)
         ->has('latestMovements')
         ->where('pendingApprovals.0.period_label', 'Maret 2026')

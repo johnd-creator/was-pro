@@ -10,7 +10,6 @@ import {
     Search,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { index as plansIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +44,7 @@ import {
     summarizeWasteQuantities,
 } from '@/lib/waste-quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
+import { index as plansIndex } from '@/routes/waste-management/hauling-plans';
 import type { BreadcrumbItem } from '@/types';
 import type { HaulingPlan } from '@/types/hauling-plan';
 

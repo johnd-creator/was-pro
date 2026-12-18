@@ -24,6 +24,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import FabaExportScope from '@/components/waste-management/FabaExportScope.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatFabaMaterial, getFabaDisplayWarnings } from '@/lib/faba';
@@ -220,7 +221,11 @@ const highlightedBalances = computed(() =>
         .join(' · '),
 );
 
+const applying = ref(false);
+const exportBlocked = computed(() => filtersChanged.value || applying.value);
+
 function download(url: string): void {
+    if (exportBlocked.value) return;
     window.location.assign(scopedUrl(url));
 }
 
@@ -231,9 +236,16 @@ function analysisMatrixUrl(format: 'xlsx' | 'pdf'): string {
 }
 
 function applyFilters(): void {
+    if (applying.value) return;
+    applying.value = true;
     router.get(
         scopedUrl(wasteManagementRoutes.faba.reports.index()),
         normalizedFilters.value,
+        {
+            onFinish: () => {
+                applying.value = false;
+            },
+        },
     );
 }
 </script>
@@ -245,7 +257,7 @@ function applyFilters(): void {
         <div class="relative min-w-0 overflow-x-hidden p-4">
             <div class="space-y-4">
                 <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+                    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
                         <div class="space-y-4">
                             <div class="space-y-3">
                                 <Heading title="Laporan FABA" />
@@ -480,6 +492,7 @@ function applyFilters(): void {
 
                             <Button
                                 class="w-full justify-between"
+                                :disabled="applying"
                                 @click="applyFilters"
                             >
                                 Terapkan filter
@@ -490,8 +503,8 @@ function applyFilters(): void {
                                 role="status"
                                 class="text-sm text-amber-800 dark:text-amber-300"
                             >
-                                Filter belum diterapkan. Ringkasan dan ekspor
-                                masih mengikuti filter sebelumnya.
+                                Terapkan filter untuk memperbarui ringkasan dan
+                                mengaktifkan unduhan.
                             </p>
 
                             <div class="wm-surface-subtle rounded-[22px] p-4">
@@ -684,7 +697,19 @@ function applyFilters(): void {
                                 </p>
                             </div>
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Rekap bulanan · {{ activePeriodLabel }} ·
+                                    {{
+                                        exportVersion === 'draft'
+                                            ? 'Data terkini'
+                                            : 'Arsip versi ' + exportVersion
+                                    }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.monthly.xlsx.url(
@@ -711,6 +736,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -837,7 +863,15 @@ function applyFilters(): void {
                             </p>
 
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Rekap tahunan ·
+                                    {{ filters.year }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.yearly.xlsx.url(
@@ -855,6 +889,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -1015,13 +1050,22 @@ function applyFilters(): void {
                             </div>
 
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Matriks analisis ·
+                                    {{ filters.year }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="download(analysisMatrixUrl('xlsx'))"
                                 >
                                     <FileSpreadsheet class="mr-2 h-4 w-4" />
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="download(analysisMatrixUrl('pdf'))"
                                 >
@@ -1172,7 +1216,19 @@ function applyFilters(): void {
                                 dalam tahun filter saat ini.
                             </p>
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Mitra · {{ filters.year }} ·
+                                    {{
+                                        options.vendors.find(
+                                            (v) => v.id === filters.vendor_id,
+                                        )?.name ?? 'Semua mitra'
+                                    }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.vendors.xlsx.url(
@@ -1193,6 +1249,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -1245,7 +1302,21 @@ function applyFilters(): void {
                                 tujuan internal tampil pada filter tahun aktif.
                             </p>
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Tujuan internal · {{ filters.year }} ·
+                                    {{
+                                        options.internalDestinations.find(
+                                            (v) =>
+                                                v.id ===
+                                                filters.internal_destination_id,
+                                        )?.name ?? 'Semua tujuan'
+                                    }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.internalDestinations.xlsx.url(
@@ -1266,6 +1337,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -1316,7 +1388,19 @@ function applyFilters(): void {
                                 pemanfaatan terpetakan dalam filter aktif.
                             </p>
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Keperluan · {{ filters.year }} ·
+                                    {{
+                                        options.purposes.find(
+                                            (v) => v.id === filters.purpose_id,
+                                        )?.name ?? 'Semua keperluan'
+                                    }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.purposes.xlsx.url(
@@ -1337,6 +1421,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -1446,7 +1531,21 @@ function applyFilters(): void {
                             </div>
 
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Kartu stok · {{ activePeriodLabel }} ·
+                                    {{
+                                        filters.material_type
+                                            ? formatFabaMaterial(
+                                                  filters.material_type,
+                                              )
+                                            : 'Semua material'
+                                    }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.stockCard.xlsx.url(
@@ -1469,6 +1568,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(
@@ -1558,7 +1658,15 @@ function applyFilters(): void {
                             </div>
 
                             <div class="mt-5 flex flex-wrap gap-2">
+                                <FabaExportScope
+                                    :pending="filtersChanged"
+                                    :applying="applying"
+                                    @apply="applyFilters"
+                                    >Temuan ·
+                                    {{ activePeriodLabel }}</FabaExportScope
+                                >
                                 <Button
+                                    :disabled="exportBlocked"
                                     @click="
                                         download(
                                             wasteManagementRoutes.faba.reports.anomalies.xlsx.url(
@@ -1578,6 +1686,7 @@ function applyFilters(): void {
                                     Excel
                                 </Button>
                                 <Button
+                                    :disabled="exportBlocked"
                                     variant="outline"
                                     @click="
                                         download(

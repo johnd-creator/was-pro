@@ -7,6 +7,7 @@ interface Props {
     label: string;
     processing: boolean;
     submitting?: boolean;
+    blocked?: boolean;
     errors: Record<string, string | undefined>;
     cancelHref?: string;
 }
@@ -29,7 +30,7 @@ defineProps<Props>();
         <div class="flex flex-wrap gap-2">
             <Button
                 type="submit"
-                :disabled="processing"
+                :disabled="processing || blocked"
                 :aria-busy="processing"
                 class="min-h-11 w-full sm:w-auto sm:flex-1"
             >

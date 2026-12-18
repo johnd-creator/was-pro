@@ -2,7 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { format } from 'date-fns';
 import { AlertCircle, CalendarClock } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import WasteRecordsController from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -49,6 +49,7 @@ const emit = defineEmits<{
     success: [];
 }>();
 
+const geoBlocked = ref(false);
 const form = useForm({
     geotag: null as GeoInput | null,
     date: formatLocalDate(),
@@ -145,6 +146,7 @@ const expiryInfo = computed(() => {
 });
 
 function submit(): void {
+    if (geoBlocked.value) return;
     form.post(scopedUrl(WasteRecordsController.store().url), {
         preserveScroll: true,
         onSuccess: () => {
@@ -430,6 +432,7 @@ const { scopedUrl } = useOrganizationContext();
             </Card>
 
             <GeoCapture
+                @blocked="geoBlocked = $event"
                 v-model="form.geotag"
                 :errors="form.errors"
                 event="record"
@@ -439,7 +442,11 @@ const { scopedUrl } = useOrganizationContext();
                     Setelah disimpan, catatan limbah akan berstatus draf dan
                     dapat ditinjau.
                 </p>
-                <Button type="submit" :disabled="form.processing">
+                <Button
+                    type="submit"
+                    :disabled="geoBlocked || form.processing"
+                    class="min-h-11"
+                >
                     <Spinner v-if="form.processing" class="mr-2 h-4 w-4" />
                     <span v-if="form.processing">Menyimpan...</span>
                     <span v-else>Simpan catatan</span>

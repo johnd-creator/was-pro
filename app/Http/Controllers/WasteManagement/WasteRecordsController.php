@@ -263,13 +263,16 @@ class WasteRecordsController extends Controller
         }
 
         return Inertia::render('waste-management/records/Show', [
+            'activePlans' => $this->visibleBatchPlans($wasteRecord),
             'geoConfig' => app(\App\Services\GeoService::class)->config(), 'locations' => app(\App\Services\GeoService::class)->detail($wasteRecord, 'record'), 'activity' => fn () => app(\App\Services\ActivityHistory::class)->journey($wasteRecord),
             'wasteRecord' => $this->serializeWasteRecord($wasteRecord, true),
             'abilities' => [
+                'needs_location' => $wasteRecord->canBeSubmitted() && app(\App\Services\GeoService::class)->needsRecordLocation($wasteRecord),
                 'can_edit' => $wasteRecord->canBeEdited() && $this->canModifyRecord($wasteRecord),
-                'can_submit' => $wasteRecord->isDraft()
-                    && $wasteRecord->created_by === Auth::id()
-                    && (Auth::user()?->hasPermission('waste_records.submit') ?? false),
+                ...$this->reviewActions($wasteRecord),
+                'can_submit' => $wasteRecord->canBeSubmitted()
+                                    && $wasteRecord->created_by === Auth::id()
+                                    && (Auth::user()?->hasPermission('waste_records.submit') ?? false),
                 'can_return_to_draft' => $wasteRecord->isRejected()
                     && $wasteRecord->created_by === Auth::id()
                     && (Auth::user()?->hasPermission('waste_records.submit') ?? false),
@@ -301,6 +304,8 @@ class WasteRecordsController extends Controller
             ->get();
 
         return Inertia::render('waste-management/records/Edit', [
+            'needsLocation' => $wasteRecord->isRejected() && app(\App\Services\GeoService::class)->needsRecordLocation($wasteRecord),
+            'canRevise' => $wasteRecord->isRejected() && $wasteRecord->created_by === Auth::id() && Auth::user()->hasPermission('waste_records.submit'),
             'wasteRecord' => $wasteRecord,
             'wasteTypes' => $wasteTypes,
             'wasteSources' => \App\Models\WasteSource::options(isset($wasteRecord) ? $wasteRecord->source_id : null),
@@ -312,8 +317,12 @@ class WasteRecordsController extends Controller
      */
     public function update(WasteRecordRequest $request, string $id): RedirectResponse
     {
-        // Manually resolve the model to handle multi-tenancy properly
-        $wasteRecord = WasteRecord::findOrFail($id);
+        return (new WasteRecord)->getConnection()->transaction(fn (): RedirectResponse => $this->updateLockedRecord($request, $id));
+    }
+
+    private function updateLockedRecord(WasteRecordRequest $request, string $id): RedirectResponse
+    {
+        $wasteRecord = WasteRecord::query()->lockForUpdate()->findOrFail($id);
 
         // Check if user can edit this record
         if (! $wasteRecord->canBeEdited()) {
@@ -326,6 +335,16 @@ class WasteRecordsController extends Controller
             abort(403, 'You do not have permission to edit this record.');
         }
 
+        $revision = $request->validated('revision_action');
+        if ($revision) {
+            abort_unless($wasteRecord->created_by === Auth::id() && Auth::user()->hasPermission('waste_records.submit'), 403);
+            if (! $wasteRecord->isRejected()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['revision_action' => 'Status berubah. Muat ulang catatan sebelum melanjutkan.']);
+            }
+            if ($revision === 'resubmit') {
+                app(\App\Services\GeoService::class)->requireRecord($wasteRecord);
+            }
+        }
         $approvedHauledQuantity = $wasteRecord->getApprovedHauledQuantity();
         if ((float) $request->validated('quantity') < $approvedHauledQuantity) {
             return Redirect::back()
@@ -343,8 +362,19 @@ class WasteRecordsController extends Controller
             'updated_by' => Auth::id(),
         ]);
 
+        if ($revision) {
+            $changed = $revision === 'resubmit' ? $wasteRecord->submitForApproval(Auth::id()) : $wasteRecord->returnToDraft();
+            if (! $changed) {
+                throw new \App\Exceptions\OperationalConflict('Status catatan berubah. Muat ulang catatan.');
+            }
+        }
+
         return Redirect::route('waste-management.records.show', $wasteRecord)
-            ->with('success', 'Waste record updated successfully.');
+            ->with('success', match ($revision) {
+                'resubmit' => 'Perbaikan diajukan untuk ditinjau.',
+                'draft' => 'Perbaikan disimpan sebagai draf.',
+                default => 'Catatan limbah diperbarui.',
+            });
     }
 
     /**
@@ -375,6 +405,12 @@ class WasteRecordsController extends Controller
     /**
      * Display pending approval records.
      */
+    private function reviewActions(WasteRecord $record): array
+    {
+        return ['can_approve' => $record->canBeApproved() && $this->canApproveRecords() && app(\App\Services\ApprovalSeparation::class)->canApprove(Auth::user(), $record),
+            'can_reject' => $record->canBeRejected() && $this->canRejectRecords()];
+    }
+
     public function pendingApproval(): Response
     {
         if (! $this->canApproveRecords() && ! $this->canRejectRecords()) {
@@ -387,7 +423,7 @@ class WasteRecordsController extends Controller
             ->get();
 
         return Inertia::render('waste-management/records/PendingApproval', [
-            'wasteRecords' => $wasteRecords,
+            'wasteRecords' => $wasteRecords->map(fn (WasteRecord $record): array => [...$record->toArray(), ...$this->reviewActions($record)]),
         ]);
     }
 
@@ -619,6 +655,23 @@ class WasteRecordsController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function visibleBatchPlans(WasteRecord $record): array
+    {
+        $access = $this->haulingActions();
+        if (! $access['plan'] || ! $record->isApproved()) {
+            return [];
+        }
+        $user = Auth::user();
+        $all = $user->hasPermission('waste_hauling.view_all');
+        $reviewer = $user->hasPermission('waste_hauling.approve') || $user->hasPermission('waste_hauling.reject');
+        $shared = app(\App\Services\HaulingPlans::class)->operatorPlans()->select('id');
+
+        return \App\Models\WasteHaulingPlan::query()->where('waste_record_id', $record->id)->whereIn('status', ['pending_approval', 'approved'])
+            ->when(! $all && ! $reviewer, fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $shared)))
+            ->withSum(['haulings as committed' => fn ($q) => $q->whereIn('status', ['approved', 'pending_approval'])], 'quantity')
+            ->orderBy('planned_date')->get()->map(fn ($plan) => ['id' => $plan->id, 'day' => $plan->planned_date->toDateString(), 'remaining' => round((float) $plan->quantity - (float) $plan->committed, 2), 'waiting' => $plan->status === 'pending_approval' || $plan->schedule_decision === 'pending'])->filter(fn ($plan) => $plan['remaining'] > 0)->values()->all();
+    }
+
     private function haulingActions(): array
     {
         $user = Auth::user();
@@ -630,7 +683,7 @@ class WasteRecordsController extends Controller
         if (app(\App\Services\HaulingPlans::class)->enabled()) {
             foreach (['waste_hauling.view_all', 'waste_hauling.view_own', 'waste_hauling.approve', 'waste_hauling.reject'] as $permission) {
                 if ($user->hasPermission($permission)) {
-                    return [...$actions, 'plan' => true];
+                    return [...$actions, 'plan' => true, 'can_plan' => $user->hasPermission('waste_hauling.submit'), 'all' => $user->hasPermission('waste_hauling.view_all')];
                 }
             }
 
@@ -653,6 +706,7 @@ class WasteRecordsController extends Controller
             'unit' => $record->unit,
             'source' => $record->source,
             'source_id' => $record->source_id,
+            'can_plan' => ($haulingActions['can_plan'] ?? false) && (($haulingActions['all'] ?? false) || $record->created_by === Auth::id()),
             'hauling_action' => $haulingActions['plan'] ? 'plan' : ($haulingActions['actual'] && ($haulingActions['all'] || $record->created_by === Auth::id()) ? 'actual' : null),
             'source_name' => $record->source_name,
             'description' => $record->description,

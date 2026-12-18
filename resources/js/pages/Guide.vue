@@ -13,7 +13,6 @@ import { computed, ref } from 'vue';
 import { index as fabaMastersIndex } from '@/actions/App/Http/Controllers/WasteManagement/MasterData/FabaMastersController';
 import { index as auditIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalAuditController';
 import { index as inboxIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalInboxController';
-import { index as plansIndex } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingPlansController';
 import GuideScreenshot from '@/components/GuideScreenshot.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +31,7 @@ import { guide } from '@/routes';
 import admin from '@/routes/admin';
 import { edit as profile } from '@/routes/profile';
 import waste from '@/routes/waste-management';
+import { index as plansIndex } from '@/routes/waste-management/hauling-plans';
 
 interface Props {
     guideRole: { slug: string | null; name: string };

@@ -34,6 +34,7 @@ interface DashboardTaskItem {
 type TabType = 'waste' | 'faba' | 'hauling_attention';
 
 interface Props {
+    section?: 'b3' | 'faba';
     wasteTasks: DashboardTaskItem[];
     fabaTasks: DashboardTaskItem[];
     haulingAttentionTasks: DashboardTaskItem[];
@@ -100,7 +101,14 @@ const tabs = computed(() => {
                 : 'Buka pengangkutan',
         },
     ] as const;
-    return queues.filter((queue) => queue.visible);
+    return queues.filter(
+        (queue) =>
+            queue.visible &&
+            (!props.section ||
+                (props.section === 'faba'
+                    ? queue.value === 'faba'
+                    : queue.value !== 'faba')),
+    );
 });
 const selected = ref<TabType>();
 const current = computed(

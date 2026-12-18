@@ -3,25 +3,26 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { activityTime, eventTitle } from '@/lib/activity';
 import type { Activity } from '@/lib/activity';
+import { locationEvidence } from '@/lib/geo';
+import type { GeoPoint } from '@/lib/geo';
 defineProps<{ journey?: boolean }>();
 const modules: Record<string, string> = {
     waste_records: 'Catatan',
     waste_hauling_plans: 'Rencana',
     waste_haulings: 'Pengangkutan',
 };
-import type { GeoPoint } from '@/lib/geo';
 const page = usePage();
-function evidence(reference?: string) {
-    return (
-        page.props.locations as { tags: GeoPoint[] } | undefined
-    )?.tags.find((t) => t.reference_id === reference && t.latitude != null);
-}
-const events = computed(
-    () =>
-        page.props.activity as
-            | (Activity & { module?: string; reference_id?: string })[]
-            | undefined,
-);
+type JourneyEvent = Activity & { module?: string; reference_id?: string };
+const events = computed(() => {
+    const findEvidence = locationEvidence(
+        (page.props.locations as { tags?: GeoPoint[] } | undefined)?.tags ?? [],
+    );
+    const activity = page.props.activity as JourneyEvent[] | undefined;
+    return activity?.map((event) => ({
+        ...event,
+        evidence: findEvidence(event),
+    }));
+});
 function note(event: Activity) {
     const a = event.after;
     if (a?.schedule_decision !== event.before?.schedule_decision)
@@ -82,12 +83,26 @@ function note(event: Activity) {
                 >
                     {{ note(event) }}
                 </p>
-                <a
-                    v-if="journey && evidence(event.reference_id)"
-                    class="text-xs text-teal-700 underline dark:text-teal-400"
-                    :href="'#lokasi-' + evidence(event.reference_id)?.id"
-                    >Lihat lokasi terkait</a
+                <div
+                    v-if="event.evidence"
+                    class="flex flex-wrap items-center gap-x-2"
                 >
+                    <template v-if="event.evidence.id != null">
+                        <a
+                            class="inline-flex min-h-11 items-center font-medium text-teal-700 underline underline-offset-4 dark:text-teal-400"
+                            :href="'#lokasi-' + event.evidence.id"
+                            >{{ event.evidence.label }}</a
+                        >
+                        <span
+                            v-if="event.evidence.later"
+                            class="text-xs text-muted-foreground"
+                            >Ditambahkan setelah kejadian</span
+                        >
+                    </template>
+                    <span v-else class="mt-1 text-xs text-muted-foreground"
+                        >Akses bukti lokasi terbatas</span
+                    >
+                </div>
             </li>
         </ol>
         <p v-if="!journey && events.length === 50" class="mt-4 text-sm">

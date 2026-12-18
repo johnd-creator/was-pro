@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { batchState } from '@/lib/batch-journey';
+import BatchJourney from './BatchJourney.vue';
 interface Props {
     compact?: boolean;
     record: {
@@ -15,6 +17,7 @@ interface Props {
 }
 const props = defineProps<Props>();
 const cents = (value = 0) => Math.round(Number(value) * 100);
+const state = computed(() => batchState(props.record));
 const total = computed(() => cents(props.record.quantity));
 const approved = computed(() => cents(props.record.approved_hauled_quantity));
 const split = computed(() => {
@@ -31,7 +34,7 @@ const split = computed(() => {
             value: pending,
             color: 'bg-amber-500',
         },
-        { label: 'Dalam rencana', value: plan, color: 'bg-sky-500' },
+        { label: 'Sisa rencana', value: plan, color: 'bg-sky-500' },
         {
             label: 'Belum dialokasikan',
             value: total.value - approved.value - pending - plan,
@@ -41,6 +44,7 @@ const split = computed(() => {
 });
 const invalid = computed(
     () =>
+        state.value.stage === 'invalid' ||
         total.value <= 0 ||
         split.value.some((i) => !Number.isFinite(i.value) || i.value < 0),
 );
@@ -145,7 +149,7 @@ const format = (n: number) => n.toLocaleString('id-ID');
                     {{
                         percent === 100
                             ? 'Pengangkutan selesai'
-                            : 'Sisa di lokasi ' +
+                            : 'Saldo tercatat ' +
                               format((total - approved) / 100) +
                               ' ' +
                               record.unit
@@ -158,8 +162,18 @@ const format = (n: number) => n.toLocaleString('id-ID');
                         }}</span
                     >
                 </p>
+                <p
+                    v-if="!compact && percent < 100"
+                    class="mt-1 font-semibold text-teal-800 dark:text-teal-300"
+                >
+                    Bisa direncanakan {{ format(state.free) }} {{ record.unit }}
+                </p>
             </div>
         </div>
+        <BatchJourney
+            v-if="!compact && state.stage !== 'invalid'"
+            :record="record"
+        />
         <span
             v-if="record.has_simulated_hauling"
             class="text-amber-700 dark:text-amber-300"

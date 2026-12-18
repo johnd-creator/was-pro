@@ -224,7 +224,16 @@ function mountPicker(records, query = '') {
         .outputText.replace(/^import[\s\S]*?from ['"][^'"]+['"];\s*/gm, '')
         .replace(/export \{\};?/g, '');
     const submissions = [];
+    const confirmations = [];
+    let accept = false;
     const dependencies = {
+        window: {
+            confirm(message) {
+                confirmations.push(message);
+                return accept;
+            },
+        },
+
         onMounted: (run) => run(),
         defineProps: () => ({ records, plans: [], plansEnabled: true }),
         usePage: () => ({ url: '/hauling-plans' + query, props: {} }),
@@ -262,11 +271,54 @@ function mountPicker(records, query = '') {
         new Function(
             ...Object.keys(dependencies),
             compiled +
-                ';return { form, startDate, endDate, selectedWasteTypeId, filteredRecords, selectedItems, canSubmit, submit, toggleRecord };',
+                ';return { form, startDate, endDate, selectedWasteTypeId, filteredRecords, selectedItems, canSubmit, submit, toggleRecord, guardTypeChange, pendingStart, pendingEnd, applyDateRange, review, reviewing };',
         )(...Object.values(dependencies)),
     );
-    return { ...state, submissions, stop: () => scope.stop() };
+    return {
+        ...state,
+        submissions,
+        confirmations,
+        allowChange: () => {
+            accept = true;
+        },
+        stop: () => scope.stop(),
+    };
 }
+
+test('changing waste type asks before removing quantities and review does not submit', () => {
+    const picker = mountPicker(
+        [
+            {
+                id: 'one',
+                waste_type_id: 'a',
+                available_quantity: 4,
+                unit: 'kg',
+                waste_type: null,
+            },
+        ],
+        '?waste_record=one',
+    );
+    try {
+        picker.form.items[0].quantity = 2;
+        const event = new Event('click', { cancelable: true });
+        picker.guardTypeChange(event, 'b');
+        assert.equal(event.defaultPrevented, true);
+        assert.equal(picker.form.items[0].quantity, 2);
+        picker.review(true);
+        assert.equal(picker.reviewing.value, true);
+        assert.equal(picker.submissions.length, 0);
+        picker.review(false);
+        assert.equal(picker.form.items[0].quantity, 2);
+        picker.allowChange();
+        const next = new Event('click', { cancelable: true });
+        picker.guardTypeChange(next, 'b');
+        assert.equal(next.defaultPrevented, false);
+        picker.selectedWasteTypeId.value = 'b';
+        assert.deepEqual(picker.form.items, []);
+    } finally {
+        picker.stop();
+    }
+});
 
 test('multi picker preserves deep links, explicit quantities and clears stale selections on type change', () => {
     const records = [
@@ -509,7 +561,7 @@ test('date range filters inclusively and permits open bounds without mixing unre
     );
 });
 
-test('changing entry date range clears all selected batches and their quantities', async () => {
+test('range changes keep matching batches, confirm losses and allow cancellation without changing quantities', async () => {
     const records = [
         {
             id: 'one',
@@ -530,15 +582,43 @@ test('changing entry date range clears all selected batches and their quantities
     try {
         picker.form.items[0].quantity = 5;
         picker.toggleRecord('two');
-        picker.startDate.value = '2026-03-01';
-        await nextTick();
-        assert.equal(picker.selectedWasteTypeId.value, '');
-        assert.deepEqual(picker.form.items, []);
+        picker.form.items[1].quantity = 3;
+        picker.pendingStart.value = '2026-02-05';
         assert.equal(picker.canSubmit.value, false);
-        picker.selectedWasteTypeId.value = 'a';
+        picker.applyDateRange();
+        assert.deepEqual(
+            picker.form.items.map((item) => item.quantity),
+            [5, 3],
+        );
+        assert.equal(picker.confirmations.length, 0);
+        picker.pendingStart.value = '2026-03-01';
+        picker.applyDateRange();
+        await nextTick();
+        assert.equal(picker.confirmations.length, 1);
+        assert.equal(picker.startDate.value, '2026-02-05');
+        assert.equal(picker.pendingStart.value, '2026-02-05');
+        assert.deepEqual(
+            picker.form.items.map((item) => item.quantity),
+            [5, 3],
+        );
+        picker.allowChange();
+        picker.pendingStart.value = '2026-03-01';
+        picker.applyDateRange();
+        assert.equal(picker.selectedWasteTypeId.value, 'a');
         assert.deepEqual(picker.filteredRecords.value, [records[1]]);
-        picker.toggleRecord('two');
-        assert.equal(picker.form.items[0].quantity, '');
+        assert.deepEqual(picker.form.items, [
+            { waste_record_id: 'two', quantity: 3 },
+        ]);
+        assert.equal(picker.canSubmit.value, true);
+        picker.pendingEnd.value = '2025-12-01';
+        picker.applyDateRange();
+        assert.equal(picker.endDate.value, '');
+        assert.equal(picker.canSubmit.value, false);
+        picker.pendingEnd.value = '2026-03-01';
+        picker.pendingStart.value = '2026-01-01';
+        picker.applyDateRange();
+        picker.toggleRecord('one');
+        assert.equal(picker.form.items[1].quantity, '');
     } finally {
         picker.stop();
     }
