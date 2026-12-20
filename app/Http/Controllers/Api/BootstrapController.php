@@ -69,9 +69,56 @@ class BootstrapController extends ApiController
             ],
         ];
 
+        $data['plans_enabled'] = app(\App\Services\HaulingPlans::class)->enabled();
+        if ($request->boolean('with_alerts')) {
+            $alerts = app(\App\Services\OperationalAlerts::class)->summary($user, $user->organization, null);
+            $data['alerts'] = collect($alerts['alerts'])->map(fn ($alert) => \Illuminate\Support\Arr::only($alert, ['id', 'title', 'description', 'tone', 'count']))->values();
+            $data['attention'] = $alerts['summary'];
+            $data['trends'] = $this->mobileTrends($user, $fabaYearlyRecap['months']);
+        }
+
         return $this->success($data, meta: [
             'server_time' => now()->toIso8601String(),
         ]);
+    }
+
+    private function mobileTrends(\App\Models\User $user, iterable $months): array
+    {
+        $today = now()->toImmutable();
+        $series = [];
+        if ($user->hasPermission('faba_dashboard.view')) {
+            $series[] = ['name' => 'FABA', 'unit' => 'ton', 'rows' => collect($months)
+                ->filter(fn ($row) => $row['month'] <= $today->month)
+                ->map(fn ($row) => ['month' => sprintf('%04d-%02d', $today->year, $row['month']),
+                    'incoming' => $row['total_production'], 'outgoing' => $row['total_utilization']])->values()];
+        }
+        if (! $user->hasPermission('waste_records.view_all') || ! $user->hasPermission('waste_hauling.view_all')) {
+            return $series;
+        }
+
+        $start = $today->startOfMonth()->subMonths(5);
+        $range = [$start->toDateString(), $today->toDateString()];
+        $flows = [];
+        foreach (['incoming' => [WasteRecord::query()->approved(), 'date'],
+            'outgoing' => [WasteHauling::query()->approved()->whereHas('wasteRecord', fn ($q) => $q->approved()->whereDate('date', '<=', $range[1])), 'hauling_date']] as $key => [$query, $column]) {
+            $rows = $query->whereBetween($column, $range)
+                ->selectRaw("unit, to_char($column, 'YYYY-MM') as period, sum(quantity) as amount")
+                ->groupBy('unit', 'period')->get();
+            foreach ($rows as $row) {
+                $flows[$row->unit][$row->period][$key] = (float) $row->amount;
+            }
+        }
+        ksort($flows);
+        foreach ($flows as $unit => $values) {
+            $rows = [];
+            for ($offset = 0; $offset < 6; $offset++) {
+                $period = $start->addMonths($offset)->format('Y-m');
+                $rows[] = ['month' => $period, 'incoming' => $values[$period]['incoming'] ?? 0, 'outgoing' => $values[$period]['outgoing'] ?? 0];
+            }
+            $series[] = ['name' => 'B3', 'unit' => (string) $unit, 'rows' => $rows];
+        }
+
+        return $series;
     }
 
     public function lookups(): JsonResponse

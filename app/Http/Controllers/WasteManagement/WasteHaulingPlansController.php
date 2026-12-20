@@ -13,6 +13,7 @@ use App\Models\WasteRecord;
 use App\Services\ApprovalSeparation;
 use App\Services\HaulingPlans;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -20,6 +21,15 @@ use Inertia\Response;
 
 class WasteHaulingPlansController extends Controller
 {
+    private function outcome(bool $success, string $message): RedirectResponse|JsonResponse
+    {
+        if (request()->is('api/*')) {
+            return response()->json(['success' => $success, 'message' => $message, 'data' => null, 'meta' => (object) [], ...($success ? [] : ['error_code' => 'CONFLICT', 'errors' => (object) []])], $success ? 200 : 409);
+        }
+
+        return back()->with($success ? 'success' : 'error', $message);
+    }
+
     private function enabled(): void
     {
         abort_unless(app(HaulingPlans::class)->enabled(), 404);
@@ -35,14 +45,30 @@ class WasteHaulingPlansController extends Controller
         return auth()->user()->hasPermission('waste_hauling.approve') || auth()->user()->hasPermission('waste_hauling.reject');
     }
 
-    public function index(): Response
+    public function index(\App\Http\Requests\WasteManagement\MobilePlanCalendarRequest $request): Response|JsonResponse
     {
         $this->enabled();
         $service = app(HaulingPlans::class);
         $can = $this->planPermissionCheck();
         $viewAll = $can('view_all');
         $plans = WasteHaulingPlan::query()->with(['wasteRecord', 'createdBy', 'approvedByUser', 'closedByUser', 'haulings'])
-            ->when(! $viewAll && ! $can('approve') && ! $can('reject'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', auth()->id())->orWhereIn('id', $service->operatorPlans()->select('id'))))->latest()->get();
+            ->when(! $viewAll && ! $can('approve') && ! $can('reject'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', auth()->id())->orWhereIn('id', $service->operatorPlans()->select('id'))))->latest()->orderByDesc('id');
+        if ($request->filled('from')) {
+            $plans->whereDate('planned_date', '>=', $request->validated('from'));
+        }
+        if ($request->filled('to')) {
+            $plans->whereDate('planned_date', '<=', $request->validated('to'));
+        }
+        if ($request->filled('status')) {
+            $plans->where('status', $request->validated('status'));
+        }
+        if (request()->is('api/*')) {
+            $page = $plans->paginate(30);
+
+            return response()->json(['success' => true, 'message' => null, 'data' => $page->getCollection()->map(fn ($plan) => $this->serialize($plan)),
+                'meta' => ['pagination' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'per_page' => $page->perPage()]]]);
+        }
+        $plans = $plans->get();
         $operatorIds = $viewAll || $plans->isEmpty()
             ? []
             : $service->operatorPlans()->pluck('id')->flip()->all();
@@ -62,7 +88,7 @@ class WasteHaulingPlansController extends Controller
         ]);
     }
 
-    public function store(WasteHaulingPlanRequest $request): RedirectResponse
+    public function store(WasteHaulingPlanRequest $request): RedirectResponse|JsonResponse
     {
         $this->enabled();
         $data = $request->validated();
@@ -104,28 +130,48 @@ class WasteHaulingPlansController extends Controller
             }
         }
 
+        if ($request->is('api/*')) {
+            return response()->json(['success' => true, 'message' => null, 'meta' => (object) [], 'data' => collect($plans)->map->only(['id', 'status'])], 201);
+        }
+
         return count($plans) === 1
             ? redirect()->route('waste-management.hauling-plans.show', $plans[0])->with('success', 'Rencana diajukan. Saldo limbah belum berkurang.')
             : redirect()->route('waste-management.hauling-plans.index')->with('success', count($plans).' rencana diajukan. Persetujuan dan realisasi tetap per batch. Saldo limbah belum berkurang.');
     }
 
-    public function show(string $wasteHaulingPlan): Response
+    public function show(string $wasteHaulingPlan): Response|JsonResponse
     {
         $this->enabled();
         $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
         abort_unless($this->all() || $this->reviewer() || $plan->created_by === auth()->id() || app(HaulingPlans::class)->canOperatePlan($plan->id), 403);
+
+        if (request()->is('api/*')) {
+            $data = $this->serialize($plan);
+            $data['reschedule_reason'] = $plan->reschedule_reason;
+            $data['schedule_note'] = $plan->schedule_note;
+            $scheduling = \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date')
+                && $plan->status === 'approved' && $data['pending_actual_quantity'] == 0 && $data['remaining_plan_quantity'] > 0;
+            $pending = $plan->schedule_decision === 'pending';
+            $data['abilities']['can_request_schedule'] = $scheduling && ! $pending && auth()->id() === $plan->created_by && auth()->user()->hasPermission('waste_hauling.submit');
+            foreach (['approve', 'reject'] as $decision) {
+                $data['abilities']['can_'.$decision.'_schedule'] = $scheduling && $pending && auth()->user()->hasPermission('waste_hauling.'.$decision) && app(ApprovalSeparation::class)->canApprove(auth()->user(), $plan);
+            }
+            $data['schedule_request_id'] = $plan->schedule_request_id;
+
+            return response()->json(['success' => true, 'message' => null, 'meta' => (object) [], 'data' => $data]);
+        }
 
         return Inertia::render('waste-management/hauling-plans/Show', ['activity' => fn () => app(\App\Services\ActivityHistory::class)->operational('waste_hauling_plans', $wasteHaulingPlan), 'scheduleEnabled' => \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date'),
             'scheduleInfo' => $plan->only(['schedule_request_id', 'reschedule_reason', 'schedule_note']),
             'plan' => $this->serialize($plan), 'record' => $this->record($plan->wasteRecord)]);
     }
 
-    public function schedule(\App\Http\Requests\WasteManagement\HaulingScheduleRequest $request, string $wasteHaulingPlan): RedirectResponse
+    public function schedule(\App\Http\Requests\WasteManagement\HaulingScheduleRequest $request, string $wasteHaulingPlan): RedirectResponse|JsonResponse
     {
         $this->enabled();
         abort_unless(\Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date'), 404);
 
-        return app(\App\Services\OperationalTransactionService::class)->run(function () use ($request, $wasteHaulingPlan): RedirectResponse {
+        return app(\App\Services\OperationalTransactionService::class)->run(function () use ($request, $wasteHaulingPlan): RedirectResponse|JsonResponse {
             $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
             $user = $request->user();
             $decision = $request->validated('decision');
@@ -157,41 +203,41 @@ class WasteHaulingPlansController extends Controller
             }
             $plan->save();
 
-            return back()->with('success', $isRequest ? 'Perubahan jadwal diajukan.' : 'Keputusan jadwal tersimpan.');
+            return $this->outcome(true, $isRequest ? 'Perubahan jadwal diajukan.' : 'Keputusan jadwal tersimpan.');
         });
     }
 
-    public function approve(ApproveWasteHaulingRequest $request, string $wasteHaulingPlan): RedirectResponse
+    public function approve(ApproveWasteHaulingRequest $request, string $wasteHaulingPlan): RedirectResponse|JsonResponse
     {
         $this->enabled();
         $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
         if (! $plan->approve(auth()->id(), $request->validated('approval_notes'))) {
-            return back()->with('error', 'Status rencana telah berubah.');
+            return $this->outcome(false, 'Status rencana telah berubah.');
         }
 
-        return back()->with('success', 'Rencana disetujui. Catat realisasi setelah limbah benar-benar keluar.');
+        return $this->outcome(true, 'Rencana disetujui. Catat realisasi setelah limbah benar-benar keluar.');
     }
 
-    public function reject(RejectWasteHaulingRequest $request, string $wasteHaulingPlan): RedirectResponse
+    public function reject(RejectWasteHaulingRequest $request, string $wasteHaulingPlan): RedirectResponse|JsonResponse
     {
         $this->enabled();
         $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
         if (! $plan->reject(auth()->id(), $request->validated('rejection_reason'))) {
-            return back()->with('error', 'Status rencana telah berubah.');
+            return $this->outcome(false, 'Status rencana telah berubah.');
         }
 
-        return back()->with('success', 'Rencana ditolak; alokasi dilepas.');
+        return $this->outcome(true, 'Rencana ditolak; alokasi dilepas.');
     }
 
-    public function close(CloseWasteHaulingPlanRequest $request, string $wasteHaulingPlan): RedirectResponse
+    public function close(CloseWasteHaulingPlanRequest $request, string $wasteHaulingPlan): RedirectResponse|JsonResponse
     {
         $this->enabled();
         $plan = WasteHaulingPlan::query()->findOrFail($wasteHaulingPlan);
         if (! $plan->close(auth()->id(), $request->validated('closure_reason'))) {
-            return back()->with('error', 'Hanya sisa rencana disetujui yang dapat ditutup.');
+            return $this->outcome(false, 'Hanya sisa rencana disetujui yang dapat ditutup.');
         }
 
-        return back()->with('success', 'Sisa rencana ditutup. Realisasi sebelumnya tetap tercatat.');
+        return $this->outcome(true, 'Sisa rencana ditutup. Realisasi sebelumnya tetap tercatat.');
     }
 
     public function record(WasteRecord $record, ?float $availableQuantity = null): array

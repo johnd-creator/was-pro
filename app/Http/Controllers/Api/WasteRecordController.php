@@ -33,6 +33,15 @@ class WasteRecordController extends ApiController
             $query->byUser($user->id);
         }
 
+        $attention = $request->query('attention');
+        if (in_array($attention, ['expired', 'expiring_soon'], true)) {
+            $snapshot = app(\App\Services\OperationalAlerts::class)->snapshot();
+            $query->approved()->where('date', '<=', $snapshot->toDateString())
+                ->where('expiry_date', '<=', $snapshot->addDays(7)->toDateString())
+                ->where('expiry_date', $attention === 'expired' ? '<' : '>=', $snapshot->toDateString())
+                ->whereRaw("quantity > (select coalesce(sum(alert_haulings.quantity), 0) from waste_haulings alert_haulings where alert_haulings.waste_record_id = waste_records.id and alert_haulings.deleted_at is null and alert_haulings.status = 'approved' and alert_haulings.hauling_date <= ?)", [$snapshot->toDateString()]);
+        }
+
         if ($status !== '') {
             $query->where('status', $status);
         }
@@ -105,7 +114,7 @@ class WasteRecordController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat waste record ini.', 'FORBIDDEN', status: 403);
         }
 
-        return $this->success($this->serializeWasteRecord($record, $user) + ['locations' => app(\App\Services\GeoService::class)->detail($record, 'record')]);
+        return $this->success($this->serializeWasteRecord($record, $user) + ['activity' => app(\App\Services\ActivityHistory::class)->journey($record), 'plans_enabled' => app(\App\Services\HaulingPlans::class)->enabled(), 'locations' => app(\App\Services\GeoService::class)->detail($record, 'record')]);
     }
 
     public function update(WasteRecordRequest $request, string $wasteRecord): JsonResponse

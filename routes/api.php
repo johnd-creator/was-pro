@@ -20,6 +20,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['auth.api'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout'])->name('api.v1.auth.logout');
+
             Route::get('/me', [AuthController::class, 'me'])->name('api.v1.auth.me');
         });
     });
@@ -29,6 +30,17 @@ Route::prefix('v1')->group(function () {
         Route::get('/waste-records/export/csv', [\App\Http\Controllers\WasteManagement\WasteRecordsController::class, 'exportCsv'])->middleware('permission:waste_records.view_all|waste_records.view_own');
         Route::get('/faba/production/export/csv', [\App\Http\Controllers\WasteManagement\FabaProductionMovementsController::class, 'exportCsv'])->middleware('permission:faba_production.view');
         Route::get('/faba/utilization/export/csv', [\App\Http\Controllers\WasteManagement\FabaUtilizationMovementsController::class, 'exportCsv'])->middleware('permission:faba_utilization.view');
+        Route::prefix('hauling-plans')->name('api.v1.hauling-plans.')->group(function () {
+            $controller = \App\Http\Controllers\WasteManagement\WasteHaulingPlansController::class;
+            Route::get('/', [$controller, 'index'])->middleware('permission:waste_hauling.view_all|waste_hauling.view_own|waste_hauling.approve|waste_hauling.reject')->name('index');
+            Route::post('/', [$controller, 'store'])->middleware('permission:waste_hauling.submit')->name('store');
+            Route::get('/{wasteHaulingPlan}', [$controller, 'show'])->middleware('permission:waste_hauling.view_all|waste_hauling.view_own|waste_hauling.approve|waste_hauling.reject')->name('show');
+            Route::post('/{wasteHaulingPlan}/approve', [$controller, 'approve'])->middleware('permission:waste_hauling.approve')->name('approve');
+            Route::post('/{wasteHaulingPlan}/reject', [$controller, 'reject'])->middleware('permission:waste_hauling.reject')->name('reject');
+            Route::post('/{wasteHaulingPlan}/schedule', [$controller, 'schedule'])->middleware('permission:waste_hauling.submit|waste_hauling.approve|waste_hauling.reject')->name('schedule');
+            Route::post('/{wasteHaulingPlan}/close', [$controller, 'close'])->middleware('permission:waste_hauling.approve')->name('close');
+        });
+
         Route::get('/geo/config', [\App\Http\Controllers\WasteManagement\GeoController::class, 'config']);
         Route::post('/geo/{event}/{reference}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'apiStore']);
         Route::get('/geo/photo/{tag}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'apiPhoto'])->whereNumber('tag');
@@ -56,6 +68,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/master-data/vendors/{vendor}', [\App\Http\Controllers\Api\MobileVendorController::class, 'update']);
 
         Route::get('/me', [BootstrapController::class, 'me'])->name('api.v1.me');
+        Route::get('/mobile/operations', [\App\Http\Controllers\Api\MobileOperationsController::class, 'summary']);
+        Route::get('/mobile/plan-candidates', [\App\Http\Controllers\Api\MobileOperationsController::class, 'candidates']);
         Route::get('/dashboard', [BootstrapController::class, 'dashboard'])->name('api.v1.dashboard');
         Route::get('/lookups', [BootstrapController::class, 'lookups'])->name('api.v1.lookups');
 

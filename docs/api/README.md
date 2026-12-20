@@ -84,3 +84,16 @@ ditunda. Inventaris OpenAPI parsial tersedia; OpenAPI lengkap,
 verifikasi DTO per endpoint, runtime contract test,
 akses lampiran, serta keputusan freeze masih pekerjaan berikutnya. Tidak ada
 dukungan offline write yang diaktifkan atau dijanjikan.
+
+## Tambahan Android 18 Desember 2026
+
+[Kontrak operasional mobile](mobile-operations.openapi.json) melengkapi inventaris BE03 dengan rencana angkut, kebijakan lokasi, peringatan dan tren. Ini spesifikasi parsial untuk kode lokal. Verifikasi versi yang terpasang sebelum mengaktifkan klien.
+
+- GET dashboard dengan with_alerts=1 menyertakan peringatan dan tren. B3 dikelompokkan per satuan dan hanya tersedia dengan view_all catatan dan pengangkutan. FABA mengikuti faba_dashboard.view.
+- Detail catatan, realisasi, produksi dan pemanfaatan dapat mengembalikan locations. Pada catatan, activity mengikuti operational_audit.view. Foto dan koordinat membutuhkan akses bukti lengkap.
+- POST waste-records, waste-haulings, faba/production dan faba/utilization menerima geotag seperti POST geo/{event}/{reference}. Saat diwajibkan, lokasi catatan diperiksa saat submit. Kegiatan lainnya divalidasi saat pembuatan. Multipart memakai geotag[photo] tersendiri dari attachment.
+- Realisasi rencana mengirim waste_hauling_plan_id dan waste_record_id bersamaan. Perubahan jadwal memerlukan requested_date dan reason untuk request. Keputusan memerlukan schedule_request_id, serta reason saat reject.
+
+## Patch mobile 20 Desember 2026
+
+Kontrak lokal tambahan tersedia di [mobile-patch-20261220.openapi.json](mobile-patch-20261220.openapi.json). Mencakup operasi harian, kandidat batch, filter agenda dan pengajuan multi-batch. Patch v1.5.1 menyertakan kandidat dengan saldo bebas positif sebelum pagination, tanggal pencatatan, zona waktu operasional dan envelope respons rencana yang konsisten.

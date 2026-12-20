@@ -1049,6 +1049,78 @@ test('geotags protect private photos and reject access to another owners evidenc
     $this->put(route('waste-management.geo.save', $params), [])->assertForbidden();
 });
 
+test('mobile plan lifecycle uses token tenant permissions and separated decisions', function () {
+    $tokens = [];
+    foreach ([$this->creator, $this->supervisor] as $user) {
+        $token = (string) \Illuminate\Support\Str::uuid();
+        \App\Models\ApiToken::create(['user_id' => $user->id, 'name' => 'Mobile fixture', 'token' => hash('sha256', $token)]);
+        $tokens[] = $token;
+    }
+    $url = '/api/v1/hauling-plans';
+    $payload = ['waste_record_id' => $this->record->id, 'quantity' => '20', 'planned_date' => now()->addDays(3)->toDateString()];
+    $this->tenants->switchToPublic();
+    $id = $this->withToken($tokens[0])->postJson($url, $payload)->assertCreated()->json('data.0.id');
+    $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $id);
+    $this->getJson('/api/v1/dashboard?with_alerts=1')->assertOk()->assertJsonPath('data.plans_enabled', true)->assertJsonStructure(['data' => ['alerts', 'attention', 'trends' => [['name', 'unit', 'rows']]]]);
+    $this->getJson('/api/v1/waste-records/'.$this->record->id)->assertOk()->assertJsonStructure(['data' => ['activity', 'locations', 'available_quantity']]);
+    $detail = "$url/$id";
+    $this->getJson($detail)->assertOk()->assertJsonPath('data.abilities.can_approve', false);
+    $this->withToken($tokens[1])->postJson("$detail/approve")->assertOk();
+    $this->withToken($tokens[0])->postJson("$detail/schedule", ['decision' => 'request', 'requested_date' => now()->addDays(4)->toDateString(), 'reason' => 'Ubah jadwal'])->assertOk();
+    $requestId = $this->withToken($tokens[1])->getJson($detail)->assertOk()->assertJsonPath('data.abilities.can_approve_schedule', true)->json('data.schedule_request_id');
+    $this->postJson("$detail/schedule", ['decision' => 'approve', 'schedule_request_id' => $requestId])->assertOk();
+    $this->postJson("$detail/close", ['closure_reason' => 'Selesai'])->assertOk();
+});
+
+test('mobile plan limits operators to authorized approved pairs and rejects foreign tenants', function () {
+    $coordinator = planOperationalUser($this, 'coordinator');
+    $operator = planOperationalUser($this, 'operator');
+    $supervisor = planOperationalUser($this, 'supervisor');
+    $this->creator = $coordinator;
+    $this->actingAs($coordinator);
+    $plan = haulingPlan($this);
+    $token = (string) \Illuminate\Support\Str::uuid();
+    \App\Models\ApiToken::create(['user_id' => $operator->id, 'name' => 'Fixture', 'token' => hash('sha256', $token)]);
+    $url = '/api/v1/hauling-plans/'.$plan->id;
+    $body = ['waste_record_id' => $this->record->id, 'hauling_date' => app(HaulingPlans::class)->actualDateLimit(), 'quantity' => 30];
+    $this->tenants->switchToPublic();
+    $this->withToken($token)->getJson($url)->assertForbidden();
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    $this->actingAs($supervisor);
+    $plan->approve($supervisor->id);
+    $this->tenants->switchToPublic();
+    $this->getJson($url)->assertOk()->assertJsonPath('data.abilities.can_realize', true);
+    $this->getJson('/api/v1/waste-records?attention=expired')->assertOk();
+    $this->postJson($url.'/approve')->assertForbidden();
+    $this->postJson('/api/v1/waste-haulings', $body)->assertForbidden();
+    $this->postJson('/api/v1/waste-haulings', $body + ['waste_hauling_plan_id' => $plan->id])->assertCreated();
+    $other = Organization::factory()->create();
+    $this->tenants->createSchema($other->schema_name);
+    $this->tenants->runMigrationsForTenant($other->schema_name, 'database/migrations/tenant');
+    $this->tenants->switchToPublic();
+    $operator->update(['organization_id' => $other->id]);
+    $this->getJson($url)->assertNotFound();
+});
+
+test('mobile location enforces FABA creation and records receipt corrections', function () {
+    $settings = app(\App\Services\GeoService::class)->settings();
+    $settings['modes']['production'] = 'required';
+    \App\Models\GeoSetting::create(['actor_id' => $this->creator->id, 'settings' => $settings]);
+    $token = \Illuminate\Support\Str::random(40);
+    \App\Models\ApiToken::create(['user_id' => $this->creator->id, 'name' => 'Fixture', 'token' => hash('sha256', $token)]);
+    $point = ['method' => 'gps', 'accuracy' => 5, 'latitude' => -6, 'longitude' => 106, 'captured_at' => now()->toIso8601String()];
+    $this->tenants->switchToPublic();
+    $this->withToken($token)->getJson('/api/v1/geo/config')->assertJsonPath('data.modes.production', 'required');
+    $payload = ['transaction_date' => now()->toDateString(), 'material_type' => 'fly_ash', 'movement_type' => 'production', 'quantity' => 5];
+    $this->postJson('/api/v1/faba/production', $payload)->assertUnprocessable();
+    $id = $this->postJson('/api/v1/faba/production', $payload + ['geotag' => $point])->assertCreated()->json('data.id');
+    $this->getJson('/api/v1/faba/production/'.$id)->assertJsonPath('data.locations.tags.0.event', 'production');
+    $url = '/api/v1/geo/receipt/'.$this->record->id;
+    $this->postJson($url, ['geotag' => $point])->assertCreated();
+    $this->postJson($url, ['geotag' => $point])->assertUnprocessable();
+    $this->postJson($url, ['geotag' => $point + ['reason' => 'Koreksi penerimaan']])->assertCreated();
+});
+
 test('journey110 separates physical balance from unallocated stock and executable plan balance', function () {
     $plan = haulingPlan($this, '80.00');
     $this->actingAs($this->supervisor);

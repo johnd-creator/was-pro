@@ -1,0 +1,1101 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WASPRO Mobile • perubahan operasional",
+    "version": "2026.12.18",
+    "description": "Kontrak tambahan parsial untuk Android. Periksa izin tenant, status dan kemampuan objek sebelum menampilkan tindakan."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/hauling-plans": {
+      "get": {
+        "summary": "Rencana sesuai akses pengguna",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Plan"
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      },
+      "post": {
+        "summary": "Ajukan satu batch atau hingga 50 batch sejenis",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "planned_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "minimum": 0.01
+                      },
+                      "waste_record_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "notes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "planned_date",
+                      "quantity",
+                      "waste_record_id"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "planned_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "quantity": {
+                              "type": "number"
+                            },
+                            "waste_record_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "quantity",
+                            "waste_record_id"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 50
+                      },
+                      "notes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "items",
+                      "planned_date"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/hauling-plans/{wasteHaulingPlan}": {
+      "get": {
+        "summary": "Rincian rencana dan tindakan tersedia",
+        "parameters": [
+          {
+            "name": "wasteHaulingPlan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Plan"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/hauling-plans/{wasteHaulingPlan}/approve": {
+      "post": {
+        "summary": "Setujui rencana",
+        "parameters": [
+          {
+            "name": "wasteHaulingPlan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approval_notes": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/hauling-plans/{wasteHaulingPlan}/reject": {
+      "post": {
+        "summary": "Tolak rencana",
+        "parameters": [
+          {
+            "name": "wasteHaulingPlan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rejection_reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rejection_reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/hauling-plans/{wasteHaulingPlan}/close": {
+      "post": {
+        "summary": "Tutup sisa rencana",
+        "parameters": [
+          {
+            "name": "wasteHaulingPlan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "closure_reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "closure_reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/hauling-plans/{wasteHaulingPlan}/schedule": {
+      "post": {
+        "summary": "Usulkan tanggal atau putuskan permintaan berdasarkan schedule_request_id",
+        "parameters": [
+          {
+            "name": "wasteHaulingPlan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "request",
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "requested_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "schedule_request_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/geo/config": {
+      "get": {
+        "summary": "Kebijakan lokasi tenant",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accuracy": {
+                          "type": "number"
+                        },
+                        "exceptions": {
+                          "type": "boolean"
+                        },
+                        "modes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "off",
+                              "optional",
+                              "required"
+                            ]
+                          }
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/geo/{event}/{reference}": {
+      "post": {
+        "summary": "Tambahkan bukti. Koreksi dan kualitas selain good memerlukan alasan.",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "record",
+                "receipt",
+                "hauling",
+                "handover",
+                "production",
+                "utilization"
+              ]
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "geotag": {
+                    "$ref": "#/components/schemas/Geo"
+                  }
+                },
+                "required": [
+                  "geotag"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "geotag[method]": {
+                    "type": "string",
+                    "enum": [
+                      "gps",
+                      "manual",
+                      "exception"
+                    ]
+                  },
+                  "geotag[latitude]": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "geotag[longitude]": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "geotag[accuracy]": {
+                    "type": "number",
+                    "minimum": 0.01
+                  },
+                  "geotag[captured_at]": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "geotag[reason]": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "geotag[photo]": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "geotag[method]"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/geo/photo/{tag}": {
+      "get": {
+        "summary": "Foto privat sesuai hak akses",
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Ringkasan organisasi dengan peringatan opsional",
+        "parameters": [
+          {
+            "name": "with_alerts",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "plans_enabled": {
+                          "type": "boolean"
+                        },
+                        "alerts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "attention": {
+                          "type": "object"
+                        },
+                        "trends": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "month": {
+                                      "type": "string"
+                                    },
+                                    "incoming": {
+                                      "type": "number"
+                                    },
+                                    "outgoing": {
+                                      "type": "number"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    },
+    "/waste-records": {
+      "get": {
+        "summary": "Filter batas penyimpanan",
+        "parameters": [
+          {
+            "name": "attention",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "expired",
+                "expiring_soon"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Periksa status HTTP dan pesan validasi per kolom."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "waste_record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_number": {
+            "type": "string"
+          },
+          "planned_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "pending_actual_quantity": {
+            "type": "number"
+          },
+          "approved_actual_quantity": {
+            "type": "number"
+          },
+          "remaining_plan_quantity": {
+            "type": "number"
+          },
+          "abilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "schedule_request_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "actuals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "can_view": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Geo": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "manual",
+              "exception"
+            ]
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "accuracy": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "Locations": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "write": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "record",
+                "receipt",
+                "hauling",
+                "handover",
+                "production",
+                "utilization"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "event": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "receipt",
+                    "hauling",
+                    "handover",
+                    "production",
+                    "utilization"
+                  ]
+                },
+                "reference_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quality": {
+                  "type": "string"
+                },
+                "has_photo": {
+                  "type": "boolean"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "nullable": true
+      }
+    }
+  }
+}

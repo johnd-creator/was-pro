@@ -83,7 +83,11 @@ class WasteHaulingController extends ApiController
             return $this->error('Hanya limbah yang sudah disetujui yang dapat diajukan angkut.', 'CONFLICT', status: 409);
         }
 
-        if (! $this->canViewRecordForHauling($user, $record)) {
+        $planId = $request->validated('waste_hauling_plan_id');
+        if ($planId && (! $user->hasPermission('waste_hauling.submit') || ! $user->hasPermission('waste_hauling.create'))) {
+            return $this->error('Izin realisasi tidak lengkap.', 'FORBIDDEN', status: 403);
+        }
+        if (! $this->canViewRecordForHauling($user, $record) && ! app(\App\Services\HaulingPlans::class)->canOperatePlan($planId, $record->id)) {
             return $this->error('Anda tidak memiliki izin untuk mengajukan pengangkutan untuk limbah ini.', 'FORBIDDEN', status: 403);
         }
 
