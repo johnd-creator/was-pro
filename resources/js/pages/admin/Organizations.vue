@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import {
     Database,
     Building2,
@@ -49,6 +49,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
 interface OrganizationReadiness {
+    processes?: Record<string, string | null>;
     status: 'schema_not_ready' | 'empty' | 'incomplete_references' | 'ready';
     label: string;
     schema_exists: boolean;
@@ -73,6 +74,14 @@ interface Organization {
 
 type Props = {
     organizations: Organization[];
+    pagination?: {
+        active: number;
+        total: number;
+        page: number;
+        pages: number;
+        previous: string | null;
+        next: string | null;
+    };
 };
 
 const props = defineProps<Props>();
@@ -84,6 +93,7 @@ const flash = computed(
 );
 const activeOrganizationsCount = computed(
     () =>
+        props.pagination?.active ??
         props.organizations.filter((organization) => organization.is_active)
             .length,
 );
@@ -290,7 +300,10 @@ function executeDelete() {
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                             >
-                                                {{ organizations.length }}
+                                                {{
+                                                    pagination?.total ??
+                                                    organizations.length
+                                                }}
                                             </p>
                                         </div>
                                         <div
@@ -340,7 +353,10 @@ function executeDelete() {
                                             <p
                                                 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
                                             >
-                                                {{ organizations.length }}
+                                                {{
+                                                    pagination?.total ??
+                                                    organizations.length
+                                                }}
                                             </p>
                                         </div>
                                         <div
@@ -381,7 +397,8 @@ function executeDelete() {
                         <div
                             class="rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
                         >
-                            {{ organizations.length }} organisasi
+                            {{ pagination?.total ?? organizations.length }}
+                            organisasi
                         </div>
                     </div>
                     <Table>
@@ -509,6 +526,25 @@ function executeDelete() {
                                         >
                                             {{ org.readiness.label }}
                                         </span>
+                                        <details
+                                            v-if="org.readiness?.processes"
+                                            class="max-w-72 text-xs whitespace-normal"
+                                        >
+                                            <summary
+                                                class="cursor-pointer py-1"
+                                            >
+                                                Kesiapan proses
+                                            </summary>
+                                            <p
+                                                v-for="(issue, label) in org
+                                                    .readiness.processes"
+                                                :key="label"
+                                                class="mt-2"
+                                            >
+                                                <strong>{{ label }}</strong> ·
+                                                {{ issue ?? 'Siap' }}
+                                            </p>
+                                        </details>
                                     </div>
                                 </TableCell>
 
@@ -548,7 +584,24 @@ function executeDelete() {
                     </Table>
                 </section>
 
-                <!-- Summary row -->
+                <nav
+                    v-if="pagination && pagination.pages > 1"
+                    class="flex items-center justify-center gap-5 text-sm"
+                >
+                    <Link
+                        v-if="pagination.previous"
+                        class="py-3 underline"
+                        :href="pagination.previous"
+                        >Sebelumnya</Link
+                    >
+                    {{ pagination.page }} / {{ pagination.pages }}
+                    <Link
+                        v-if="pagination.next"
+                        class="py-3 underline"
+                        :href="pagination.next"
+                        >Berikutnya</Link
+                    >
+                </nav>
                 <p
                     v-if="props.organizations.length > 0"
                     class="text-xs text-muted-foreground"

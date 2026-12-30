@@ -1121,6 +1121,23 @@ function submit(): void {
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     {{ plan.planned_date }}
+                                    <span
+                                        v-if="plan.claim"
+                                        class="block text-xs"
+                                        >Petugas ·
+                                        {{
+                                            plan.claim.owner ?? 'Tidak tersedia'
+                                        }}</span
+                                    >
+                                    <span
+                                        v-else-if="
+                                            plan.claim_required &&
+                                            plan.status === 'approved' &&
+                                            plan.remaining_plan_quantity > 0
+                                        "
+                                        class="block text-xs"
+                                        >Belum diambil</span
+                                    >
                                 </td>
                                 <td
                                     class="px-4 py-3 text-right whitespace-nowrap tabular-nums"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import {
     Building2,
     CalendarClock,
@@ -84,6 +84,9 @@ const form = useForm({
     note: props.entry.note ?? '',
 });
 
+const queuePage = new URL(usePage().url, 'https://localhost').searchParams.get(
+    'queue_page',
+);
 function submit(): void {
     form.transform((data) => ({
         ...data,
@@ -100,7 +103,10 @@ function submit(): void {
         purpose_id: data.purpose_id === NO_PURPOSE ? null : data.purpose_id,
     })).put(
         scopedUrl(
-            wasteManagementRoutes.faba.utilization.update(props.entry.id).url,
+            wasteManagementRoutes.faba.utilization.update(
+                props.entry.id,
+                queuePage ? { query: { queue_page: queuePage } } : undefined,
+            ).url,
         ),
     );
 }

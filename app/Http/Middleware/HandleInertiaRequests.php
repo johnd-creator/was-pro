@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,6 +21,15 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        $user = $request->user();
+        Inertia::encryptHistory($user !== null);
+        if ($request->hasSession() && $request->isMethod('GET')) {
+            $identity = $user ? $user->id.'|'.$user->organization_id : 'guest';
+            if ($request->session()->get('inertia.identity') !== $identity) {
+                Inertia::clearHistory();
+                $request->session()->put('inertia.identity', $identity);
+            }
+        }
         $response = parent::handle($request, $next);
         if ($request->routeIs('waste-management.records.index')) {
             $response->setVary('X-Waspro-Records-Contract', false);

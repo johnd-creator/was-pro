@@ -89,6 +89,7 @@ test('feature toggle does not release commitments and old schema is compatible',
     config(['hauling-plans.enabled' => false]);
     $this->get(planRoute($this, 'index'))->assertNotFound();
     $this->tenants->switchToSchema($this->organization->schema_name);
+    (require database_path('migrations/tenant/2026_12_30_072458_create_hauling_plan_claims_table.php'))->down();
     $migration = require database_path('migrations/tenant/2026_11_11_100000_create_waste_hauling_plans.php');
     $migration->down();
     expect(app(HaulingPlans::class)->installed())->toBeFalse();
@@ -254,6 +255,7 @@ test('new actual date must be within incoming and explicit server reference date
 });
 
 test('missing plan schema remains unavailable even with feature enabled', function () {
+    (require database_path('migrations/tenant/2026_12_30_072458_create_hauling_plan_claims_table.php'))->down();
     $migration = require database_path('migrations/tenant/2026_11_11_100000_create_waste_hauling_plans.php');
     $migration->down();
     expect(app(HaulingPlans::class)->enabled())->toBeFalse();
@@ -277,7 +279,7 @@ test('historical balance counts actual approved date not the later planned date'
     expect($before['totals'][0]['outgoing'])->toBe(0.0)->and($current['totals'][0]['outgoing'])->toBe(30.0);
 });
 
-function runPlanWorkers(array $requests): array
+function runPlanWorkers(array $requests, bool $handover = false): array
 {
     $directory = storage_path('framework/testing/race-'.\Illuminate\Support\Str::uuid());
     mkdir($directory, 0777, true);
@@ -286,7 +288,7 @@ function runPlanWorkers(array $requests): array
         foreach ($requests as $index => $request) {
             $input = array_merge($request, ['ready' => $directory.'/ready-'.$index, 'go' => $directory.'/go']);
             file_put_contents($directory.'/input-'.$index.'.json', json_encode($input, JSON_THROW_ON_ERROR));
-            $worker = new \Symfony\Component\Process\Process([PHP_BINARY, base_path('tests/Fixtures/operational-worker.php'), $directory.'/input-'.$index.'.json'], base_path(), ['WASTE_HAULING_PLANS_ENABLED' => 'true'], timeout: 35);
+            $worker = new \Symfony\Component\Process\Process([PHP_BINARY, base_path('tests/Fixtures/operational-worker.php'), $directory.'/input-'.$index.'.json'], base_path(), ['WASTE_HAULING_PLANS_ENABLED' => 'true', 'WASTE_PLAN_HANDOVER_ENABLED' => $handover ? 'true' : 'false'], timeout: 35);
             $worker->start();
             $workers[] = $worker;
         }
@@ -417,6 +419,7 @@ test('plan rollback takes the normal writer transaction lock before checking emp
     \Illuminate\Support\Facades\DB::listen(function (\Illuminate\Database\Events\QueryExecuted $event) use (&$queries): void {
         $queries[] = ['sql' => strtolower($event->sql), 'level' => $event->connection->transactionLevel()];
     });
+    (require database_path('migrations/tenant/2026_12_30_072458_create_hauling_plan_claims_table.php'))->down();
     $migration = require database_path('migrations/tenant/2026_11_11_100000_create_waste_hauling_plans.php');
     $migration->down();
     $lock = collect($queries)->search(fn ($query) => str_contains($query['sql'], 'pg_advisory_xact_lock') && str_contains($query['sql'], ':operations'));
@@ -1218,4 +1221,22 @@ test('field150 only shows due and unfulfilled work and approved stock', function
     expect($analysis->dailyPlans($this->supervisor)[0]['late'])->toBeTrue();
     $data = $analysis->b3($this->supervisor, today()->subYears(2)->toDateString(), today()->toDateString());
     expect($data['logistics']['stock']->first()['rate'])->toBeNull();
+});
+
+test('parallel operator claims leave exactly one owner and a stale version conflict', function () {
+    $set = \Tests\Support\SyntheticOrganizations::build();
+    $this->tenants->switchToSchema($set->unitA->schema_name);
+    $this->actingAs($set->coordinatorA);
+    $record = WasteRecord::factory()->approved()->create(['quantity' => 100, 'unit' => 'kg', 'created_by' => $set->coordinatorA->id, 'date' => today()->subDays(3)]);
+    $plan = WasteHaulingPlan::create(['waste_record_id' => $record->id, 'planned_date' => today()->subDay(), 'quantity' => 80, 'unit' => 'kg', 'status' => 'pending_approval', 'created_by' => $set->coordinatorA->id, 'submitted_by' => $set->coordinatorA->id, 'submitted_at' => now()]);
+    $this->actingAs($set->supervisorA);
+    $plan->approve($set->supervisorA->id);
+    \Illuminate\Support\Facades\DB::unprepared('CREATE FUNCTION claim_delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(1); RETURN NEW; END $$; CREATE TRIGGER claim_delay BEFORE INSERT ON hauling_plan_claims FOR EACH ROW EXECUTE FUNCTION claim_delay()');
+    $this->tenants->switchToPublic();
+    $base = ['url' => route('api.v1.handover', $plan->id), 'body' => ['action' => 'claim', 'version' => 0]];
+    $results = runPlanWorkers([$base + ['token' => $set->apiTokenFor($set->operatorA1)], $base + ['token' => $set->apiTokenFor($set->operatorA2)]], true);
+    $this->tenants->switchToSchema($set->unitA->schema_name);
+    expect(collect($results)->pluck('status')->sort()->values()->all())->toBe([200, 422])
+        ->and(\Illuminate\Support\Facades\DB::table('hauling_plan_claims')->where('plan_id', $plan->id)->count())->toBe(1)
+        ->and(app(\App\Services\PlanHandover::class)->current($plan->id)->owner_id)->toBeIn([$set->operatorA1->id, $set->operatorA2->id]);
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { parseISO, differenceInCalendarDays } from 'date-fns';
 import { AlertCircle, CircleCheck, CircleX } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -163,10 +163,18 @@ function resetMessages(): void {
     errorMessage.value = null;
 }
 
+const queuePage = new URL(usePage().url, 'https://localhost').searchParams.get(
+    'queue_page',
+);
 function submit(): void {
     resetMessages();
     form.put(
-        scopedUrl(WasteRecordsController.update(props.wasteRecord.id).url),
+        scopedUrl(
+            WasteRecordsController.update(
+                props.wasteRecord.id,
+                queuePage ? { query: { queue_page: queuePage } } : undefined,
+            ).url,
+        ),
         {
             preserveScroll: true,
             onSuccess: () => {

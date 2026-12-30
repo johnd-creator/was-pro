@@ -149,6 +149,13 @@ export const appNavigationItems: NavItem[] = [
         labelOnly: true,
         items: [
             {
+                title: 'Kesiapan data master',
+                roles: ['supervisor', 'coordinator'],
+                href: wasteManagementRoutes.readiness.url(),
+                icon: Database,
+                permission: 'waste_types.view',
+            },
+            {
                 title: 'Kategori Limbah',
                 href: wasteManagementRoutes.masterData.categories.index.url(),
                 icon: Tag,

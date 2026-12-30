@@ -296,3 +296,19 @@ test('MD-03: cannot deactivate parent category or characteristic while active wa
         'name' => $category->name, 'code' => $category->code, 'is_active' => false,
     ])->assertUnprocessable()->assertJsonValidationErrors('is_active');
 });
+
+test('active references change B3 readiness locally without blocking FABA', function () {
+    $unit = $this->fixture->unitA;
+    $service = app(TenantReadinessService::class);
+    app(MasterStarterPackageInstaller::class)->install($unit, $this->fixture->adminA->id);
+    $before = $service->check($this->fixture->unitB);
+    $service->runInVerifiedContext($unit, fn () => \App\Models\WasteSource::query()->update(['is_active' => false]));
+    expect($service->check($unit)['status'])->toBe(TenantReadinessService::STATUS_INCOMPLETE_REFERENCES)
+        ->and($service->check($unit)['processes']['FABA · Produksi'])->toBeNull()
+        ->and($service->check($this->fixture->unitB))->toBe($before);
+    $url = route('waste-management.readiness');
+    $this->actingAs($this->fixture->operatorA1)->get($url)->assertForbidden();
+    $this->actingAs($this->fixture->coordinatorA)->get($url)->assertOk();
+    $service->runInVerifiedContext($unit, fn () => \App\Models\WasteSource::firstOrFail()->update(['is_active' => true]));
+    expect($service->check($unit)['status'])->toBe(TenantReadinessService::STATUS_READY);
+});

@@ -84,6 +84,14 @@ watch(
 );
 
 function canView(item: NavItem): boolean {
+    if (
+        item.roles &&
+        (user.value?.is_super_admin ||
+            !item.roles.includes(
+                (user.value as { role_slug?: string })?.role_slug ?? '',
+            ))
+    )
+        return false;
     if (item.capability && page.props[item.capability] !== true) {
         return false;
     }

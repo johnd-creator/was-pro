@@ -27,6 +27,8 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth.api', 'tenant.schema', 'operational.atomic'])->group(function () {
 
+        Route::get('/workday/insights', [\App\Http\Controllers\WasteManagement\WorkdayController::class, 'insights'])->name('api.v1.insights');
+        Route::post('/workday/{plan}/handover', [\App\Http\Controllers\WasteManagement\WorkdayController::class, 'handover'])->whereUuid('plan')->name('api.v1.handover');
         Route::get('/waste-records/export/csv', [\App\Http\Controllers\WasteManagement\WasteRecordsController::class, 'exportCsv'])->middleware(['permission:waste_records.view_all|waste_records.view_own', 'permission:b3_reports.export']);
         Route::get('/faba/production/export/csv', [\App\Http\Controllers\WasteManagement\FabaProductionMovementsController::class, 'exportCsv'])->middleware(['permission:faba_production.view', 'permission:faba_reports.export']);
         Route::get('/faba/utilization/export/csv', [\App\Http\Controllers\WasteManagement\FabaUtilizationMovementsController::class, 'exportCsv'])->middleware(['permission:faba_utilization.view', 'permission:faba_reports.export']);

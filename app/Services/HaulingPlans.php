@@ -34,6 +34,15 @@ class HaulingPlans
             return $query->whereRaw('1 = 0');
         }
 
+        if (app(PlanHandover::class)->enabled()) {
+            $query->where(function ($visible) use ($user) {
+                $visible->whereIn('id', \Illuminate\Support\Facades\DB::table('hauling_plan_claims')->where('organization_id', $user->organization_id)->select('plan_id'))
+                    ->orWhereHas('createdBy', fn ($creator) => $creator->where('organization_id', $user->organization_id)->whereHas('role', fn ($role) => $role->where('slug', 'coordinator')->where('is_active', true)));
+            });
+
+            return $query;
+        }
+
         return $query->whereHas('createdBy', fn ($creator) => $creator
             ->where('organization_id', $organization->id)
             ->whereHas('role', fn ($role) => $role->where('slug', 'coordinator')->where('is_active', true)));
@@ -229,6 +238,12 @@ class HaulingPlans
             if ($current && $model->isDirty(['waste_record_id', 'waste_hauling_plan_id', 'quantity', 'unit', 'hauling_date', 'created_by', 'submitted_by'])) {
                 throw new OperationalConflict('Realisasi yang diajukan tidak dapat diubah.');
             }
+            if (! $current && auth()->user()?->hasRole('operator') && ! auth()->user()->isSuperAdmin() && app(PlanHandover::class)->enabled()) {
+                WasteHaulingPlan::whereKey($model->waste_hauling_plan_id)->lockForUpdate()->firstOrFail();
+                if (app(PlanHandover::class)->current($model->waste_hauling_plan_id)?->owner_id !== auth()->id()) {
+                    throw new OperationalConflict('Ambil tugas terlebih dahulu atau minta serah terima dari petugas yang bertugas.');
+                }
+            }
             if (! $current && $model->status !== 'pending_approval') {
                 throw new OperationalConflict('Realisasi baru wajib menunggu persetujuan.');
             }
@@ -249,7 +264,7 @@ class HaulingPlans
                 throw new OperationalConflict('Tanggal realisasi tidak boleh sebelum tanggal limbah masuk.');
             }
             if (in_array($model->status, ['pending_approval', 'approved'], true) && (! $record->isApproved() || $model->unit !== $record->unit || $this->cents($model->quantity) < 1 || $this->cents($model->quantity) > (int) round($this->availableFor($record, $model->waste_hauling_plan_id, $model->id) * 100))) {
-                throw new OperationalConflict('Jumlah realisasi melebihi sisa rencana atau stok yang tersedia.');
+                throw new OperationalConflict('Jumlah melebihi sisa rencana atau stok. Tersedia '.$this->availableFor($record, $model->waste_hauling_plan_id, $model->id).' '.$record->unit.'.');
             }
         }
         if ($model instanceof WasteHauling && ! $model->waste_hauling_plan_id && in_array($model->status, ['pending_approval', 'approved'], true)

@@ -51,6 +51,7 @@ class TenantReadinessService
      *     schema_exists: bool,
      *     missing_tables: list<string>,
      *     counts: array<string, int>,
+     *     processes?: array<string, string|null>,
      *     issues: list<string>
      * }
      */
@@ -69,97 +70,72 @@ class TenantReadinessService
             ];
         }
 
-        $existingTables = collect(
-            DB::connection()->select(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'",
-                [$schemaName],
-                false
-            )
-        )->pluck('table_name')->all();
-
-        $missingTables = array_values(array_diff(self::REQUIRED_TABLES, $existingTables));
-
-        if ($missingTables !== []) {
-            return [
-                'status' => self::STATUS_SCHEMA_NOT_READY,
-                'label' => 'Skema belum siap',
-                'schema_exists' => true,
-                'missing_tables' => $missingTables,
-                'counts' => [],
-                'issues' => ['Tabel wajib belum lengkap: '.implode(', ', $missingTables).'.'],
-            ];
+        $columns = collect(DB::select('select c.relname as table_name,a.attname as column_name from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace join pg_catalog.pg_attribute a on a.attrelid=c.oid where n.nspname=? and c.relkind in (\'r\',\'p\') and a.attnum>0 and not a.attisdropped', [$schemaName]))->groupBy('table_name');
+        $existingTables = $columns->keys()->all();
+        $missing = array_values(array_diff(self::REQUIRED_TABLES, $existingTables));
+        $schema = '"'.str_replace('"', '""', $schemaName).'".';
+        $checks = [];
+        foreach (array_intersect(self::REQUIRED_TABLES, $existingTables) as $table) {
+            if ($table === 'waste_records') {
+                continue;
+            }
+            $where = str_starts_with($table, 'faba_') ? 'true' : 'deleted_at is null';
+            $checks[] = "exists(select 1 from {$schema}{$table} where $where) as any_$table";
+            $checks[] = "exists(select 1 from {$schema}{$table} where $where and is_active) as $table";
         }
-
-        $counts = $this->tenantService->withRestoredSchema(function () use ($schemaName): array {
-            $this->tenantService->switchToSchema($schemaName);
-            $result = [];
-
-            foreach (self::REQUIRED_TABLES as $table) {
-                $quotedSchema = '"'.str_replace('"', '""', $schemaName).'"';
-                $quotedTable = '"'.str_replace('"', '""', $table).'"';
-                $row = DB::connection()->selectOne(
-                    "SELECT COUNT(*) AS aggregate FROM {$quotedSchema}.{$quotedTable}",
-                    [],
-                    false
-                );
-                $result[$table] = (int) ($row->aggregate ?? 0);
+        if (isset($columns['waste_types'],$columns['waste_categories'])) {
+            $checks[] = "exists(select 1 from {$schema}waste_types t join {$schema}waste_categories c on t.category_id=c.id where t.is_active and c.is_active and t.deleted_at is null and c.deleted_at is null) as valid_type";
+        }
+        $vendorFields = isset($columns['vendors']) ? $columns['vendors']->pluck('column_name')->all() : [];
+        $day = app(HaulingPlans::class)->actualDateLimit();
+        if (isset($columns['vendor_agreements']) && ! array_diff(['is_transporter', 'is_processor', 'is_utilizer', 'license_expiry_date'], $vendorFields)) {
+            $checks[] = "exists(select 1 from {$schema}vendor_agreements a join {$schema}vendors t on a.transporter_vendor_id=t.id join {$schema}vendors r on a.receiver_vendor_id=r.id
+                where t.is_transporter and (r.is_utilizer or r.is_processor) and t.is_active and r.is_active and t.deleted_at is null and r.deleted_at is null
+                and (t.license_expiry_date is null or t.license_expiry_date>='$day') and (r.license_expiry_date is null or r.license_expiry_date>='$day')
+                and a.document_status='recorded' and '$day' between a.valid_from and a.valid_until) as agreement";
+            $checks[] = "exists(select 1 from {$schema}vendor_agreements where document_status='recorded' and valid_until<'$day') as expired";
+        }
+        if (isset($columns['faba_monthly_approvals'])) {
+            $checks[] = "exists(select 1 from {$schema}faba_monthly_approvals where year=".((int) substr($day, 0, 4)).' and month='.((int) substr($day, 5, 2))." and status in ('submitted','approved')) as locked";
+        }
+        $flags = $checks ? (array) DB::selectOne('select '.implode(',', $checks)) : [];
+        $reference = function (string $table, string $label) use ($flags, $columns): ?string {
+            if (! isset($columns[$table])) {
+                return "Tabel $label belum tersedia. Hubungi Admin.";
+            }
+            if ($flags[$table]) {
+                return null;
             }
 
-            return $result;
-        });
-
-        $masterTables = [
-            'waste_categories',
-            'waste_characteristics',
-            'waste_types',
-            'waste_sources',
-            'faba_internal_destinations',
-            'faba_purposes',
+            return $flags['any_'.$table] ? "Semua $label nonaktif." : "Belum ada $label.";
+        };
+        $issues = array_values(array_filter([
+            $reference('waste_categories', 'kategori limbah'),
+            $reference('waste_types', 'jenis limbah') ?? (empty($flags['valid_type']) ? 'Jenis belum terhubung ke kategori aktif.' : null),
+            $reference('waste_sources', 'sumber limbah'),
+        ]));
+        $technical = 'Tabel belum lengkap. Hubungi Admin.';
+        $production = isset($columns['faba_movements'],$columns['faba_monthly_approvals']) ? (! empty($flags['locked']) ? 'Periode bulan ini terkunci.' : null) : $technical;
+        $vendor = $reference('vendors', 'vendor');
+        $processes = [
+            'B3 · Pencatatan' => isset($columns['waste_records']) ? ($issues ? implode(' ', $issues).' Sumber bersifat opsional.' : null) : $technical,
+            'Mitra · Pengangkutan' => ! isset($columns['waste_haulings']) ? $technical : ($vendor ?? (! isset($flags['agreement']) ? $technical : ($flags['agreement'] ? null : ($flags['expired'] ? 'Ada perjanjian kedaluwarsa. ' : '').'Periksa peran, izin dan masa perjanjian mitra.'))),
+            'FABA · Produksi' => $production,
+            'FABA · Pemanfaatan internal' => $production ?? $reference('faba_internal_destinations', 'tujuan internal'),
+            'FABA · Pemanfaatan eksternal' => $production ?? $vendor,
+            'FABA · Peruntukan opsional' => $reference('faba_purposes', 'peruntukan'),
+            'Paket awal' => ! $missing && isset($columns['master_package_entries']) ? null : $technical,
         ];
+        $empty = ! collect($flags)->contains(fn ($flag, $key) => str_starts_with($key, 'any_') && $flag);
+        $status = $missing ? self::STATUS_SCHEMA_NOT_READY : ($empty ? self::STATUS_EMPTY : ($issues ? self::STATUS_INCOMPLETE_REFERENCES : self::STATUS_READY));
+        $label = match ($status) {
+            self::STATUS_SCHEMA_NOT_READY => 'Skema belum siap',
+            self::STATUS_EMPTY => 'Data master kosong',
+            self::STATUS_READY => 'Referensi B3 siap',
+            default => 'Referensi B3 belum lengkap',
+        };
 
-        $hasAnyMasterData = collect($masterTables)->contains(fn (string $table): bool => ($counts[$table] ?? 0) > 0);
-
-        if (! $hasAnyMasterData) {
-            return [
-                'status' => self::STATUS_EMPTY,
-                'label' => 'Tabel siap, data master masih kosong',
-                'schema_exists' => true,
-                'missing_tables' => [],
-                'counts' => $counts,
-                'issues' => ['Belum ada data master awal. Pasang paket awal atau tambahkan master secara manual.'],
-            ];
-        }
-
-        $issues = [];
-        if (($counts['waste_categories'] ?? 0) === 0) {
-            $issues[] = 'Kategori limbah belum tersedia.';
-        }
-        if (($counts['waste_types'] ?? 0) === 0) {
-            $issues[] = 'Jenis limbah belum tersedia.';
-        }
-        if (($counts['waste_sources'] ?? 0) === 0) {
-            $issues[] = 'Sumber limbah belum tersedia.';
-        }
-
-        if ($issues !== []) {
-            return [
-                'status' => self::STATUS_INCOMPLETE_REFERENCES,
-                'label' => 'Referensi belum lengkap',
-                'schema_exists' => true,
-                'missing_tables' => [],
-                'counts' => $counts,
-                'issues' => $issues,
-            ];
-        }
-
-        return [
-            'status' => self::STATUS_READY,
-            'label' => 'Siap beroperasi',
-            'schema_exists' => true,
-            'missing_tables' => [],
-            'counts' => $counts,
-            'issues' => [],
-        ];
+        return compact('status', 'label', 'issues', 'processes') + ['schema_exists' => true, 'missing_tables' => $missing, 'counts' => []];
     }
 
     /**

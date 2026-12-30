@@ -83,6 +83,8 @@ class FabaUtilizationMovementsController extends Controller
             'vendors' => Vendor::query()->active()->orderBy('name')->get(['id', 'name', 'license_number', 'license_expiry_date'])->map(fn ($vendor) => [...$vendor->toArray(), 'license_expiry_date' => $vendor->license_expiry_date?->format('Y-m-d')]),
             'internalDestinations' => FabaInternalDestination::query()->active()->orderBy('name')->get(['id', 'name']),
             'purposes' => FabaPurpose::query()->active()->orderBy('name')->get(['id', 'name']),
+            'initialMaterial' => in_array(request('material_type'), FabaMovement::materialOptions(), true) ? request('material_type') : null,
+            'initialPeriod' => request()->integer('year') > 0 && checkdate(request()->integer('month'), 1, request()->integer('year')) ? sprintf('%04d-%02d', request()->integer('year'), request()->integer('month')) : null,
             'initialMovementType' => $this->normalizeMovementType((string) request('movement_type', '')),
             'filters' => [
                 'materials' => FabaMovement::materialOptions(),
@@ -345,7 +347,7 @@ class FabaUtilizationMovementsController extends Controller
             $this->transformMovement($movement)
         );
 
-        return Redirect::route('waste-management.faba.utilization.show', $movement->id)
+        return (app(\App\Services\DailyWorkQueue::class)->returnPage($request) ?? Redirect::route('waste-management.faba.utilization.show', $movement->id))
             ->with('success', 'Movement pemanfaatan FABA berhasil diperbarui.')
             ->with('warning', $duplicateWarning['message'] ?? null);
     }

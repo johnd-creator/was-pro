@@ -7,6 +7,7 @@ const props = defineProps<{
     balance: number;
     rate?: number | null;
     capacity?: number;
+    showForecast?: boolean;
 }>();
 const limit = ref<number>();
 const forecast = computed(() =>
@@ -56,7 +57,7 @@ const fmt = (n: number) =>
                 </div>
             </div>
             <div
-                v-if="forecast"
+                v-if="forecast && (showForecast !== false || !capacity)"
                 class="rounded-lg p-3"
                 :class="
                     forecast.days != null && forecast.days <= 30

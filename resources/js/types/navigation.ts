@@ -12,6 +12,7 @@ export type NavItem = {
     icon?: LucideIcon;
     isActive?: boolean;
     capability?: 'operational_inbox_available' | 'hauling_plans_available';
+    roles?: string[];
     permission?: string;
     permissions?: string[];
     items?: NavItem[];

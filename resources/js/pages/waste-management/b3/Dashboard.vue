@@ -17,7 +17,9 @@ import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import GeoStats from '@/components/waste-management/GeoStats.vue';
 import StockProjection from '@/components/waste-management/StockProjection.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { insights } from '@/routes/waste-management';
 import balanceRoutes from '@/routes/waste-management/balance';
 import { index as scheduleIndex } from '@/routes/waste-management/hauling-plans';
 import { index as recordsIndex, show } from '@/routes/waste-management/records';
@@ -113,6 +115,7 @@ interface Props {
     recentRecords: Recent[];
 }
 const props = defineProps<Props>();
+const { hasRole, hasPermission, isSuperAdmin } = usePermissions();
 const selectedUnit = ref('');
 const units = computed(() => [
     ...new Set(props.analysis.monthly.map((r) => r.unit)),
@@ -706,7 +709,31 @@ function urgencyLabel(item: Attention) {
                     >Realisasi <b>{{ p.actual }} {{ p.unit }}</b></span
                 ><span
                     >Tepat waktu
-                    <b>{{ p.onTime }} dari {{ p.due }} batch</b></span
+                    <b v-if="p.due"
+                        >{{ p.onTime }} dari {{ p.due }} batch ({{
+                            Math.round((p.onTime * 1000) / p.due) / 10
+                        }}%)</b
+                    >
+                    <b v-else>Belum ada rencana jatuh tempo</b>
+                    <Link
+                        v-if="
+                            !isSuperAdmin() &&
+                            (hasRole('supervisor') || hasRole('coordinator')) &&
+                            hasPermission('waste_hauling.view_all') &&
+                            hasPermission('waste_records.view_all')
+                        "
+                        class="block py-2 underline"
+                        :href="
+                            insights.url({
+                                query: {
+                                    unit: p.unit,
+                                    from: report.start_date,
+                                    to: report.end_date,
+                                },
+                            })
+                        "
+                        >Lihat rencana</Link
+                    ></span
                 >
             </div>
         </section>

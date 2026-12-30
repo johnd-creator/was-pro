@@ -31,6 +31,9 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             // Waste Management Data
+            'handover' => app(\App\Services\PlanHandover::class)->panel($user),
+            'focusQueue' => (bool) $request->session()->get('focusQueue'),
+            'workQueue' => app(\App\Services\DailyWorkQueue::class)->summary($user, $request->validated('queue', 'revision'), $request->integer('queue_page', 1), $request->has('queue') ? 20 : 5),
             'dailyPlans' => $data['dailyPlans'] ?? [],
             'stats' => $data['waste_stats'],
             'recentActivities' => $data['recent_activities'],

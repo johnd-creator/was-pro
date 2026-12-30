@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 // Waste Management Routes
 Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste-management.')->group(function () {
 
+    Route::get('/master-data', [\App\Http\Controllers\WasteManagement\WorkdayController::class, 'readiness'])->middleware('permission:waste_types.view')->name('readiness');
+    Route::get('/workday/insights', [\App\Http\Controllers\WasteManagement\WorkdayController::class, 'insights'])->name('insights');
+    Route::post('/workday/{plan}/handover', [\App\Http\Controllers\WasteManagement\WorkdayController::class, 'handover'])->whereUuid('plan')->name('handover');
     Route::get('/geo/settings', [\App\Http\Controllers\WasteManagement\GeoController::class, 'settings'])->name('geo.settings');
     Route::put('/geo/settings', [\App\Http\Controllers\WasteManagement\GeoController::class, 'save'])->name('geo.save');
     Route::post('/geo/{event}/{reference}', [\App\Http\Controllers\WasteManagement\GeoController::class, 'store'])->name('geo.store');

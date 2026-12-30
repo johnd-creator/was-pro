@@ -34,6 +34,22 @@ const props = defineProps<{
     currentPeriod: string;
     approvedMonths: number[];
     analysis: Analysis;
+    projections?: {
+        name: string;
+        balance: number;
+        capacity: number;
+        active_days: number;
+        last_update: string | null;
+        as_of: string;
+        from: string;
+        message: string;
+        rate: number | null;
+        active_rate: number | null;
+        days: number | null;
+        remaining: number | null;
+        excess: number | null;
+        balance_period: { period_label: string; year: number; month: number };
+    }[];
     year: number;
     stats: {
         total_production: number;
@@ -163,25 +179,9 @@ const partners = computed(() =>
     destinations(props.analysis.destinations, material.value),
 );
 const estimates = computed(() =>
-    props.tpsCapacitySummary.materials.flatMap((item) => {
-        const rate = props.analysis.growth[item.material_type];
-        if (
-            !rate ||
-            item.capacity <= 0 ||
-            item.balance < 0 ||
-            (material.value !== 'all' && item.material_type !== material.value)
-        )
-            return [];
-        return [
-            {
-                name: formatFabaMaterial(item.material_type),
-                days: Math.max(
-                    0,
-                    Math.ceil((item.capacity - item.balance) / rate),
-                ),
-            },
-        ];
-    }),
+    (props.projections ?? []).filter(
+        (p) => material.value === 'all' || material.value === p.name,
+    ),
 );
 const balanceMax = computed(() =>
     Math.max(1, ...trendRows.value.map((r) => Math.abs(r.closing_balance))),
@@ -480,8 +480,8 @@ const { scopedUrl } = useOrganizationContext();
                 >
                     <h2 class="font-semibold">Proyeksi stok FABA</h2>
                     <p class="text-xs text-muted-foreground">
-                        Simulasi dari saldo saat ini dan arus bersih 30 hari
-                        terakhir, tanpa koreksi atau saldo awal.
+                        Arus bersih dihitung selama 30 hari terakhir. Saldo awal
+                        dan koreksi hanya memengaruhi saldo.
                     </p>
                     <div class="grid gap-3 xl:grid-cols-2">
                         <StockProjection
@@ -489,9 +489,14 @@ const { scopedUrl } = useOrganizationContext();
                             :key="item.material_type"
                             :name="formatFabaMaterial(item.material_type)"
                             unit="ton"
+                            :show-forecast="false"
                             :balance="Number(item.balance)"
                             :capacity="Number(item.capacity)"
-                            :rate="analysis.rates?.[item.material_type]"
+                            :rate="
+                                projections?.find(
+                                    (p) => p.name === item.material_type,
+                                )?.rate
+                            "
                         />
                     </div>
                 </section>
@@ -575,20 +580,94 @@ const { scopedUrl } = useOrganizationContext();
                                     }}</FabaDashboardLink
                                 >
                             </div>
-                            <p
+                            <article
                                 v-for="e in estimates"
                                 :key="e.name"
-                                class="mt-2 text-xs text-muted-foreground"
+                                class="mt-3 space-y-1 rounded-lg border p-3 text-sm"
                             >
-                                {{ e.name }} ·
-                                {{
-                                    e.days
-                                        ? 'Estimasi penuh dalam ' +
-                                          e.days +
-                                          ' hari berdasarkan pertumbuhan bersih 30 hari'
-                                        : 'Kapasitas tercapai'
-                                }}
-                            </p>
+                                <h4 class="font-semibold">
+                                    {{ formatFabaMaterial(e.name) }} ·
+                                    {{ e.message }}
+                                    {{
+                                        e.days !== null ? e.days + ' hari' : ''
+                                    }}
+                                </h4>
+                                <p>
+                                    {{ e.balance_period.period_label }} · Stok
+                                    {{ e.balance }} ton
+                                    <span v-if="e.capacity > 0"
+                                        >dari {{ e.capacity }} ton ·
+                                        {{
+                                            e.excess
+                                                ? 'Kelebihan ' + e.excess
+                                                : 'Sisa ' + e.remaining
+                                        }}
+                                        ton</span
+                                    >
+                                </p>
+                                <details class="text-xs text-muted-foreground">
+                                    <summary class="cursor-pointer py-2">
+                                        Dasar estimasi ·
+                                        {{ e.active_days }} hari aktif
+                                    </summary>
+                                    <p>
+                                        {{ e.from }} – {{ e.as_of }} · Arus
+                                        bersih dibagi 30 hari kalender. Minimal
+                                        7 hari transaksi disetujui. Koreksi dan
+                                        saldo awal hanya memengaruhi saldo.
+                                    </p>
+                                    <p v-if="e.rate !== null">
+                                        Kalender
+                                        {{ e.rate.toFixed(2) }} ton/hari · Hari
+                                        aktif
+                                        {{ e.active_rate?.toFixed(2) }} ton/hari
+                                    </p>
+                                    <p v-if="e.last_update">
+                                        Transaksi diperbarui {{ e.last_update }}
+                                    </p>
+                                </details>
+                                <div class="flex flex-wrap gap-3">
+                                    <Link
+                                        v-if="hasPermission('faba_recaps.view')"
+                                        class="py-2 underline"
+                                        :href="
+                                            wasteManagementRoutes.faba.recaps.monthly.url(
+                                                {
+                                                    query: {
+                                                        year: e.balance_period
+                                                            .year,
+                                                        month: e.balance_period
+                                                            .month,
+                                                    },
+                                                },
+                                            )
+                                        "
+                                        >Komponen saldo</Link
+                                    >
+                                    <Link
+                                        v-if="
+                                            hasPermission(
+                                                'faba_utilization.view',
+                                            )
+                                        "
+                                        class="py-2 underline"
+                                        :href="
+                                            wasteManagementRoutes.faba.utilization.index.url(
+                                                {
+                                                    query: {
+                                                        material_type: e.name,
+                                                        year: e.balance_period
+                                                            .year,
+                                                        month: e.balance_period
+                                                            .month,
+                                                    },
+                                                },
+                                            )
+                                        "
+                                        >Tinjau pemanfaatan</Link
+                                    >
+                                </div>
+                            </article>
                         </div>
                         <div>
                             <h3 class="mb-2 text-sm font-semibold">

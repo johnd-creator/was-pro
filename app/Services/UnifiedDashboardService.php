@@ -537,21 +537,7 @@ class UnifiedDashboardService
 
     private function operatorWasteFollowUps(User $user): \Illuminate\Database\Eloquent\Builder
     {
-        return WasteRecord::query()->byUser($user->id)
-            ->where(function ($tasks): void {
-                $tasks->where('status', 'pending_review')->orWhere(function ($revisions): void {
-                    $revisions->where('status', 'rejected')->whereNotExists(function ($audit): void {
-                        $audit->selectRaw('1')->from('operational_audit_logs')
-                            ->where('module', 'waste_records')
-                            ->where('action', 'reconciliation_followup_closed')
-                            ->whereColumn('reference_id', 'waste_records.id')
-                            ->where(function ($cycle): void {
-                                $cycle->whereNull('waste_records.submitted_at')
-                                    ->orWhereColumn('operational_audit_logs.created_at', '>=', 'waste_records.submitted_at');
-                            });
-                    });
-                });
-            });
+        return app(DailyWorkQueue::class)->records($user);
     }
 
     private function getOperatorWasteTasks(User $user): array
@@ -1010,7 +996,7 @@ class UnifiedDashboardService
         return [
             'organization_name' => $organization->name,
             'timezone' => 'WIB',
-            'current_date' => now('Asia/Jakarta')->locale('id')->translatedFormat('l, j F Y'),
+            'current_date' => now(app(HaulingPlans::class)->timezone())->locale('id')->translatedFormat('l, j F Y'),
             'current_time' => now('Asia/Jakarta')->format('H:i'),
             'snapshot_month' => sprintf('%04d-%02d', $this->selectedYear, $this->selectedMonth),
             'snapshot_month_label' => $this->formatMonthOptionLabel($this->selectedYear, $this->selectedMonth),

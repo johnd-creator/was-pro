@@ -434,7 +434,7 @@ class WasteRecordsController extends Controller
             }
         }
 
-        return Redirect::route('waste-management.records.show', $wasteRecord)
+        return (app(\App\Services\DailyWorkQueue::class)->returnPage($request) ?? Redirect::route('waste-management.records.show', $wasteRecord))
             ->with('success', match ($revision) {
                 'resubmit' => 'Perbaikan diajukan untuk ditinjau.',
                 'draft' => 'Perbaikan disimpan sebagai draf.',

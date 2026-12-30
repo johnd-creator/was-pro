@@ -238,3 +238,27 @@ test('operator and unauthenticated accounts cannot call the reset action', funct
     ]);
     $response->assertRedirect(route('login'));
 });
+
+test('team search and pagination apply inside the unit and changing account clears history', function () {
+    $actor = $this->fixture->supervisorA;
+    $operator = $this->fixture->operatorA1;
+    User::factory()->count(22)->create(['name' => 'Petugas Contoh', 'organization_id' => $actor->organization_id, 'role_id' => $operator->role_id, 'is_super_admin' => false]);
+    $this->fixture->operatorB1->update(['name' => 'Petugas Contoh']);
+    $url = route('waste-management.team.index', ['search' => 'Petugas Contoh', 'role' => $operator->role->name, 'status' => 'active', 'page' => 2]);
+    $this->actingAs($actor)->get($url)->assertOk()->assertViewHas('page', fn ($page) => $page['encryptHistory'] && $page['clearHistory'])
+        ->assertInertia(fn ($p) => $p->has('members', 2)->where('directory.total', 22));
+    $this->get($url)->assertViewHas('page', fn ($page) => ! $page['clearHistory']);
+    $this->actingAs($this->fixture->supervisorB)->get($url)->assertViewHas('page', fn ($page) => $page['clearHistory'])
+        ->assertInertia(fn ($p) => $p->where('directory.total', 1)->has('members', 0));
+});
+
+test('role changes between directory and confirmation block reset delivery', function () {
+    \Illuminate\Support\Facades\Notification::fake();
+    $actor = $this->fixture->coordinatorA;
+    $target = $this->fixture->operatorA1;
+    $list = $this->actingAs($actor)->get(route('waste-management.team.index'))->assertOk()->viewData('page')['props']['members'];
+    expect(collect($list)->firstWhere('id', $target->id)['can_send_reset'])->toBeTrue();
+    $target->update(['role_id' => $this->fixture->supervisorA->role_id]);
+    resetTarget($actor, $target)->assertRedirect()->assertSessionHas('error');
+    \Illuminate\Support\Facades\Notification::assertNothingSent();
+});

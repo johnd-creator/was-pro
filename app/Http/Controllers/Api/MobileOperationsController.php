@@ -28,13 +28,8 @@ class MobileOperationsController extends ApiController
             }
         }
         if ($user->hasPermission('faba_dashboard.view')) {
-            $rates = $analysis->faba((int) now()->year)['rates'];
             $capacity = app(FabaRecapService::class)->getTpsCapacitySummary();
-            foreach ($capacity['materials'] as $material) {
-                $projections[] = ['name' => $material['material_type'], 'unit' => 'ton',
-                    'balance_period' => $capacity['period'], 'balance' => $material['balance'], 'rate' => $rates[$material['material_type']] ?? null,
-                    'capacity' => $material['capacity'], 'days' => null];
-            }
+            $projections = array_merge($projections, app(\App\Services\OperationalInsights::class)->projections($capacity));
         }
 
         return $this->success([
@@ -43,6 +38,8 @@ class MobileOperationsController extends ApiController
             'window_start' => $since, 'window_days' => 30, 'minimum_transaction_days' => 7,
             'features' => ['plans' => $plans->enabled() && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own') || $user->hasPermission('waste_hauling.approve') || $user->hasPermission('waste_hauling.reject')), 'multi_batch' => $plans->enabled() && $user->hasPermission('hauling_plans.manage') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own')),
                 'passport' => true, 'projections' => true],
+            'handover' => app(\App\Services\PlanHandover::class)->panel($user),
+            'work_queue' => app(\App\Services\DailyWorkQueue::class)->summary($user, in_array($request->query('queue'), ['waiting', 'help'], true) ? $request->query('queue') : 'revision', $request->integer('queue_page', 1), $request->has('queue') ? 20 : 5),
             'daily_plans' => $analysis->dailyPlans($user), 'projections' => $projections,
         ], meta: ['server_time' => now()->toIso8601String()]);
     }

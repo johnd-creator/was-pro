@@ -99,6 +99,7 @@ test('batch hauling summaries issue a bounded number of queries and no queries f
 });
 
 test('batch hauling summaries support legacy tenant schema without hauling plans', function () {
+    (require database_path('migrations/tenant/2026_12_30_072458_create_hauling_plan_claims_table.php'))->down();
     $migration = require database_path('migrations/tenant/2026_11_11_100000_create_waste_hauling_plans.php');
     $migration->down();
     WasteHauling::factory()->pendingApproval()->create(['waste_record_id' => $this->record->id, 'quantity' => 10.12, 'unit' => 'kg']);

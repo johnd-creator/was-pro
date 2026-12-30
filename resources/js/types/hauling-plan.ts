@@ -1,3 +1,16 @@
+export interface ShiftPanel {
+    supervisor: boolean;
+    members: { id: string; name: string }[];
+}
+export interface Claim {
+    version: number;
+    mine: boolean;
+    offered: boolean;
+    owner: string | null;
+    recipient: string | null;
+    reason: string | null;
+    at: string;
+}
 export interface HaulingPlanRecord {
     expiry_date?: string | null;
     waste_type_id: string;
@@ -11,6 +24,8 @@ export interface HaulingPlanRecord {
     available_quantity: number;
 }
 export interface HaulingPlan {
+    claim?: Claim | null;
+    claim_required?: boolean;
     group_number?: string | null;
     schedule_decision?: string | null;
     requested_date?: string | null;

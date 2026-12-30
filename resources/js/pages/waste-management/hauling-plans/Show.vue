@@ -5,6 +5,8 @@ import {
     create as createActual,
     show as showActual,
 } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
+import ShiftAction from '@/components/dashboard/ShiftAction.vue';
+
 import InputError from '@/components/InputError.vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
@@ -32,8 +34,13 @@ import {
     reject,
     show,
 } from '@/routes/waste-management/hauling-plans';
-import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
+import type {
+    HaulingPlan,
+    HaulingPlanRecord,
+    ShiftPanel,
+} from '@/types/hauling-plan';
 const props = defineProps<{
+    handover?: ShiftPanel | null;
     scheduleEnabled: boolean;
     scheduleInfo: {
         schedule_request_id?: string;
@@ -213,6 +220,12 @@ function closePlan(): void {
                             ditutup melepaskan sisa alokasi tanpa menghapus
                             realisasi sebelumnya.
                         </p>
+                        <ShiftAction
+                            v-if="handover && plan.remaining_plan_quantity > 0"
+                            :panel="handover"
+                            :plan="plan.id"
+                            :claim="plan.claim"
+                        />
                         <Button
                             v-if="
                                 plan.abilities.can_realize &&

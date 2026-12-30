@@ -19,15 +19,14 @@ class TeamDirectoryController extends Controller
     /**
      * Local team directory for Supervisor and Coordinator (AK-03).
      */
-    public function index(): Response
+    public function index(\App\Http\Requests\WasteManagement\DirectoryRequest $request): Response
     {
         $actor = auth()->user();
         abort_unless($this->resets->canUse($actor), 403);
 
         return Inertia::render('waste-management/Team', [
             'organizationName' => $actor->organization?->name,
-            'members' => $this->resets->directory($actor),
-            'canSendReset' => $actor->hasPermission('users.send_password_reset'),
+            ...$this->resets->directory($actor, $request->validated()),
         ]);
     }
 

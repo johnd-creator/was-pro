@@ -25,37 +25,42 @@ class TeamPasswordResetService
         'supervisor' => ['operator', 'coordinator'],
     ];
 
-    /**
-     * Team directory rows for the actor's organization: minimum data only.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function directory(User $actor): array
+    public function directory(User $actor, array $filters): array
     {
-        if (! $this->canUse($actor)) {
-            return [];
-        }
+        abort_unless($this->canUse($actor) && $actor->organization_id, 403);
+        $search = trim($filters['search'] ?? '');
+        $status = $filters['status'] ?? 'all';
+        $role = $filters['role'] ?? 'all';
+        $local = User::where('organization_id', $actor->organization_id);
+        $roles = \App\Models\Role::whereIn('id', (clone $local)->select('role_id'))->orderBy('name')->pluck('name');
+        $query = $local->when($search !== '', fn ($q) => $q->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%'))
+            ->when($role !== 'all', fn ($q) => $q->whereHas('role', fn ($r) => $r->where('name', $role)))
+            ->when($status === 'active', fn ($q) => $q->whereHas('role', fn ($r) => $r->where('is_active', true)))
+            ->when($status === 'inactive', fn ($q) => $q->whereDoesntHave('role', fn ($r) => $r->where('is_active', true)));
+        $canSendReset = $actor->hasPermission('users.send_password_reset');
+        $active = (clone $query)->whereHas('role', fn ($r) => $r->where('is_active', true))->count();
+        $resettable = $canSendReset ? (clone $query)->whereKeyNot($actor->id)->whereNotNull('email_verified_at')->where('is_super_admin', false)
+            ->whereHas('role', fn ($r) => $r->where('is_active', true)->whereIn('slug', self::ACTOR_TO_TARGET_ROLES[$actor->role?->slug] ?? []))->count() : 0;
+        $result = $query->with('role:id,name,slug,level,is_active')->orderBy('name')->orderBy('id')
+            ->paginate(20, ['id', 'name', 'email', 'organization_id', 'role_id', 'is_super_admin', 'email_verified_at']);
+        $directory = compact('search', 'status', 'role', 'roles', 'active', 'resettable') + ['page' => $result->currentPage(), 'pages' => $result->lastPage(), 'total' => $result->total()];
+        $members = $result->getCollection()->map(function (User $member) use ($actor, $canSendReset): array {
+            $blockedReason = $this->eligibility($actor, $member, $canSendReset);
 
-        return User::query()
-            ->where('organization_id', $actor->organization_id)
-            ->with('role:id,name,slug,level,is_active')
-            ->orderBy('name')
-            ->get(['id', 'name', 'email', 'organization_id', 'role_id', 'is_super_admin', 'email_verified_at'])
-            ->map(function (User $member) use ($actor): array {
-                $blockedReason = $this->canSendTo($actor, $member);
+            return [
+                'id' => $member->id,
+                'name' => $member->name,
+                'role' => $member->role?->name,
+                'role_slug' => $member->role?->slug,
+                'active' => (bool) ($member->role?->is_active ?? false),
+                'email_verified' => $member->email_verified_at !== null,
+                'masked_email' => $this->maskedEmail($member->email ?? ''),
+                'can_send_reset' => $blockedReason === null,
+                'reset_blocked_reason' => $blockedReason,
+            ];
+        })->all();
 
-                return [
-                    'id' => $member->id,
-                    'name' => $member->name,
-                    'role' => $member->role?->name,
-                    'role_slug' => $member->role?->slug,
-                    'active' => (bool) ($member->role?->is_active ?? false),
-                    'email_verified' => $member->email_verified_at !== null,
-                    'masked_email' => $this->maskedEmail($member->email ?? ''),
-                    'can_send_reset' => $blockedReason === null,
-                    'reset_blocked_reason' => $blockedReason,
-                ];
-            })->all();
+        return compact('directory', 'members', 'canSendReset');
     }
 
     /** Permission gate for the whole feature. */
@@ -69,7 +74,12 @@ class TeamPasswordResetService
      */
     public function canSendTo(User $actor, User $target): ?string
     {
-        if (! $actor->hasPermission('users.send_password_reset')) {
+        return $this->eligibility($actor, $target, $actor->hasPermission('users.send_password_reset'));
+    }
+
+    private function eligibility(User $actor, User $target, bool $canSendReset): ?string
+    {
+        if (! $canSendReset) {
             return 'Anda tidak memiliki izin mengirim tautan reset.';
         }
         if ($actor->id === $target->id) {

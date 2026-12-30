@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { format } from 'date-fns';
 import { AlertCircle, CalendarClock } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -169,6 +169,30 @@ const { scopedUrl } = useOrganizationContext();
         </Alert>
 
         <form @submit.prevent="submit" class="space-y-4">
+            <aside
+                v-if="
+                    !wasteTypes.length ||
+                    !wasteSources?.some((s) => s.is_active)
+                "
+                class="rounded-lg border border-amber-500 p-3 text-sm"
+                role="status"
+            >
+                {{
+                    !wasteTypes.length
+                        ? 'Belum ada jenis limbah aktif.'
+                        : 'Belum ada sumber aktif. Sumber boleh dikosongkan.'
+                }}
+                Hubungi Koordinator organisasi Anda.
+                <button
+                    type="button"
+                    class="min-h-11 px-2 font-semibold underline"
+                    @click="
+                        router.reload({ only: ['wasteTypes', 'wasteSources'] })
+                    "
+                >
+                    Muat ulang pilihan
+                </button>
+            </aside>
             <!-- Basic Information Card -->
             <Card class="border-slate-200 dark:border-slate-800">
                 <CardContent class="space-y-4 p-4">

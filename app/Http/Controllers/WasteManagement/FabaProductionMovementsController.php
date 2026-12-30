@@ -222,7 +222,7 @@ class FabaProductionMovementsController extends Controller
             $this->transformMovement($movement)
         );
 
-        return Redirect::route('waste-management.faba.production.show', $movement->id)
+        return (app(\App\Services\DailyWorkQueue::class)->returnPage($request) ?? Redirect::route('waste-management.faba.production.show', $movement->id))
             ->with('success', 'Movement produksi FABA berhasil diperbarui.')
             ->with('warning', $duplicateWarning['message'] ?? null);
     }

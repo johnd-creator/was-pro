@@ -142,6 +142,7 @@ class FabaDashboardController extends Controller
                 ->sortByDesc('total_quantity')
                 ->take(5)
                 ->values(),
+            'projections' => app(\App\Services\OperationalInsights::class)->projections($tpsCapacitySummary),
             'tpsCapacitySummary' => $tpsCapacitySummary,
         ]);
     }

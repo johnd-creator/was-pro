@@ -34,24 +34,29 @@ const { download, scopedUrl } = useOrganizationContext();
 const props = defineProps<{
     entries: FabaUtilizationMovement[];
     vendors: FabaVendor[];
+    initialMaterial?: string | null;
+    initialPeriod?: string | null;
     initialMovementType?: string | null;
     filters: { materials: string[]; movementTypes: string[] };
 }>();
 
 const { hasPermission } = usePermissions();
 const search = ref('');
-const material = ref('all');
+const material = ref(props.initialMaterial ?? 'all');
+const period = ref(props.initialPeriod ?? '');
 const movementType = ref(props.initialMovementType ?? 'all');
 
 const status = ref('all');
 const hasFilters = computed(
     () =>
+        period.value !== '' ||
         material.value !== 'all' ||
         status.value !== 'all' ||
         search.value !== '' ||
         movementType.value !== 'all',
 );
 function resetFilters(): void {
+    period.value = '';
     status.value = 'all';
     search.value = '';
     material.value = 'all';
@@ -68,6 +73,8 @@ const breadcrumbItems: BreadcrumbItem[] = [
 const filteredEntries = computed(() =>
     props.entries.filter((entry) => {
         return (
+            (!period.value ||
+                entry.transaction_date.startsWith(period.value)) &&
             (status.value === 'all' ||
                 entry.approval_status === status.value) &&
             matchesFabaTransaction(
@@ -211,6 +218,15 @@ const externalCount = computed(
                 </section>
 
                 <section class="space-y-4">
+                    <p v-if="period" class="text-sm">
+                        Periode {{ period }}
+                        <button
+                            class="min-h-11 px-2 underline"
+                            @click="period = ''"
+                        >
+                            Semua periode
+                        </button>
+                    </p>
                     <FabaTransactionFilters
                         v-model:search="search"
                         v-model:material="material"

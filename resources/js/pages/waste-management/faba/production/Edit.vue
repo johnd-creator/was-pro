@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { FilePenLine, Layers3 } from 'lucide-vue-next';
 import { computed, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -59,10 +59,16 @@ const form = useForm<{
     note: props.entry.note ?? '',
 });
 
+const queuePage = new URL(usePage().url, 'https://localhost').searchParams.get(
+    'queue_page',
+);
 function submit(): void {
     form.put(
         scopedUrl(
-            wasteManagementRoutes.faba.production.update(props.entry.id).url,
+            wasteManagementRoutes.faba.production.update(
+                props.entry.id,
+                queuePage ? { query: { queue_page: queuePage } } : undefined,
+            ).url,
         ),
     );
 }

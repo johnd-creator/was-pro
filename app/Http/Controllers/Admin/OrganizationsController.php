@@ -30,7 +30,8 @@ class OrganizationsController extends Controller
      */
     public function index(): Response
     {
-        $organizations = Organization::orderBy('name')->get()->map(function (Organization $organization): array {
+        $page = Organization::orderBy('name')->orderBy('id')->paginate(10);
+        $organizations = $page->getCollection()->map(function (Organization $organization): array {
             return [
                 ...$organization->toArray(),
                 'readiness' => $this->readinessService->check($organization),
@@ -39,6 +40,7 @@ class OrganizationsController extends Controller
 
         return Inertia::render('admin/Organizations', [
             'organizations' => $organizations,
+            'pagination' => ['total' => $page->total(), 'active' => Organization::where('is_active', true)->count(), 'page' => $page->currentPage(), 'pages' => $page->lastPage(), 'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl()],
         ]);
     }
 

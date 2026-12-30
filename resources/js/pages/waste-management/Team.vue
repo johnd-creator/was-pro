@@ -7,7 +7,7 @@ import {
     Search,
     Users,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
-import { sendPasswordReset } from '@/routes/waste-management/team';
+import { index, sendPasswordReset } from '@/routes/waste-management/team';
 import type { BreadcrumbItem } from '@/types';
 
 interface TeamMember {
@@ -55,6 +55,17 @@ interface TeamMember {
 interface Props {
     organizationName: string;
     members: TeamMember[];
+    directory?: {
+        total: number;
+        page: number;
+        pages: number;
+        roles: string[];
+        active: number;
+        resettable: number;
+        search: string;
+        role: string;
+        status: string;
+    };
     canSendReset: boolean;
 }
 
@@ -72,53 +83,39 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const search = ref('');
-const roleFilter = ref('all');
-const statusFilter = ref('all');
+const search = ref(props.directory?.search ?? '');
+const roleFilter = ref(props.directory?.role ?? 'all');
+const statusFilter = ref(props.directory?.status ?? 'all');
 const confirmTarget = ref<TeamMember | null>(null);
 const confirmOpen = ref(false);
 const isSending = ref(false);
-
 const activeCount = computed(
-    () => props.members.filter((member) => member.active).length,
+    () =>
+        props.directory?.active ?? props.members.filter((m) => m.active).length,
 );
 const resettableCount = computed(
-    () => props.members.filter((member) => member.can_send_reset).length,
+    () =>
+        props.directory?.resettable ??
+        props.members.filter((m) => m.can_send_reset).length,
 );
-
-const roleOptions = computed(() => {
-    const roles = new Set(
-        props.members
-            .map((member) => member.role)
-            .filter((role): role is string => role !== null),
+const roleOptions = computed(() => props.directory?.roles ?? []);
+const filteredMembers = computed(() => props.members);
+function go(pageNumber: number) {
+    router.get(
+        index.url(),
+        {
+            search: search.value,
+            role: roleFilter.value,
+            status: statusFilter.value,
+            page: pageNumber,
+        },
+        { preserveScroll: true, preserveState: true, replace: true },
     );
-    return Array.from(roles).sort((a, b) => a.localeCompare(b));
+}
+watch([search, roleFilter, statusFilter], (_, __, cleanup) => {
+    const timer = setTimeout(() => go(1), 300);
+    cleanup(() => clearTimeout(timer));
 });
-
-const filteredMembers = computed(() => {
-    const keyword = search.value.trim().toLowerCase();
-    return props.members.filter((member) => {
-        if (
-            keyword &&
-            !member.name.toLowerCase().includes(keyword) &&
-            !(member.role ?? '').toLowerCase().includes(keyword) &&
-            !member.masked_email.toLowerCase().includes(keyword)
-        ) {
-            return false;
-        }
-        if (roleFilter.value !== 'all' && member.role !== roleFilter.value) {
-            return false;
-        }
-        if (statusFilter.value === 'active' && !member.active) {
-            return false;
-        }
-        if (statusFilter.value === 'inactive' && member.active) {
-            return false;
-        }
-        return true;
-    });
-});
-
 function shortBlockedReason(member: TeamMember): string {
     const reason = member.reset_blocked_reason ?? '';
     if (reason.includes('akun sendiri')) {
@@ -201,7 +198,7 @@ function submitReset(): void {
                             class="size-5 text-slate-400"
                             aria-hidden="true"
                         />
-                        {{ members.length }}
+                        {{ directory?.total ?? members.length }}
                     </p>
                 </div>
                 <div
@@ -246,9 +243,9 @@ function submitReset(): void {
                     <Input
                         v-model="search"
                         type="search"
-                        placeholder="Cari nama, peran, atau email"
+                        placeholder="Cari nama anggota"
                         class="min-h-11 pl-9"
-                        aria-label="Cari nama, peran, atau email anggota tim"
+                        aria-label="Cari nama anggota anggota tim"
                     />
                 </div>
                 <Select v-model="roleFilter">
@@ -287,7 +284,34 @@ function submitReset(): void {
             <div
                 class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
-                <Table>
+                <div class="divide-y lg:hidden">
+                    <p v-if="!members.length" class="p-4">
+                        Tidak ada anggota yang sesuai.
+                    </p>
+                    <article
+                        v-for="member in members"
+                        :key="member.id"
+                        class="space-y-2 p-4 text-sm wrap-anywhere"
+                    >
+                        <h3 class="font-semibold">{{ member.name }}</h3>
+                        <p>
+                            {{ member.role }} ·
+                            {{ member.active ? 'Aktif' : 'Nonaktif' }}
+                        </p>
+                        <p>{{ member.masked_email }}</p>
+                        <Button
+                            v-if="canSendReset && member.can_send_reset"
+                            class="min-h-11"
+                            variant="outline"
+                            @click="openConfirm(member)"
+                            >Kirim tautan reset</Button
+                        >
+                        <p v-else class="text-muted-foreground">
+                            {{ shortBlockedReason(member) }}
+                        </p>
+                    </article>
+                </div>
+                <Table class="hidden lg:table">
                     <TableHeader>
                         <TableRow class="bg-slate-50/80 dark:bg-slate-800/50">
                             <TableHead class="px-5 py-3.5">Nama</TableHead>
@@ -383,6 +407,23 @@ function submitReset(): void {
                         </TableRow>
                     </TableBody>
                 </Table>
+                <nav
+                    v-if="directory && directory.pages > 1"
+                    class="flex items-center justify-between gap-2 p-3 text-sm"
+                >
+                    <Button
+                        variant="outline"
+                        :disabled="directory.page <= 1"
+                        @click="go(directory.page - 1)"
+                        >Sebelumnya</Button
+                    >{{ directory.page }} / {{ directory.pages
+                    }}<Button
+                        variant="outline"
+                        :disabled="directory.page >= directory.pages"
+                        @click="go(directory.page + 1)"
+                        >Berikutnya</Button
+                    >
+                </nav>
             </div>
 
             <p
@@ -399,7 +440,8 @@ function submitReset(): void {
             <DialogContent class="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Kirim tautan reset kata sandi?</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription
+                        ><strong class="block">{{ organizationName }}</strong>
                         Sistem akan mengirim tautan reset sekali pakai ke alamat
                         email akun berikut.
                     </DialogDescription>

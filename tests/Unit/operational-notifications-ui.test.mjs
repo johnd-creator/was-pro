@@ -166,6 +166,8 @@ function mountDashboard() {
             scopedUrl: (url) => url + '?organization_id=org-a',
         }),
         usePermissions: () => ({ hasPermission: () => true }),
+        usePage: () => ({props:{hauling_plans_available:true,hauling_plans_enabled:true}}),
+        onMounted: (callback) => callback(),
         dashboardRoute: { url: () => '/dashboard' },
         router: {
             get: (url, data, options) => {

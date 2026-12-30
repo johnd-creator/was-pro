@@ -142,7 +142,9 @@ test('operator home renders Hari ini with direct actions and without management 
         .split('max-w-[1680px]')[0];
     assert.match(operatorSection, /Hari ini/);
     assert.match(operatorSection, /\+ Catat limbah B3/);
-    assert.match(operatorSection, /Perlu diperbaiki/);
+    assert.match(main, /Perlu diperbaiki/);
+    assert.match(operatorSection, /workQueue\.counts/);
+    assert.match(operatorSection, /Lihat semua/);
     assert.match(operatorSection, /Perbaiki/);
     assert.match(operatorSection, /Jadwal angkut/);
     assert.match(operatorSection, /waste_record:\s*plan\.waste_record_id/);
@@ -154,4 +156,17 @@ test('operator home renders Hari ini with direct actions and without management 
     assert.doesNotMatch(operatorSection, /Ringkasan operasional siap\./);
     assert.doesNotMatch(operatorSection, /dashboard-period/);
     assert.doesNotMatch(operatorSection, /WasteFlowChart|FabaTrendChart/);
+});
+
+test('workday reports, handover and readiness compile, and material links retain the balance period',()=>{
+ for(const name of ['pages/waste-management/Insights','pages/waste-management/Readiness','components/dashboard/ShiftAction']){
+  const result=parse(read(name));
+  assert.deepEqual(result.errors,[]);
+  assert.deepEqual(compileTemplate({source:result.descriptor.template.content,filename:name+'.vue',id:name}).errors,[]);
+ }
+ const list=read('pages/waste-management/faba/utilization/Index');
+ assert.match(list,/entry\.transaction_date\.startsWith\(period\.value\)/);
+ assert.match(list,/props\.initialMaterial/);
+ assert.match(faba,/material_type: e\.name/);
+ assert.match(main,/plan\.claim\?\.mine/);
 });

@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { CalendarDays, RefreshCw } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 
 import { index as notificationIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalInboxController';
 import CompactStat from '@/components/dashboard/CompactStat.vue';
 import ComplianceHero from '@/components/dashboard/ComplianceHero.vue';
 import DistributionSummary from '@/components/dashboard/DistributionSummary.vue';
 import FabaTrendChart from '@/components/dashboard/FabaTrendChart.vue';
+import ShiftAction from '@/components/dashboard/ShiftAction.vue';
 import TaskListPanel from '@/components/dashboard/TaskListPanel.vue';
 import WasteFlowChart from '@/components/dashboard/WasteFlowChart.vue';
 import Link from '@/components/OrganizationLink.vue';
@@ -19,8 +20,11 @@ import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { dashboard as dashboardRoute } from '@/routes';
+import { insights, readiness } from '@/routes/waste-management';
 import wasteManagementRoutes from '@/routes/waste-management';
+import { index as calendar } from '@/routes/waste-management/hauling-plans';
 import type { BreadcrumbItem, FabaChartData, WasteChartData } from '@/types';
+import type { ShiftPanel, Claim } from '@/types/hauling-plan';
 import type {
     OperationalAlert,
     NotificationSummary,
@@ -86,9 +90,40 @@ interface DashboardTaskItem {
     href: string;
 }
 
+type WorkGroup = 'revision' | 'waiting' | 'help';
+const groups: Record<WorkGroup, string> = {
+    revision: 'Perlu diperbaiki',
+    waiting: 'Menunggu pemeriksaan',
+    help: 'Perlu bantuan',
+};
 interface Props {
+    handover?: ShiftPanel | null;
+    focusQueue?: boolean;
+    workQueue?: {
+        preview?: boolean;
+        counts: Record<WorkGroup, number>;
+        group: WorkGroup;
+        page: number;
+        pages: number;
+        items: {
+            id: string;
+            kind: string;
+            title: string;
+            quantity: number;
+            unit: string;
+            reason: string | null;
+            time: string;
+            href: string;
+        }[];
+    } | null;
     dailyPlans?: {
+        claim?: Claim | null;
         id: string;
+        record_number?: string;
+        waste_type?: string;
+        source?: string;
+        pending?: number;
+        approved?: number;
         waste_record_id?: string;
         date: string;
         late: boolean;
@@ -264,6 +299,13 @@ const annualFabaStats = computed(() => [
 
 const isOperatorHome = computed(() => props.taskContext === 'operator');
 const canCreateRecord = computed(() => hasPermission('waste_records.create'));
+const page = usePage();
+onMounted(() => {
+    if (props.focusQueue) {
+        const queue = document.querySelector<HTMLElement>('[data-work-queue]');
+        (queue?.querySelector<HTMLElement>('li a') ?? queue)?.focus();
+    }
+});
 const canCreateHauling = computed(() => hasPermission('waste_hauling.create'));
 const canCreateFabaProduction = computed(() =>
     hasPermission('faba_production.create'),
@@ -271,16 +313,17 @@ const canCreateFabaProduction = computed(() =>
 const canCreateFabaUtilization = computed(() =>
     hasPermission('faba_utilization.create'),
 );
-const operatorRevisionTasks = computed(() =>
-    props.wasteTasks.filter((task) => task.task_group === 'revision'),
-);
 const operatorPlans = computed(() => props.dailyPlans ?? []);
-const hasOperatorTasks = computed(
-    () =>
-        operatorRevisionTasks.value.length > 0 ||
-        operatorPlans.value.length > 0 ||
-        props.fabaTasks.length > 0,
-);
+function scheduleDate(date: string) {
+    return new Date(date + 'T00:00:00').toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+function queueUrl(queue: WorkGroup, queue_page = 1) {
+    return dashboardRoute.url({ query: { queue, queue_page } });
+}
 
 const dashboardPanels = computed(() => [
     { value: 'b3', label: 'Limbah B3' },
@@ -345,61 +388,129 @@ function refreshDashboard(): void {
             </header>
 
             <section
-                aria-labelledby="operator-revision-heading"
-                class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                data-work-queue
+                tabindex="-1"
+                aria-label="Pekerjaan saya"
+                class="rounded-2xl border bg-card p-4"
             >
-                <div class="flex items-center justify-between gap-2">
-                    <h2
-                        id="operator-revision-heading"
-                        class="text-base font-semibold text-slate-950 dark:text-white"
-                    >
-                        Perlu diperbaiki
-                    </h2>
-                    <span
-                        class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-200"
-                    >
-                        {{ operatorRevisionTasks.length }}
-                    </span>
-                </div>
-                <ul
-                    v-if="operatorRevisionTasks.length"
-                    class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"
-                >
-                    <li
-                        v-for="task in operatorRevisionTasks"
-                        :key="task.id"
-                        class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                        <div class="min-w-0">
-                            <p
-                                class="font-medium text-slate-950 dark:text-white"
-                            >
-                                {{ task.title }}
-                            </p>
-                            <p
-                                class="text-sm text-slate-600 dark:text-slate-300"
-                            >
-                                {{ task.subtitle }}
-                            </p>
-                        </div>
-                        <Link
-                            :href="task.href"
-                            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-600 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-                        >
-                            Perbaiki
-                        </Link>
-                    </li>
-                </ul>
-                <p
-                    v-else
-                    class="mt-2 text-sm text-slate-500 dark:text-slate-400"
-                >
-                    {{
-                        hasOperatorTasks
-                            ? 'Tidak ada catatan yang perlu diperbaiki.'
-                            : 'Tidak ada tugas tertunda.'
-                    }}
+                <p v-if="!workQueue" role="alert">
+                    Antrean belum dapat dimuat.
+                    <button class="underline" @click="refreshDashboard">
+                        Coba lagi
+                    </button>
                 </p>
+                <template v-else>
+                    <nav class="flex flex-wrap gap-2" aria-label="Status tugas">
+                        <Link
+                            v-for="(label, key) in groups"
+                            :key="key"
+                            :href="queueUrl(key)"
+                            :aria-current="
+                                key === workQueue.group ? 'page' : undefined
+                            "
+                            class="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium"
+                            :class="
+                                key === workQueue.group
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-muted'
+                            "
+                            >{{ label }} ({{ workQueue.counts[key] }})</Link
+                        >
+                    </nav>
+                    <p v-if="workQueue.group === 'help'" class="mt-3 text-sm">
+                        Hubungi Koordinator untuk transaksi yang terkunci atau
+                        memerlukan tindak lanjut.
+                    </p>
+                    <ul class="divide-y">
+                        <li
+                            v-for="task in workQueue.items"
+                            :key="task.kind + task.id"
+                            class="flex flex-wrap items-center justify-between gap-3 py-3"
+                        >
+                            <div class="min-w-0 flex-1 basis-52 break-words">
+                                <p class="font-medium">
+                                    {{ task.title }} · {{ task.quantity }}
+                                    {{ task.unit }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    Diperbarui
+                                    {{
+                                        new Date(task.time).toLocaleString(
+                                            'id-ID',
+                                        )
+                                    }}
+                                </p>
+                                <details
+                                    v-if="
+                                        task.reason && task.reason.length > 110
+                                    "
+                                    class="mt-1 text-sm"
+                                >
+                                    <summary class="cursor-pointer">
+                                        {{ task.reason.slice(0, 110) }}… Baca
+                                        selengkapnya
+                                    </summary>
+                                    {{ task.reason }}
+                                </details>
+                                <p
+                                    v-else-if="task.reason"
+                                    class="mt-1 text-sm whitespace-pre-line"
+                                >
+                                    {{ task.reason }}
+                                </p>
+                            </div>
+                            <Link
+                                :href="task.href"
+                                class="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-semibold"
+                                >{{
+                                    workQueue.group === 'revision'
+                                        ? 'Perbaiki'
+                                        : 'Lihat detail'
+                                }}</Link
+                            >
+                        </li>
+                    </ul>
+                    <p
+                        v-if="!workQueue.items.length"
+                        class="mt-3 text-sm text-muted-foreground"
+                    >
+                        {{
+                            Object.values(workQueue.counts).some(Boolean)
+                                ? 'Tidak ada tugas pada status ini.'
+                                : 'Tidak ada tugas tertunda.'
+                        }}
+                    </p>
+                    <Link
+                        v-if="workQueue.preview && workQueue.pages > 1"
+                        :href="queueUrl(workQueue.group)"
+                        class="text-sm font-semibold underline"
+                        >Lihat semua ({{
+                            workQueue.counts[workQueue.group]
+                        }})</Link
+                    >
+                    <nav
+                        v-else-if="workQueue.pages > 1"
+                        class="flex justify-between gap-3 text-sm"
+                    >
+                        <Link
+                            v-if="workQueue.page > 1"
+                            :href="
+                                queueUrl(workQueue.group, workQueue.page - 1)
+                            "
+                            >Sebelumnya</Link
+                        >
+                        <span
+                            >{{ workQueue.page }} / {{ workQueue.pages }}</span
+                        >
+                        <Link
+                            v-if="workQueue.page < workQueue.pages"
+                            :href="
+                                queueUrl(workQueue.group, workQueue.page + 1)
+                            "
+                            >Berikutnya</Link
+                        >
+                    </nav>
+                </template>
             </section>
 
             <section
@@ -419,35 +530,67 @@ function refreshDashboard(): void {
                         {{ operatorPlans.length }}
                     </span>
                 </div>
+                <Link
+                    v-if="
+                        canCreateHauling &&
+                        page.props.hauling_plans_available &&
+                        page.props.hauling_plans_enabled
+                    "
+                    class="inline-flex min-h-11 items-center text-sm underline"
+                    :href="calendar()"
+                    >Lihat kalender angkut</Link
+                >
                 <ul
                     v-if="operatorPlans.length"
                     class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"
                 >
                     <li
-                        v-for="plan in operatorPlans"
+                        v-for="(plan, index) in operatorPlans"
                         :key="plan.id"
                         class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                     >
                         <div class="min-w-0">
                             <p
+                                v-if="
+                                    !index ||
+                                    operatorPlans[index - 1].late !== plan.late
+                                "
+                                class="text-xs font-semibold text-muted-foreground uppercase"
+                            >
+                                {{ plan.late ? 'Terlambat' : 'Hari ini' }}
+                            </p>
+                            <p
                                 class="font-medium text-slate-950 dark:text-white"
                             >
-                                {{ plan.date }}
-                                <span
-                                    v-if="plan.late"
-                                    class="ml-2 text-xs font-semibold text-red-700 dark:text-red-400"
+                                {{ plan.record_number }} · {{ plan.waste_type }}
+                                <span class="block text-sm font-normal"
+                                    >{{
+                                        plan.source || 'Sumber belum tercatat'
+                                    }}
+                                    · {{ scheduleDate(plan.date) }}</span
                                 >
-                                    Terlambat
-                                </span>
                             </p>
                             <p
                                 class="text-sm text-slate-600 tabular-nums dark:text-slate-300"
                             >
-                                Sisa {{ plan.balance }} {{ plan.unit }}
+                                Sisa {{ plan.balance }} {{ plan.unit }} ·
+                                Disetujui {{ plan.approved ?? 0 }}
+                                {{ plan.unit }} · Menunggu
+                                {{ plan.pending ?? 0 }} {{ plan.unit }}
                             </p>
                         </div>
+                        <ShiftAction
+                            v-if="handover"
+                            :panel="handover"
+                            :plan="plan.id"
+                            :claim="plan.claim"
+                        />
                         <Link
-                            v-if="canCreateHauling && plan.waste_record_id"
+                            v-if="
+                                canCreateHauling &&
+                                plan.waste_record_id &&
+                                (!handover || plan.claim?.mine)
+                            "
                             :href="
                                 wasteManagementRoutes.haulings.create.url({
                                     query: {
@@ -516,6 +659,47 @@ function refreshDashboard(): void {
                 Ringkasan belum dapat diperbarui. Data sebelumnya tetap
                 ditampilkan. Coba perbarui kembali.
             </p>
+            <nav v-if="teamHome" class="flex flex-wrap gap-3 text-sm">
+                <Link
+                    v-if="hasPermission('waste_types.view')"
+                    :href="readiness()"
+                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
+                    >Kesiapan data master</Link
+                >
+                <Link
+                    v-if="
+                        hasPermission('waste_hauling.view_all') &&
+                        hasPermission('waste_records.view_all')
+                    "
+                    :href="insights()"
+                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
+                    >Analisis pengangkutan</Link
+                >
+            </nav>
+            <section
+                v-if="handover?.supervisor && operatorPlans.length"
+                class="rounded-xl border p-4"
+            >
+                <h2 class="font-semibold">
+                    Petugas angkut · Hari ini dan terlambat
+                </h2>
+                <div
+                    v-for="plan in operatorPlans"
+                    :key="plan.id"
+                    class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+                >
+                    <p>
+                        {{ plan.record_number }} · {{ plan.waste_type }} ·
+                        {{ scheduleDate(plan.date) }} · Sisa {{ plan.balance }}
+                        {{ plan.unit }}
+                    </p>
+                    <ShiftAction
+                        :panel="handover"
+                        :plan="plan.id"
+                        :claim="plan.claim"
+                    />
+                </div>
+            </section>
             <section
                 v-if="teamHome"
                 class="space-y-3"

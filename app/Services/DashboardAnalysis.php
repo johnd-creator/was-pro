@@ -20,11 +20,16 @@ class DashboardAnalysis
         }
         $day = $service->actualDateLimit();
 
-        return WasteHaulingPlan::query()->where('status', 'approved')->whereDate('planned_date', '<=', $day)
+        $rows = WasteHaulingPlan::query()->where('status', 'approved')->whereDate('planned_date', '<=', $day)
             ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
+            ->with(['wasteRecord.wasteType:id,name'])
+            ->withSum(['haulings as pending' => fn ($q) => $q->where('status', 'pending_approval')], 'quantity')
             ->withSum(['haulings as used' => fn ($q) => $q->whereIn('status', ['approved', 'pending_approval'])], 'quantity')
             ->orderBy('planned_date')->get()->filter(fn ($plan) => $plan->schedule_decision !== 'pending' && (float) $plan->used < (float) $plan->quantity)
-            ->map(fn ($plan) => ['id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
+            ->map(fn ($plan) => ['record_number' => $plan->wasteRecord?->record_number, 'waste_type' => $plan->wasteRecord?->wasteType?->name, 'source' => $plan->wasteRecord?->source, 'pending' => (float) $plan->pending, 'approved' => round((float) $plan->used - (float) $plan->pending, 2), 'id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
+        $states = app(PlanHandover::class)->states($user, array_column($rows, 'id'));
+
+        return array_map(fn ($row) => [...$row, 'claim' => $states[$row['id']] ?? null], $rows);
     }
 
     private function logistics(Builder $records, string $start, string $end, bool $enabled): array
@@ -60,11 +65,8 @@ class DashboardAnalysis
             COUNT(*) FILTER (WHERE movement_type IN ('adjustment_in','adjustment_out') AND approval_status='approved') AS corrections,
             AVG(EXTRACT(EPOCH FROM (approved_at - submitted_at))/3600) FILTER (WHERE approval_status='approved' AND approved_at >= submitted_at) AS hours")->first();
         $growth = [];
-        if ($year === now()->year) {
-            $rates = FabaMovement::query()->approved()->whereBetween('transaction_date', [today()->subDays(29), today()])
-                ->whereNotIn('movement_type', [FabaMovement::TYPE_ADJUSTMENT_IN, FabaMovement::TYPE_ADJUSTMENT_OUT, FabaMovement::TYPE_OPENING_BALANCE])
-                ->selectRaw("material_type, SUM(CASE WHEN stock_effect='in' THEN quantity ELSE -quantity END) AS net, COUNT(DISTINCT transaction_date) AS days")
-                ->groupBy('material_type')->get()->filter(fn ($row) => $row->days >= 7)->mapWithKeys(fn ($row) => [$row->material_type => $row->net / 30])->all();
+        if ($year === (int) substr(app(HaulingPlans::class)->actualDateLimit(), 0, 4)) {
+            $rates = app(OperationalInsights::class)->activity(app(HaulingPlans::class)->actualDateLimit())->filter(fn ($row) => $row->days >= 7)->map(fn ($row) => $row->net / 30)->all();
         }
 
         $growth = array_filter($rates ?? [], fn ($v) => $v > 0);
@@ -91,7 +93,7 @@ class DashboardAnalysis
                 ->map(fn ($rows, $unit) => ['unit' => $unit, 'planned' => round($rows->sum('quantity'), 2),
                     'actual' => round($rows->flatMap->haulings->sum('quantity'), 2),
                     'due' => $rows->filter(fn ($p) => $p->planned_date->toDateString() <= min($end, $service->actualDateLimit()))->count(),
-                    'onTime' => $rows->filter(fn ($p) => $p->planned_date->toDateString() <= min($end, $service->actualDateLimit()) && round($p->haulings->filter(fn ($h) => $h->hauling_date <= $p->planned_date)->sum('quantity'), 2) >= (float) $p->quantity)->count()])->values();
+                    'onTime' => $rows->filter(fn ($p) => $p->planned_date->toDateString() <= min($end, $service->actualDateLimit()) && app(OperationalInsights::class)->onTime($p))->count()])->values();
         }
 
         return ['logistics' => $user->hasPermission('waste_hauling.view_all') ? $this->logistics($records, $start, $end, $enabled) : null, 'monthly' => $monthly, 'plans' => $plans, 'canPlan' => $enabled && $user->hasPermission('hauling_plans.manage') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))];
