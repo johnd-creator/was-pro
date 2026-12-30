@@ -101,6 +101,7 @@ function usersListOrganizationFixture(): array
         app(\App\Services\TenantService::class)->createSchema($organization->schema_name);
     }
     $supervisorRole = Role::where('slug', 'supervisor')->firstOrFail();
+    $supervisorRole->permissions()->syncWithoutDetaching(\App\Models\Permission::where('slug', 'users.view')->pluck('id'));
     $superAdmin = User::factory()->create(['organization_id' => $organizationA->id, 'is_super_admin' => true]);
     $supervisorA = User::factory()->create(['organization_id' => $organizationA->id, 'role_id' => $supervisorRole->id, 'is_super_admin' => false]);
     $supervisorB = User::factory()->create(['organization_id' => $organizationB->id, 'role_id' => $supervisorRole->id, 'is_super_admin' => false]);
@@ -125,7 +126,7 @@ test('assigned superadmin receives foreign organization users with exact filter 
         }));
 });
 
-test('ordinary supervisor Users list stays within assigned organization despite foreign query filter', function (string $own, string $foreign, string $actor) {
+test('supervisor explicitly granted users.view Users list stays within assigned organization despite foreign query filter', function (string $own, string $foreign, string $actor) {
     $fixture = usersListOrganizationFixture();
 
     $this->actingAs($fixture[$actor])->get(route('admin.users.index', ['organization_id' => $fixture[$foreign]->id]))

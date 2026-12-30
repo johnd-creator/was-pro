@@ -6,7 +6,7 @@ use App\Models\User;
 use Database\Seeders\CoordinatorRoleSeeder;
 use Inertia\Testing\AssertableInertia;
 
-test('coordinator is between supervisor and operator with operational but no approval or administrative permissions', function () {
+test('coordinator is between supervisor and operator with record review but no transport FABA or administrative permissions', function () {
     $coordinator = Role::where('slug', 'coordinator')->firstOrFail();
     $operator = Role::where('slug', 'operator')->firstOrFail();
     $supervisor = Role::where('slug', 'supervisor')->firstOrFail();
@@ -18,8 +18,8 @@ test('coordinator is between supervisor and operator with operational but no app
         ->and($permissions->sort()->values()->all())->toBe(collect(CoordinatorRoleSeeder::PERMISSION_SLUGS)->sort()->values()->all())
         ->and($operator->permissions->pluck('slug')->diff($permissions))->toHaveCount(0)
         ->and($permissions->diff($supervisor->permissions->pluck('slug')))->toHaveCount(0)
-        ->and($permissions->filter(fn ($slug) => preg_match('/\.(approve|reject|reopen|manage|delete)$/', $slug)))->toHaveCount(0)
-        ->and($permissions->filter(fn ($slug) => preg_match('/^(users|roles|organizations|operational_audit|faba_master)\./', $slug)))->toHaveCount(0);
+        ->and($permissions->reject(fn ($slug) => in_array($slug, ['waste_records.approve', 'waste_records.reject', 'hauling_plans.manage']))->filter(fn ($slug) => preg_match('/\.(approve|reject|reopen|manage|delete)$/', $slug)))->toHaveCount(0)
+        ->and($permissions->reject(fn ($slug) => $slug === 'users.send_password_reset')->filter(fn ($slug) => preg_match('/^(users|roles|organizations|operational_audit)\./', $slug)))->toHaveCount(0);
 });
 
 test('coordinator installation is additive idempotent and preserves existing role customizations and users', function () {
@@ -81,4 +81,24 @@ test('admin role and user pages list coordinator at its hierarchy level', functi
         ->assertJsonPath('roles.3.level', 40);
     $this->get(route('admin.users.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('admin/Users')->where('roles', fn ($roles) => $roles->pluck('slug')->all() === $slugs));
+});
+
+test('record review upgrade is additive idempotent and preserves custom role and users', function () {
+    $role = Role::where('slug', 'coordinator')->firstOrFail();
+    $role->update(['description' => 'Custom role']);
+    $role->permissions()->sync(Permission::where('slug', 'dashboard.view')->pluck('id'));
+    $before = $role->getAttributes();
+    $others = Role::where('slug', '!=', 'coordinator')->with('permissions')->get()->toArray();
+    $this->seed(\Database\Seeders\CoordinatorRecordReviewSeeder::class);
+    $this->seed(\Database\Seeders\CoordinatorRecordReviewSeeder::class);
+    expect($role->fresh()->getAttributes())->toBe($before)
+        ->and($role->fresh()->permissions->pluck('slug')->sort()->values()->all())->toBe(['dashboard.view', 'waste_records.approve', 'waste_records.reject'])
+        ->and(Role::where('slug', '!=', 'coordinator')->with('permissions')->get()->toArray())->toBe($others);
+});
+test('record review upgrade refuses inactive coordinator without changing permissions', function () {
+    $role = Role::where('slug', 'coordinator')->firstOrFail();
+    $role->update(['is_active' => false]);
+    $before = $role->permissions->pluck('id')->all();
+    expect(fn () => $this->seed(\Database\Seeders\CoordinatorRecordReviewSeeder::class))->toThrow(RuntimeException::class);
+    expect($role->fresh()->permissions->pluck('id')->all())->toBe($before);
 });

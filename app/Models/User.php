@@ -98,7 +98,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->role && $this->role->slug === $roleSlug;
+        return $this->role && $this->role->is_active && $this->role->slug === $roleSlug;
     }
 
     /**
@@ -110,7 +110,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->role && $this->role->hasPermission($permissionSlug);
+        return $this->role && $this->role->is_active && $this->role->hasPermission($permissionSlug);
     }
 
     /**

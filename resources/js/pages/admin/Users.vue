@@ -61,6 +61,8 @@ interface Role {
 }
 
 interface User {
+    can_edit: boolean;
+    can_delete: boolean;
     id: string;
     name: string;
     email: string;
@@ -75,6 +77,7 @@ type Props = {
     users: User[];
     organizations: Organization[];
     roles: Role[];
+    canCreate: boolean;
     canManageSuperAdmins: boolean;
 };
 
@@ -450,7 +453,7 @@ function changePage(page: number): void {
 
                         <div class="space-y-3">
                             <Dialog v-model:open="dialogOpen">
-                                <DialogTrigger as-child>
+                                <DialogTrigger v-if="canCreate" as-child>
                                     <Button
                                         class="w-full justify-between"
                                         @click="openCreateDialog"
@@ -1080,6 +1083,7 @@ function changePage(page: number): void {
                                                 user.is_super_admin &&
                                                 !canManageSuperAdmins
                                             "
+                                            v-if="user.can_edit"
                                             @click="openEditDialog(user)"
                                         >
                                             Ubah
@@ -1091,6 +1095,7 @@ function changePage(page: number): void {
                                                 user.is_super_admin &&
                                                 !canManageSuperAdmins
                                             "
+                                            v-if="user.can_edit"
                                             @click="openPasswordDialog(user)"
                                         >
                                             Kata sandi
@@ -1103,6 +1108,7 @@ function changePage(page: number): void {
                                                 user.is_super_admin &&
                                                 !canManageSuperAdmins
                                             "
+                                            v-if="user.can_delete"
                                             @click="confirmDelete(user)"
                                         >
                                             Hapus

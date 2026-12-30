@@ -393,3 +393,123 @@ test('FABA warning views react to period changes without changing incoming recap
         /anomalyReport\.items/,
     );
 });
+
+test('dashboard cleanup keeps period, quantities and conditional anomaly guidance', async () => {
+    const b3 = read('pages/waste-management/b3/Dashboard.vue');
+    const main = read('pages/Dashboard.vue');
+    for (const [filename, source] of [
+        ['B3', b3],
+        ['Main', main],
+    ]) {
+        const { descriptor, errors } = parse(source);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(
+            compileTemplate({
+                source: descriptor.template.content,
+                filename,
+                id: filename,
+            }).errors,
+            [],
+        );
+    }
+    assert.match(b3, /data-testid="b3-unit-summary"/);
+    assert.match(b3, /sm:grid-cols-4/);
+    for (const amount of ['opening', 'incoming', 'outgoing', 'closing']) {
+        assert.match(b3, new RegExp('number\\(total\\.' + amount + '\\)'));
+    }
+    assert.match(b3, /Posisi {{ report.end_date }}/);
+    assert.match(b3, /'text-destructive': total.closing < 0/);
+    assert.match(
+        b3,
+        /<details[^>]*>[\s\S]*?Tentang data[\s\S]*?report.basis[\s\S]*?<\/details>/,
+    );
+    const warning = b3.match(
+        /<Link\s+v-if="stats.anomaly_count > 0"[\s\S]*?<\/Link\s*>/,
+    )[0];
+    const render = Function(
+        'Vue',
+        compile(
+            warning.replace(/<Link/g, '<a').replace(/<\/Link\s*>/g, '</a>'),
+            {
+                prefixIdentifiers: true,
+            },
+        ).code,
+    )(Vue);
+    const output = async (count) =>
+        renderToString(
+            Vue.createSSRApp({
+                render,
+                setup: () => ({
+                    stats: { anomaly_count: count },
+                    number: String,
+                    balanceUrl: '/balance',
+                }),
+            }),
+        );
+    assert.doesNotMatch(await output(0), /Periksa satuan/);
+    assert.match(await output(2), /Periksa satuan/);
+    assert.doesNotMatch(
+        main,
+        /Abu terbang yang masih tersimpan|Material yang disalurkan untuk digunakan/,
+    );
+    assert.match(main, /Saldo Fly Ash memakai\s+periode FABA\s+terbaru/);
+    assert.match(dashboard, /tpsCapacitySummary.period.period_label/);
+    assert.match(dashboard, /tpsCapacitySummary.thresholds.critical/);
+});
+
+test('main dashboard shows one workspace at a time and keeps secondary detail on demand', () => {
+    const main = read('pages/Dashboard.vue');
+    assert.match(main, /const activePanel = ref<'b3' \| 'faba'>\('b3'\)/);
+    assert.match(main, /:aria-pressed="activePanel === panel.value"/);
+    assert.match(main, /v-if="activePanel === 'b3'"/);
+    assert.match(main, /v-else-if="fabaStats"\s+id="faba"/);
+    assert.match(
+        main,
+        /<details[\s\S]*?Rincian status limbah[\s\S]*?dashboard-status-panels/,
+    );
+    assert.match(main, /Rincian tahunan &amp; komposisi material/);
+    assert.match(main, /:aria-busy="isRefreshing"/);
+    assert.match(main, /refreshError/);
+    const hero = read('components/dashboard/ComplianceHero.vue');
+    const stat = read('components/dashboard/CompactStat.vue');
+    const waste = read('components/dashboard/WasteFlowChart.vue');
+    assert.match(hero, /v-if="compact"/);
+    assert.match(hero, /totalRiskCount/);
+    assert.match(stat, /href && !compact/);
+    assert.match(waste, /v-if="latestExpiredBacklog > 0 \|\| latestSoon > 0"/);
+    assert.match(waste, /:href="expiredHref"/);
+    assert.doesNotMatch(waste, /Memantau jumlah limbah masuk yang disetujui/);
+    assert.match(
+        chart,
+        /v-if="capacityWarnings > 0 \|\| integrityWarnings > 0"/,
+    );
+    assert.match(chart, /Riwayat okupansi &amp; ambang kapasitas/);
+    for (const [name, source] of [
+        ['Main', main],
+        ['Hero', hero],
+        ['Stat', stat],
+        ['Waste', waste],
+        ['Faba', chart],
+    ]) {
+        const { descriptor, errors } = parse(source);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(
+            compileTemplate({
+                source: descriptor.template.content,
+                filename: name,
+                id: name,
+            }).errors,
+            [],
+        );
+    }
+});
+
+test('main dashboard temporarily hides critical notice without changing shared alerts', () => {
+    const main = read('pages/Dashboard.vue');
+    const hero = read('components/dashboard/ComplianceHero.vue');
+    assert.match(main, /<ComplianceHero\s+v-if="stats.expired_waste <= 0"/);
+    assert.match(hero, /Tinjau Catatan Kritis/);
+    assert.match(main, /:expired-waste="stats.expired_waste"/);
+    assert.match(main, /<WasteFlowChart/);
+    assert.match(main, /<TaskListPanel/);
+});

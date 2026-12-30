@@ -53,7 +53,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
         href: wasteManagementRoutes.haulings.index.url(),
     },
     {
-        title: 'Pending Approval',
+        title: 'Menunggu Persetujuan',
         href: wasteManagementRoutes.haulings.pendingApproval.url(),
     },
 ];
@@ -76,20 +76,19 @@ function formatDate(value: string | null): string {
 <template>
     <WasteManagementLayout
         :breadcrumbs="breadcrumbItems"
-        title="Approval Pengangkutan"
+        title="Persetujuan Pengangkutan"
     >
-        <Head title="Approval Pengangkutan Limbah" />
+        <Head title="Persetujuan Pengangkutan Limbah" />
 
         <div class="min-w-0 space-y-4 p-4">
-            <Heading title="Approval Pengangkutan" />
+            <Heading title="Persetujuan Pengangkutan" />
 
             <Card v-if="plansAvailable">
                 <CardHeader>
                     <CardTitle>Rencana menunggu persetujuan</CardTitle>
                     <CardDescription
-                        >Persetujuan rencana mengalokasikan limbah. Realisasi
-                        pengangkutan ditinjau terpisah setelah limbah
-                        keluar.</CardDescription
+                        >Rencana mengalokasikan limbah, bukan mengurangi
+                        saldo.</CardDescription
                     >
                 </CardHeader>
                 <CardContent class="space-y-3">
@@ -121,10 +120,10 @@ function formatDate(value: string | null): string {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Antrean approval</CardTitle>
+                    <CardTitle>Realisasi menunggu persetujuan</CardTitle>
                     <CardDescription
-                        >Pengajuan yang disetujui akan langsung mengurangi
-                        limbah belum terkelola.</CardDescription
+                        >Saldo berkurang setelah realisasi
+                        disetujui.</CardDescription
                     >
                 </CardHeader>
                 <CardContent>
@@ -133,7 +132,7 @@ function formatDate(value: string | null): string {
                             <TableRow>
                                 <TableHead>No. pengajuan</TableHead>
                                 <TableHead>Catatan limbah</TableHead>
-                                <TableHead>Quantity</TableHead>
+                                <TableHead>Jumlah</TableHead>
                                 <TableHead>Diajukan oleh</TableHead>
                                 <TableHead>Diajukan pada</TableHead>
                                 <TableHead>Aksi</TableHead>
@@ -181,7 +180,7 @@ function formatDate(value: string | null): string {
                                                     hauling.id,
                                                 ).url
                                             "
-                                            >Review</Link
+                                            >Tinjau</Link
                                         >
                                     </Button>
                                 </TableCell>
@@ -192,7 +191,7 @@ function formatDate(value: string | null): string {
                                     class="py-8 text-center text-sm text-muted-foreground"
                                 >
                                     Tidak ada pengajuan pengangkutan yang
-                                    menunggu approval.
+                                    menunggu persetujuan.
                                 </TableCell>
                             </TableRow>
                         </TableBody>

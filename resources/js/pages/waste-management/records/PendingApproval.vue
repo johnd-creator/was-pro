@@ -11,13 +11,7 @@ import { computed, ref } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -36,6 +30,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -231,104 +226,29 @@ const { scopedUrl } = useOrganizationContext();
                     <AlertDescription>{{ errorMessage }}</AlertDescription>
                 </Alert>
 
-                <section class="space-y-4">
-                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                        <div class="space-y-4">
-                            <div class="space-y-3">
-                                <Heading title="Menunggu Persetujuan" />
-                            </div>
-
-                            <div class="flex flex-wrap gap-3">
-                                <div
-                                    class="wm-chip px-3 py-1.5 text-xs font-medium"
-                                >
-                                    Total antrian: {{ wasteRecords.length }}
-                                </div>
-                                <div
-                                    class="wm-chip-amber px-3 py-1.5 text-xs font-medium"
-                                >
-                                    Review aktif
-                                </div>
-                            </div>
+                <section class="space-y-3">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <div class="flex flex-wrap items-center gap-3">
+                            <Heading title="Menunggu Persetujuan" />
+                            <span class="wm-chip px-3 py-1.5 text-xs"
+                                >{{ wasteRecords.length }} catatan</span
+                            >
                         </div>
-
-                        <div
-                            class="wm-surface-panel space-y-4 rounded-[28px] p-5"
+                        <Button variant="outline" size="sm" as-child
+                            ><Link
+                                :href="
+                                    wasteManagementRoutes.records.index().url
+                                "
+                                >Semua catatan</Link
+                            ></Button
                         >
-                            <div class="space-y-2">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Rute Cepat
-                                </p>
-                                <p
-                                    class="text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
-                                >
-                                    Kembali ke monitor utama
-                                </p>
-                            </div>
-
-                            <Button
-                                variant="outline"
-                                class="w-full justify-start border-white/90 bg-white/85 shadow-sm hover:bg-white dark:bg-slate-950 dark:bg-slate-950/80"
-                                as-child
-                            >
-                                <Link
-                                    :href="
-                                        wasteManagementRoutes.records.index()
-                                            .url
-                                    "
-                                >
-                                    Kembali ke semua catatan
-                                </Link>
-                            </Button>
-
-                            <div class="wm-surface-subtle rounded-[22px] p-4">
-                                <p
-                                    class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Cara pakai
-                                </p>
-                                <p
-                                    class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Gunakan approve cepat untuk kasus yang
-                                    jelas, lalu buka detail saat butuh validasi
-                                    konteks lebih lengkap.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="space-y-4">
-                    <div class="flex items-end justify-between gap-4">
-                        <div>
-                            <p
-                                class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                            >
-                                Antrian Review
-                            </p>
-                            <h3
-                                class="mt-2 flex items-center gap-3 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
-                            >
-                                <span class="h-px w-8 bg-slate-300" />
-                                Antrian review
-                            </h3>
-                        </div>
                     </div>
 
                     <Card
                         class="wm-surface-elevated overflow-hidden rounded-[30px] dark:bg-slate-950/95"
                     >
-                        <CardHeader class="pb-4">
-                            <CardTitle>Antrian review</CardTitle>
-                            <CardDescription>
-                                Gunakan halaman ini untuk triage cepat. Buka
-                                detail saat Anda membutuhkan konteks lebih
-                                lengkap sebelum mengambil keputusan.
-                            </CardDescription>
-                        </CardHeader>
                         <CardContent class="px-0 pb-0">
                             <div class="overflow-x-auto">
                                 <Table

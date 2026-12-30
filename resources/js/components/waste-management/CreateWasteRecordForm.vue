@@ -171,7 +171,7 @@ const { scopedUrl } = useOrganizationContext();
         <form @submit.prevent="submit" class="space-y-4">
             <!-- Basic Information Card -->
             <Card class="border-slate-200 dark:border-slate-800">
-                <CardContent class="space-y-4 p-6">
+                <CardContent class="space-y-4 p-4">
                     <div class="grid gap-3">
                         <Label for="date" class="text-sm"
                             >Tanggal pencatatan *</Label
@@ -215,10 +215,7 @@ const { scopedUrl } = useOrganizationContext();
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                        <p class="text-xs text-muted-foreground">
-                            Pilih jenis limbah yang paling sesuai agar masa
-                            simpan dihitung dengan benar.
-                        </p>
+
                         <InputError :message="form.errors.waste_type_id" />
                     </div>
                 </CardContent>
@@ -239,7 +236,7 @@ const { scopedUrl } = useOrganizationContext();
                         expiryInfo.variant === 'neutral',
                 }"
             >
-                <CardContent class="space-y-4 p-6">
+                <CardContent class="space-y-4 p-4">
                     <div class="flex items-start gap-3">
                         <component
                             :is="
@@ -308,7 +305,7 @@ const { scopedUrl } = useOrganizationContext();
                                         {{ expiryInfo.daysLabel }}
                                     </p>
                                 </div>
-                                <div>
+                                <div v-if="expiryInfo.variant !== 'safe'">
                                     <p
                                         class="text-xs font-medium text-slate-600 dark:text-slate-300"
                                     >
@@ -328,7 +325,7 @@ const { scopedUrl } = useOrganizationContext();
 
             <!-- Quantity & Unit Card -->
             <Card class="border-slate-200 dark:border-slate-800">
-                <CardContent class="space-y-4 p-6">
+                <CardContent class="space-y-4 p-4">
                     <div class="grid gap-4 md:grid-cols-2">
                         <div class="space-y-2">
                             <Label for="quantity" class="text-sm"
@@ -343,9 +340,7 @@ const { scopedUrl } = useOrganizationContext();
                                 required
                                 placeholder="0.00"
                             />
-                            <p class="text-xs text-muted-foreground">
-                                Masukkan jumlah limbah sesuai hasil timbangan.
-                            </p>
+
                             <InputError :message="form.errors.quantity" />
                         </div>
 
@@ -368,10 +363,7 @@ const { scopedUrl } = useOrganizationContext();
                                     <SelectItem value="g">Gram (g)</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <p class="text-xs text-muted-foreground">
-                                Gunakan satuan yang sama dengan proses
-                                penimbangan.
-                            </p>
+
                             <InputError :message="form.errors.unit" />
                         </div>
                     </div>
@@ -380,7 +372,7 @@ const { scopedUrl } = useOrganizationContext();
 
             <!-- Additional Information Card -->
             <Card class="border-slate-200 dark:border-slate-800">
-                <CardContent class="space-y-4 p-6">
+                <CardContent class="space-y-4 p-4">
                     <div class="space-y-2">
                         <Label for="source_id">Sumber limbah</Label>
                         <select
@@ -403,8 +395,7 @@ const { scopedUrl } = useOrganizationContext();
                             v-if="!props.wasteSources?.length"
                             class="text-xs text-muted-foreground"
                         >
-                            Master sumber belum tersedia. Pengelola dapat
-                            menambahkannya di Master Data.
+                            Pilihan belum tersedia. Hubungi Koordinator.
                         </p>
                         <p
                             v-if="form.errors.source_id"
@@ -423,9 +414,7 @@ const { scopedUrl } = useOrganizationContext();
                             placeholder="Catatan tambahan untuk tim operasional"
                             rows="2"
                         />
-                        <p class="text-xs text-muted-foreground">
-                            Catatan ini dipakai untuk kebutuhan internal.
-                        </p>
+
                         <InputError :message="form.errors.notes" />
                     </div>
                 </CardContent>
@@ -438,10 +427,6 @@ const { scopedUrl } = useOrganizationContext();
                 event="record"
             /><!-- Actions -->
             <div class="flex items-center justify-end gap-3 pt-2">
-                <p class="mr-auto text-xs text-muted-foreground">
-                    Setelah disimpan, catatan limbah akan berstatus draf dan
-                    dapat ditinjau.
-                </p>
                 <Button
                     type="submit"
                     :disabled="geoBlocked || form.processing"
@@ -449,7 +434,7 @@ const { scopedUrl } = useOrganizationContext();
                 >
                     <Spinner v-if="form.processing" class="mr-2 h-4 w-4" />
                     <span v-if="form.processing">Menyimpan...</span>
-                    <span v-else>Simpan catatan</span>
+                    <span v-else>Simpan draf</span>
                 </Button>
             </div>
         </form>

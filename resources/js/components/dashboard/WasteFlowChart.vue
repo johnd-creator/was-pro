@@ -2,13 +2,7 @@
 import { computed, ref } from 'vue';
 import BaseEChart from '@/components/dashboard/BaseEChart.vue';
 import Link from '@/components/OrganizationLink.vue';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { DashboardEChartsOption } from '@/composables/useDashboardEChart';
 import {
     dashboardChartPalette,
@@ -348,13 +342,6 @@ function formatQuantity(value: number): string {
                     <CardTitle class="wm-text-primary text-base">
                         Limbah masuk, pengangkutan & sisa
                     </CardTitle>
-                    <CardDescription
-                        class="wm-text-secondary text-sm leading-6"
-                    >
-                        Memantau jumlah limbah masuk yang disetujui, jumlah
-                        terangkut, sisa akhir periode, dan risiko batas simpan
-                        tiap periode.
-                    </CardDescription>
                     <p
                         v-if="hasOtherUnits"
                         class="text-xs font-medium text-amber-700 dark:text-amber-300"
@@ -470,20 +457,20 @@ function formatQuantity(value: number): string {
                 Belum ada kuantitas pada satuan dan periode ini.
             </p>
             <div
-                class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"
+                class="grid grid-cols-2 gap-3 xl:grid-cols-4"
                 data-testid="waste-kpis"
             >
                 <div
                     v-for="kpi in kpis"
                     :key="kpi.label"
-                    class="flex min-w-0 flex-col gap-2 rounded-xl bg-slate-50 p-4 dark:bg-slate-950"
+                    class="flex min-w-0 flex-col gap-1 rounded-lg bg-slate-50 p-3 dark:bg-slate-950"
                 >
                     <p class="wm-text-secondary text-xs font-semibold">
                         {{ kpi.label }}
                     </p>
                     <p
                         :class="[
-                            'text-2xl font-semibold tracking-tight tabular-nums',
+                            'text-xl font-semibold tracking-tight tabular-nums',
                             kpi.tone,
                         ]"
                     >
@@ -496,54 +483,55 @@ function formatQuantity(value: number): string {
                 </div>
             </div>
             <div
-                class="flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3 text-sm"
-                :class="
-                    latestExpiredBacklog > 0
-                        ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200'
-                        : 'wm-surface-subtle wm-text-secondary'
-                "
+                v-if="latestExpiredBacklog > 0 || latestSoon > 0"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
                 role="status"
             >
-                <div class="space-y-1">
-                    <p class="font-semibold">
-                        {{
-                            latestExpiredBacklog > 0
-                                ? `${formatQuantity(latestExpiredBacklog)} melewati batas simpan dari ${formatQuantity(latestBacklog)} yang belum terangkut (${latest?.expired_backlog_count ?? 0} catatan). Prioritaskan pengangkutan.`
-                                : 'Tidak ada sisa limbah melewati batas simpan pada periode ini.'
-                        }}
-                    </p>
-                    <p class="text-xs">
-                        {{ latest?.snapshot_label }} · {{ chartUnit }} · catatan
-                        pada halaman tujuan mengikuti hak akses Anda.
-                    </p>
-                    <p class="text-xs">
-                        Sisa limbah
-                        {{
-                            backlogChange > 0
-                                ? 'naik'
-                                : backlogChange < 0
-                                  ? 'turun'
-                                  : 'tetap'
-                        }}
-                        {{ formatQuantity(Math.abs(backlogChange)) }} dibanding
-                        bulan sebelumnya. Mendekati batas (7 hari):
-                        {{ formatQuantity(latestSoon) }}.
-                    </p>
-                </div>
+                <p>
+                    <span v-if="latestExpiredBacklog > 0" class="font-semibold"
+                        >Lewat batas:
+                        {{ formatQuantity(latestExpiredBacklog) }}.</span
+                    >
+                    <span v-if="latestSoon > 0"
+                        >Mendekati batas (7 hari):
+                        {{ formatQuantity(latestSoon) }}.</span
+                    >
+                </p>
                 <Link
                     v-if="latestExpiredBacklog > 0"
                     :href="expiredHref"
-                    class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-current px-3 py-2 text-xs font-semibold"
-                    >Lihat Limbah Melewati Batas Simpan</Link
+                    class="inline-flex min-h-11 items-center font-semibold underline underline-offset-2"
+                    >Tinjau limbah lewat batas</Link
                 >
             </div>
-
             <div class="wm-panel rounded-2xl border p-3">
                 <BaseEChart
                     :option="wasteChartOption"
                     height-class="h-[270px] sm:h-[300px]"
                 />
             </div>
+            <details class="text-xs text-slate-500 dark:text-slate-400">
+                <summary
+                    class="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
+                >
+                    Tentang data
+                </summary>
+                <p class="mt-2">
+                    Jumlah masuk dan terangkut adalah transaksi disetujui selama
+                    enam bulan; sisa dan batas simpan mengikuti tanggal posisi.
+                    Termasuk sisa dari periode sebelumnya. Sisa limbah
+                    {{
+                        backlogChange > 0
+                            ? 'naik'
+                            : backlogChange < 0
+                              ? 'turun'
+                              : 'tetap'
+                    }}
+                    {{ formatQuantity(Math.abs(backlogChange)) }} dibanding
+                    bulan sebelumnya. Catatan pada halaman tujuan mengikuti hak
+                    akses Anda.
+                </p>
+            </details>
         </CardContent>
     </Card>
 </template>

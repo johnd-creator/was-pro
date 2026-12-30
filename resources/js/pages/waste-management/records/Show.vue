@@ -8,19 +8,14 @@ import {
     LoaderCircle,
     RotateCcw,
     Send,
+    Trash2,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import WasteRecordsController from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
 import Link from '@/components/OrganizationLink.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
@@ -112,6 +107,7 @@ type Props = {
     wasteRecord: WasteRecord;
     abilities: {
         can_edit: boolean;
+        can_delete: boolean;
         can_submit: boolean;
         can_approve: boolean;
         can_reject: boolean;
@@ -140,9 +136,14 @@ const reviewForm = useForm({
     rejection_reason: props.wasteRecord.rejection_reason ?? '',
 });
 const returnForm = useForm({});
+const deleteForm = useForm({});
 
 const statusMessage = ref<string | null>(null);
 const errorMessage = ref<string | null>(null);
+
+const flash = computed(
+    () => page.props.flash as { error?: string } | undefined,
+);
 
 const canApprove = computed(() => props.abilities.can_approve);
 const canReject = computed(() => props.abilities.can_reject);
@@ -162,33 +163,6 @@ function openLocation() {
 const canSubmit = computed(() => props.abilities.can_submit);
 const canEdit = computed(() => props.abilities.can_edit);
 const canReturnToDraft = computed(() => props.abilities.can_return_to_draft);
-
-const workflowSummary = computed(() => {
-    const summaries = {
-        draft: {
-            title: 'Catatan masih dalam draf',
-            description:
-                'Lengkapi informasi catatan lalu ajukan saat sudah siap untuk ditinjau.',
-        },
-        pending_review: {
-            title: 'Catatan sedang menunggu keputusan',
-            description:
-                'Approver dapat memberikan catatan persetujuan atau alasan penolakan langsung dari halaman ini.',
-        },
-        approved: {
-            title: 'Catatan sudah disetujui',
-            description:
-                'Catatan ini siap dipantau untuk tindak lanjut operasional berikutnya, termasuk pengangkutan limbah.',
-        },
-        rejected: {
-            title: 'Catatan ditolak dan perlu diperbaiki',
-            description:
-                'Periksa alasan penolakan, kembalikan ke draf, lalu perbarui data sebelum diajukan lagi.',
-        },
-    };
-
-    return summaries[props.wasteRecord.status];
-});
 
 function resetMessages(): void {
     statusMessage.value = null;
@@ -297,6 +271,20 @@ function returnToDraft(): void {
     );
 }
 const { scopedUrl } = useOrganizationContext();
+
+function deleteRecord(): void {
+    if (
+        !window.confirm(
+            'Hapus catatan ' + props.wasteRecord.record_number + '?',
+        )
+    ) {
+        return;
+    }
+
+    deleteForm.delete(
+        scopedUrl(WasteRecordsController.destroy(props.wasteRecord.id).url),
+    );
+}
 </script>
 
 <template>
@@ -344,10 +332,15 @@ const { scopedUrl } = useOrganizationContext();
                     <AlertDescription>{{ statusMessage }}</AlertDescription>
                 </Alert>
 
-                <Alert v-if="errorMessage" variant="destructive">
+                <Alert
+                    v-if="errorMessage || flash?.error"
+                    variant="destructive"
+                >
                     <CircleX class="h-4 w-4" />
                     <AlertTitle>Aksi gagal</AlertTitle>
-                    <AlertDescription>{{ errorMessage }}</AlertDescription>
+                    <AlertDescription>{{
+                        errorMessage || flash?.error
+                    }}</AlertDescription>
                 </Alert>
 
                 <section
@@ -366,11 +359,6 @@ const { scopedUrl } = useOrganizationContext();
                                     <div
                                         class="flex flex-wrap items-center gap-2"
                                     >
-                                        <span
-                                            class="rounded-full bg-sky-100 px-3 py-1 text-xs font-medium text-sky-700 dark:bg-sky-900/40 dark:text-sky-200"
-                                        >
-                                            Detail operasional
-                                        </span>
                                         <StatusBadge
                                             :status="wasteRecord.status"
                                             size="lg"
@@ -379,11 +367,6 @@ const { scopedUrl } = useOrganizationContext();
                                     <Heading
                                         :title="wasteRecord.record_number"
                                     />
-                                    <p
-                                        class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                    >
-                                        {{ workflowSummary.description }}
-                                    </p>
                                 </div>
                             </div>
 
@@ -398,6 +381,15 @@ const { scopedUrl } = useOrganizationContext();
                                     >
                                         Kembali ke daftar
                                     </Link>
+                                </Button>
+                                <Button
+                                    v-if="abilities.can_delete"
+                                    variant="destructive"
+                                    :disabled="deleteForm.processing"
+                                    @click="deleteRecord"
+                                >
+                                    <Trash2 class="mr-2 h-4 w-4" />
+                                    Hapus catatan
                                 </Button>
                                 <Button
                                     v-if="
@@ -476,32 +468,12 @@ const { scopedUrl } = useOrganizationContext();
                             <CardTitle
                                 class="text-xl text-slate-900 dark:text-slate-100"
                             >
-                                Ringkasan workflow
+                                Status dan waktu
                             </CardTitle>
-                            <CardDescription
-                                class="text-slate-600 dark:text-slate-300"
-                            >
-                                Status saat ini dan jejak keputusan terakhir
-                                untuk catatan ini.
-                            </CardDescription>
                         </CardHeader>
                         <CardContent
                             class="space-y-4 text-sm text-slate-900 dark:text-slate-100"
                         >
-                            <div
-                                class="rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
-                            >
-                                <p
-                                    class="text-xs tracking-[0.18em] text-slate-500 uppercase dark:text-slate-400"
-                                >
-                                    Kondisi saat ini
-                                </p>
-                                <p
-                                    class="mt-2 text-lg font-semibold text-slate-900 dark:text-slate-100"
-                                >
-                                    {{ workflowSummary.title }}
-                                </p>
-                            </div>
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div
                                     class="rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
@@ -556,128 +528,6 @@ const { scopedUrl } = useOrganizationContext();
                     </Card>
                 </section>
 
-                <Card
-                    v-if="
-                        wasteRecord.status === 'pending_review' &&
-                        (canApprove || canReject)
-                    "
-                    class="overflow-hidden rounded-[30px] border-slate-200/70 bg-linear-to-br from-white via-slate-50/60 to-sky-50/16 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] dark:border-slate-800/80 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950/14 dark:shadow-[0_24px_60px_-36px_rgba(2,6,23,0.9)]"
-                >
-                    <CardHeader>
-                        <CardTitle>Panel review</CardTitle>
-                        <CardDescription>
-                            Berikan catatan persetujuan atau tolak catatan
-                            dengan alasan yang jelas agar operator dapat
-                            menindaklanjuti dengan benar.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent class="grid gap-6 lg:grid-cols-2">
-                        <div
-                            v-if="canApprove"
-                            class="space-y-4 rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
-                        >
-                            <div class="space-y-1">
-                                <h3 class="font-medium text-foreground">
-                                    Setujui catatan
-                                </h3>
-                                <p
-                                    class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Catatan persetujuan bersifat opsional,
-                                    tetapi dapat membantu tim operasional
-                                    memahami konteks keputusan Anda.
-                                </p>
-                            </div>
-                            <div class="space-y-2">
-                                <Label for="approval_notes"
-                                    >Catatan persetujuan</Label
-                                >
-                                <Textarea
-                                    id="approval_notes"
-                                    v-model="reviewForm.approval_notes"
-                                    rows="4"
-                                    placeholder="Tambahkan catatan persetujuan bila diperlukan."
-                                />
-                            </div>
-                            <Button
-                                :disabled="reviewForm.processing"
-                                @click="approveRecord"
-                            >
-                                <LoaderCircle
-                                    v-if="reviewForm.processing"
-                                    class="mr-2 h-4 w-4 animate-spin"
-                                />
-                                Setujui catatan
-                            </Button>
-                        </div>
-
-                        <div
-                            v-if="canReject"
-                            class="space-y-4 rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
-                        >
-                            <div class="space-y-1">
-                                <h3 class="font-medium text-foreground">
-                                    Tolak catatan
-                                </h3>
-                                <p
-                                    class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                                >
-                                    Alasan penolakan wajib jelas dan spesifik
-                                    agar perbaikan berikutnya tidak
-                                    membingungkan operator.
-                                </p>
-                            </div>
-
-                            <Alert
-                                v-if="reviewForm.errors.rejection_reason"
-                                variant="destructive"
-                            >
-                                <AlertCircle class="h-4 w-4" />
-                                <AlertTitle
-                                    >Alasan penolakan belum valid</AlertTitle
-                                >
-                                <AlertDescription>
-                                    {{ reviewForm.errors.rejection_reason }}
-                                </AlertDescription>
-                            </Alert>
-
-                            <div class="space-y-2">
-                                <Label for="rejection_reason"
-                                    >Alasan penolakan</Label
-                                >
-                                <Textarea
-                                    id="rejection_reason"
-                                    v-model="reviewForm.rejection_reason"
-                                    rows="4"
-                                    placeholder="Jelaskan apa yang perlu diperbaiki sebelum catatan dapat diajukan kembali."
-                                />
-                                <p
-                                    class="text-xs text-slate-500 dark:text-slate-400"
-                                >
-                                    Minimal 10 karakter dan sebaiknya
-                                    menyebutkan bagian data yang perlu
-                                    diperbaiki.
-                                </p>
-                            </div>
-                            <Button
-                                variant="destructive"
-                                :disabled="
-                                    reviewForm.processing ||
-                                    reviewForm.rejection_reason.trim().length <
-                                        10
-                                "
-                                @click="rejectRecord"
-                            >
-                                <LoaderCircle
-                                    v-if="reviewForm.processing"
-                                    class="mr-2 h-4 w-4 animate-spin"
-                                />
-                                Tolak catatan
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
-
                 <section class="space-y-4">
                     <div class="flex items-end justify-between gap-4">
                         <div>
@@ -703,11 +553,6 @@ const { scopedUrl } = useOrganizationContext();
                         >
                             <CardHeader>
                                 <CardTitle>Informasi catatan</CardTitle>
-                                <CardDescription>
-                                    Ringkasan data inti yang memengaruhi
-                                    klasifikasi dan tindak lanjut catatan
-                                    limbah.
-                                </CardDescription>
                             </CardHeader>
                             <CardContent
                                 class="grid gap-4 text-sm text-slate-900 sm:grid-cols-2 dark:text-slate-100"
@@ -880,12 +725,6 @@ const { scopedUrl } = useOrganizationContext();
                         >
                             <CardHeader>
                                 <CardTitle>Jejak keputusan</CardTitle>
-                                <CardDescription>
-                                    Siapa yang mencatat, mengajukan, dan
-                                    memutuskan catatan ini. Dicatat oleh terisi
-                                    otomatis dengan akun yang pertama kali
-                                    menyimpan catatan.
-                                </CardDescription>
                             </CardHeader>
                             <CardContent
                                 class="grid gap-4 text-sm text-slate-900 sm:grid-cols-2 dark:text-slate-100"
@@ -960,14 +799,106 @@ const { scopedUrl } = useOrganizationContext();
                 </section>
 
                 <Card
+                    v-if="
+                        wasteRecord.status === 'pending_review' &&
+                        (canApprove || canReject)
+                    "
+                    class="overflow-hidden rounded-[30px] border-slate-200/70 bg-linear-to-br from-white via-slate-50/60 to-sky-50/16 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] dark:border-slate-800/80 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950/14 dark:shadow-[0_24px_60px_-36px_rgba(2,6,23,0.9)]"
+                >
+                    <CardHeader>
+                        <CardTitle>Keputusan</CardTitle>
+                    </CardHeader>
+                    <CardContent class="grid gap-6 lg:grid-cols-2">
+                        <div
+                            v-if="canApprove"
+                            class="space-y-4 rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
+                        >
+                            <div class="space-y-1">
+                                <h3 class="font-medium text-foreground">
+                                    Setujui catatan
+                                </h3>
+                            </div>
+                            <div class="space-y-2">
+                                <Label for="approval_notes"
+                                    >Catatan (opsional)</Label
+                                >
+                                <Textarea
+                                    id="approval_notes"
+                                    v-model="reviewForm.approval_notes"
+                                    rows="4"
+                                    placeholder="Tambahkan catatan persetujuan bila diperlukan."
+                                />
+                            </div>
+                            <Button
+                                :disabled="reviewForm.processing"
+                                @click="approveRecord"
+                            >
+                                <LoaderCircle
+                                    v-if="reviewForm.processing"
+                                    class="mr-2 h-4 w-4 animate-spin"
+                                />
+                                Setujui catatan
+                            </Button>
+                        </div>
+
+                        <div
+                            v-if="canReject"
+                            class="space-y-4 rounded-xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-800/80 dark:bg-slate-950/60"
+                        >
+                            <div class="space-y-1">
+                                <h3 class="font-medium text-foreground">
+                                    Tolak catatan
+                                </h3>
+                            </div>
+
+                            <Alert
+                                v-if="reviewForm.errors.rejection_reason"
+                                variant="destructive"
+                            >
+                                <AlertCircle class="h-4 w-4" />
+                                <AlertTitle
+                                    >Alasan penolakan belum valid</AlertTitle
+                                >
+                                <AlertDescription>
+                                    {{ reviewForm.errors.rejection_reason }}
+                                </AlertDescription>
+                            </Alert>
+
+                            <div class="space-y-2">
+                                <Label for="rejection_reason"
+                                    >Alasan penolakan (min. 10 karakter)</Label
+                                >
+                                <Textarea
+                                    id="rejection_reason"
+                                    v-model="reviewForm.rejection_reason"
+                                    rows="4"
+                                    placeholder="Jelaskan apa yang perlu diperbaiki sebelum catatan dapat diajukan kembali."
+                                />
+                            </div>
+                            <Button
+                                variant="destructive"
+                                :disabled="
+                                    reviewForm.processing ||
+                                    reviewForm.rejection_reason.trim().length <
+                                        10
+                                "
+                                @click="rejectRecord"
+                            >
+                                <LoaderCircle
+                                    v-if="reviewForm.processing"
+                                    class="mr-2 h-4 w-4 animate-spin"
+                                />
+                                Tolak catatan
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card
                     class="overflow-hidden rounded-[30px] border-slate-200/70 bg-linear-to-br from-white via-slate-50/60 to-emerald-50/16 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.35)] dark:border-slate-800/80 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/14 dark:shadow-[0_24px_60px_-36px_rgba(2,6,23,0.9)]"
                 >
                     <CardHeader>
                         <CardTitle>Catatan internal</CardTitle>
-                        <CardDescription>
-                            Konteks tambahan untuk membantu review dan tindak
-                            lanjut operasional.
-                        </CardDescription>
                     </CardHeader>
                     <CardContent
                         class="grid gap-4 text-sm text-slate-900 lg:grid-cols-2 dark:text-slate-100"
@@ -988,10 +919,6 @@ const { scopedUrl } = useOrganizationContext();
                 >
                     <CardHeader>
                         <CardTitle>Riwayat pengangkutan</CardTitle>
-                        <CardDescription>
-                            Timeline pengajuan angkut yang terkait dengan
-                            catatan limbah ini.
-                        </CardDescription>
                     </CardHeader>
                     <CardContent
                         class="space-y-3 text-sm text-slate-900 dark:text-slate-100"

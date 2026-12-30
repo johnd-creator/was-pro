@@ -33,7 +33,17 @@ class UsersController extends Controller
         $organizations = Organization::active()->when(! $viewer->isSuperAdmin(), fn ($query) => $query->where('id', $viewer->organization_id))->get();
         $roles = Role::active()->orderByDesc('level')->orderBy('name')->get();
 
+        $canManage = $viewer->isSuperAdmin() || $viewer->canManageUsers($viewer->organization_id);
+        $canEdit = $canManage && $viewer->hasPermission('users.edit');
+        $canDelete = $canManage && $viewer->hasPermission('users.delete');
+        foreach ($users as $member) {
+            $allowed = $viewer->isSuperAdmin() || ! $member->isSuperAdmin();
+            $member->setAttribute('can_edit', $allowed && $canEdit);
+            $member->setAttribute('can_delete', $allowed && $canDelete && ! $member->is($viewer));
+        }
+
         return Inertia::render('admin/Users', [
+            'canCreate' => $canManage && $viewer->hasPermission('users.create'),
             'users' => $users,
             'organizations' => $organizations,
             'roles' => $roles,

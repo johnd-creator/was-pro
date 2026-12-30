@@ -203,7 +203,7 @@ test('missing waste type labels fall back to the stable identifier without hidin
     assert.deepEqual(planRecordsForType(records, 'type-a'), records);
 });
 
-function mountPicker(records, query = '') {
+function mountPicker(records, query = '', plans = []) {
     const source = readFileSync(
         new URL(
             '../../resources/js/pages/waste-management/hauling-plans/Index.vue',
@@ -235,7 +235,7 @@ function mountPicker(records, query = '') {
         },
 
         onMounted: (run) => run(),
-        defineProps: () => ({ records, plans: [], plansEnabled: true }),
+        defineProps: () => ({ records, plans, plansEnabled: true }),
         usePage: () => ({ url: '/hauling-plans' + query, props: {} }),
         useForm: (initial) =>
             reactive({
@@ -271,7 +271,7 @@ function mountPicker(records, query = '') {
         new Function(
             ...Object.keys(dependencies),
             compiled +
-                ';return { form, startDate, endDate, selectedWasteTypeId, filteredRecords, selectedItems, canSubmit, submit, toggleRecord, guardTypeChange, pendingStart, pendingEnd, applyDateRange, review, reviewing };',
+                ';return { visiblePlans, showingHistory, form, startDate, endDate, selectedWasteTypeId, filteredRecords, selectedItems, canSubmit, submit, toggleRecord, guardTypeChange, pendingStart, pendingEnd, applyDateRange, review, reviewing };',
         )(...Object.values(dependencies)),
     );
     return {
@@ -725,4 +725,51 @@ test('multi batch retries retain the key only for the identical outgoing payload
     } finally {
         picker.stop();
     }
+});
+
+test('plan table shows only pending plans and reacts to approval and rejection without deleting history', () => {
+    const plans = reactive([
+        { id: 'pending', status: 'pending_approval' },
+        { id: 'approved', status: 'approved' },
+        { id: 'rejected', status: 'rejected' },
+        { id: 'closed', status: 'closed' },
+    ]);
+    const pending = mountPicker([], '', plans);
+    const history = mountPicker([], '?view=history', plans);
+    assert.deepEqual(
+        pending.visiblePlans.value.map((p) => p.id),
+        ['pending'],
+    );
+    assert.deepEqual(
+        history.visiblePlans.value.map((p) => p.id),
+        ['approved', 'rejected', 'closed'],
+    );
+    plans[0].status = 'approved';
+    assert.equal(pending.visiblePlans.value.length, 0);
+    assert.equal(history.visiblePlans.value.length, 4);
+    plans[0].status = 'pending_approval';
+    assert.equal(pending.visiblePlans.value.length, 1);
+    plans[0].status = 'rejected';
+    assert.equal(pending.visiblePlans.value.length, 0);
+    assert.equal(plans.length, 4);
+    pending.stop();
+    history.stop();
+});
+
+test('plan list has semantic scrollable table and separate history with authorized detail links', () => {
+    const source = readFileSync(
+        new URL(
+            '../../resources/js/pages/waste-management/hauling-plans/Index.vue',
+            import.meta.url,
+        ),
+        'utf8',
+    );
+    assert.match(source, /<table/);
+    assert.match(source, /scope="col"/);
+    assert.match(source, /overflow-x-auto/);
+    assert.match(source, /tabindex="0"/);
+    assert.match(source, /v-for="plan in visiblePlans"/);
+    assert.match(source, /view: 'history'/);
+    assert.match(source, /:href="show.url\(plan.id\)"/);
+    assert.match(source, /Tidak ada rencana yang menunggu persetujuan/);
 });

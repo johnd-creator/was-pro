@@ -118,15 +118,12 @@ const { scopedUrl } = useOrganizationContext();
 </script>
 
 <template>
-    <div class="space-y-7">
+    <div class="space-y-4">
         <div
             v-if="plansEnabled"
             class="space-y-3 rounded-lg border bg-muted/40 p-4 text-sm"
         >
-            <p>
-                Belum diangkut? Buat rencana lebih dulu. Form realisasi di bawah
-                hanya untuk limbah yang sudah keluar.
-            </p>
+            <p>Catat realisasi hanya untuk limbah yang sudah keluar.</p>
             <Button as-child variant="outline"
                 ><Link
                     :href="
@@ -170,8 +167,7 @@ const { scopedUrl } = useOrganizationContext();
             </p>
         </div>
         <p class="text-sm leading-6 text-muted-foreground">
-            Persetujuan realisasi mengurangi saldo tercatat. Tanggal rencana dan
-            persetujuan rencana tidak menggantikan pencatatan realisasi.
+            Saldo berkurang setelah realisasi disetujui.
         </p>
         <p v-if="flash?.error" role="alert" class="text-sm text-destructive">
             {{ flash.error }}
@@ -184,10 +180,6 @@ const { scopedUrl } = useOrganizationContext();
             <Card class="border-slate-200 shadow-sm dark:border-slate-800">
                 <CardHeader class="px-6 pt-6 pb-4 sm:px-7">
                     <CardTitle class="text-lg">Form realisasi</CardTitle>
-                    <CardDescription class="max-w-md text-sm leading-6">
-                        Isi tanggal aktual, jumlah yang benar-benar keluar, dan
-                        bukti operasional yang tersedia.
-                    </CardDescription>
                 </CardHeader>
                 <CardContent class="space-y-6 px-6 pb-6 sm:px-7 sm:pb-7">
                     <div class="space-y-3.5">
@@ -242,8 +234,8 @@ const { scopedUrl } = useOrganizationContext();
                         <Textarea
                             id="notes"
                             v-model="form.notes"
-                            rows="6"
-                            class="min-h-[132px] resize-y"
+                            rows="3"
+                            class="min-h-[80px] resize-y"
                             placeholder="Catatan tambahan untuk supervisor..."
                         />
                         <InputError :message="form.errors.notes" />

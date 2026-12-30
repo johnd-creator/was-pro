@@ -90,6 +90,7 @@ test('API login and password reset serialize both lock orderings', function (boo
                 $worker->stop();
             }
         }
+        \App\Models\AdministrationEvent::where('target_id', $user->id)->where('action', 'Pemulihan kata sandi selesai')->delete();
         DB::unprepared('DROP TRIGGER IF EXISTS auth_token_delay ON public.api_tokens; DROP FUNCTION IF EXISTS public.auth_token_delay()');
         foreach (glob($directory.'/*') as $file) {
             unlink($file);

@@ -11,7 +11,7 @@ class B3DashboardService
 {
     public function __construct(private WasteBalanceService $balance) {}
 
-    public function dashboard(User $user, string $start, string $end): array
+    public function dashboard(User $user, string $start, string $end, int $attentionPage = 1): array
     {
         $base = WasteRecord::query()
             ->when(! $user->hasPermission('waste_records.view_all'), fn (Builder $query) => $query->byUser($user->id));
@@ -38,7 +38,16 @@ class B3DashboardService
                 ];
             })->filter()->values();
         $attention = $remaining->whereIn('urgency', ['expired', 'soon', 'unknown'])
-            ->sortBy(fn (array $row): int => $row['days_remaining'] ?? PHP_INT_MAX)->values();
+            ->sortBy([
+                fn (array $a, array $b): int => (['expired' => 0, 'soon' => 1, 'unknown' => 2][$a['urgency']]) <=> (['expired' => 0, 'soon' => 1, 'unknown' => 2][$b['urgency']]),
+                fn (array $a, array $b): int => ($a['days_remaining'] ?? PHP_INT_MAX) <=> ($b['days_remaining'] ?? PHP_INT_MAX),
+                fn (array $a, array $b): int => strcmp($a['id'], $b['id']),
+            ])->values();
+        $perPage = 5;
+        $total = $attention->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $currentPage = min(max(1, $attentionPage), $lastPage);
+        $offset = ($currentPage - 1) * $perPage;
 
         return [
             'geoStats' => app(GeoService::class)->stats(clone $period), 'analysis' => app(DashboardAnalysis::class)->b3($user, $start, $end), 'report' => $report,
@@ -52,7 +61,15 @@ class B3DashboardService
                 'attention_count' => $attention->count(),
                 'anomaly_count' => collect($report['rows'])->sum('anomaly_count'),
             ],
-            'attention' => $attention->take(10)->all(),
+            'attention' => $attention->slice($offset, $perPage)->values()->all(),
+            'attentionPagination' => [
+                'current_page' => $currentPage,
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $total,
+                'from' => $total > 0 ? $offset + 1 : null,
+                'to' => $total > 0 ? min($offset + $perPage, $total) : null,
+            ],
             'recentRecords' => (clone $period)->with(['wasteType:id,name', 'createdBy:id,name'])
                 ->orderByDesc('date')->orderByDesc('created_at')->limit(8)->get()
                 ->map(fn (WasteRecord $record): array => [

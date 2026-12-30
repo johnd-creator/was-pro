@@ -272,9 +272,8 @@ test('record hauling links lead operators and coordinators through plans without
     $coordinator = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => Role::where('slug', 'coordinator')->value('id'), 'is_super_admin' => false, 'email_verified_at' => now()]);
     $params = ['organization_id' => $this->organization->id];
     $this->actingAs($operator)->get(listingUrl($this))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('wasteRecords.data.0.hauling_action', 'plan'));
-    $this->get(route('waste-management.records.show', [$foreign->id, ...$params]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('wasteRecord.hauling_action', 'plan'));
+        ->has('wasteRecords.data', 0));
+    $this->get(route('waste-management.records.show', [$foreign->id, ...$params]))->assertForbidden();
     $this->get(route('waste-management.hauling-plans.index', [...$params, 'waste_record' => $foreign->id]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('records', 0));
     $this->get(route('waste-management.haulings.create', [...$params, 'waste_record' => $foreign->id]))->assertForbidden();
     $this->actingAs($coordinator)->get(route('waste-management.hauling-plans.index', [...$params, 'waste_record' => $foreign->id]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('records', 1)->where('records.0.id', $foreign->id));
@@ -289,7 +288,7 @@ test('legacy record hauling action requires create permission and existing recor
     $this->get(listingUrl($this))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecords.data.0.hauling_action', 'actual'));
     $this->tenants->switchToPublic();
     $operator = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => Role::where('slug', 'operator')->value('id'), 'is_super_admin' => false, 'email_verified_at' => now()]);
-    $this->actingAs($operator)->get(listingUrl($this))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecords.data.0.hauling_action', null));
+    $this->actingAs($operator)->get(listingUrl($this))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('wasteRecords.data', 0));
     $this->get(route('waste-management.haulings.create', ['organization_id' => $this->organization->id, 'waste_record' => $record->id]))->assertForbidden();
 });
 
@@ -310,4 +309,47 @@ test('hauling action permission queries do not grow with the number of listed re
     $permissionQueries = [];
     $this->get(listingUrl($this))->assertOk();
     expect(count($permissionQueries))->toBe($singleCount);
+});
+
+test('explicit record range overrides month includes both boundaries and preserves search pagination and pending', function () {
+    listingRecord($this, ['date' => '2026-09-14', 'record_number' => 'OUTSIDE-BEFORE']);
+    listingRecord($this, ['date' => '2026-10-13', 'record_number' => 'OUTSIDE-AFTER']);
+    listingRecord($this, ['date' => '2026-09-15', 'record_number' => 'RANGE-START', 'status' => 'pending_review']);
+    listingRecord($this, ['date' => '2026-10-12', 'record_number' => 'RANGE-END']);
+    $range = ['start_date' => '2026-09-15', 'end_date' => '2026-10-12'];
+    $this->get(listingUrl($this, $range))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('wasteRecords.total', 2)->where('recordSummary.total', 2)->where('recordSummary.pending', 1)
+        ->where('filters.start_date', '2026-09-15')->where('filters.end_date', '2026-10-12')->where('filters.as_of', '2026-10-12'));
+    $this->get(listingUrl($this, [...$range, 'attention' => 'pending']))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('wasteRecords.total', 1)->where('wasteRecords.data.0.record_number', 'RANGE-START'));
+    $this->get(listingUrl($this, [...$range, 'search' => 'RANGE-END']))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('wasteRecords.total', 1)->where('recordSummary.total', 2));
+    for ($i = 0; $i < 12; $i++) {
+        listingRecord($this, ['date' => '2026-09-20']);
+    }
+    $this->get(listingUrl($this, [...$range, 'page' => 2]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('wasteRecords.total', 14)->has('wasteRecords.data', 4));
+});
+
+test('record range validates complete ordered dates and retains own record access scope', function () {
+    $this->get(listingUrl($this, ['start_date' => '2026-09-15']))->assertSessionHasErrors('end_date');
+    $this->get(listingUrl($this, ['end_date' => '2026-10-12']))->assertSessionHasErrors('start_date');
+    $this->get(listingUrl($this, ['start_date' => '2026-10-13', 'end_date' => '2026-10-12']))->assertSessionHasErrors('end_date');
+    $own = listingRecord($this, ['date' => '2026-09-20']);
+    $this->tenants->switchToPublic();
+    $other = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => $this->role->id]);
+    $this->role->permissions()->sync(Permission::where('slug', 'waste_records.view_own')->pluck('id'));
+    $this->user->unsetRelation('role');
+    listingRecord($this, ['date' => '2026-09-20', 'created_by' => $other->id]);
+    $this->get(listingUrl($this, ['start_date' => '2026-09-15', 'end_date' => '2026-10-12']))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('wasteRecords.total', 1)->where('wasteRecords.data.0.id', $own->id)->where('recordSummary.total', 1));
+});
+
+test('record range csv uses the same inclusive boundaries and pending scope', function () {
+    $this->role->permissions()->syncWithoutDetaching(Permission::where('slug', 'b3_reports.export')->pluck('id'));
+    listingRecord($this, ['date' => '2026-09-14', 'record_number' => 'RANGE-EXCLUDED']);
+    listingRecord($this, ['date' => '2026-09-15', 'record_number' => 'RANGE-INCLUDED', 'status' => 'pending_review']);
+    $response = $this->get(route('waste-management.records.export.csv', ['organization_id' => $this->organization->id, 'month' => '2026-11', 'start_date' => '2026-09-15', 'end_date' => '2026-10-12', 'attention' => 'pending']));
+    $response->assertOk();
+    expect($response->streamedContent())->toContain('RANGE-INCLUDED')->not->toContain('RANGE-EXCLUDED');
 });

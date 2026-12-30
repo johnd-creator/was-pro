@@ -24,7 +24,7 @@ class DashboardAnalysis
             ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
             ->withSum(['haulings as used' => fn ($q) => $q->whereIn('status', ['approved', 'pending_approval'])], 'quantity')
             ->orderBy('planned_date')->get()->filter(fn ($plan) => $plan->schedule_decision !== 'pending' && (float) $plan->used < (float) $plan->quantity)
-            ->map(fn ($plan) => ['id' => $plan->id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
+            ->map(fn ($plan) => ['id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
     }
 
     private function logistics(Builder $records, string $start, string $end, bool $enabled): array
@@ -94,6 +94,6 @@ class DashboardAnalysis
                     'onTime' => $rows->filter(fn ($p) => $p->planned_date->toDateString() <= min($end, $service->actualDateLimit()) && round($p->haulings->filter(fn ($h) => $h->hauling_date <= $p->planned_date)->sum('quantity'), 2) >= (float) $p->quantity)->count()])->values();
         }
 
-        return ['logistics' => $user->hasPermission('waste_hauling.view_all') ? $this->logistics($records, $start, $end, $enabled) : null, 'monthly' => $monthly, 'plans' => $plans, 'canPlan' => $enabled && $user->hasPermission('waste_hauling.submit') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))];
+        return ['logistics' => $user->hasPermission('waste_hauling.view_all') ? $this->logistics($records, $start, $end, $enabled) : null, 'monthly' => $monthly, 'plans' => $plans, 'canPlan' => $enabled && $user->hasPermission('hauling_plans.manage') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own'))];
     }
 }

@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { format } from 'date-fns';
-import {
-    AlertCircle,
-    CalendarClock,
-    ClipboardList,
-    TriangleAlert,
-} from 'lucide-vue-next';
+import { AlertCircle, CalendarClock, TriangleAlert } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import WasteRecordsController from '@/actions/App/Http/Controllers/WasteManagement/WasteRecordsController';
 import AlertError from '@/components/AlertError.vue';
@@ -317,10 +312,7 @@ const { scopedUrl } = useOrganizationContext();
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                                <p class="text-xs text-muted-foreground">
-                                    Pilih jenis limbah yang paling sesuai agar
-                                    masa simpan dihitung dengan benar.
-                                </p>
+
                                 <InputError
                                     :message="form.errors.waste_type_id"
                                 />
@@ -412,7 +404,9 @@ const { scopedUrl } = useOrganizationContext();
                                                 {{ expiryInfo.daysLabel }}
                                             </p>
                                         </div>
-                                        <div>
+                                        <div
+                                            v-if="expiryInfo.variant !== 'safe'"
+                                        >
                                             <p
                                                 class="text-sm font-medium text-slate-600 dark:text-slate-300"
                                             >
@@ -452,12 +446,7 @@ const { scopedUrl } = useOrganizationContext();
                                         placeholder="0.00"
                                         class="h-11"
                                     />
-                                    <p
-                                        class="text-sm text-slate-500 dark:text-slate-400"
-                                    >
-                                        Masukkan jumlah limbah sesuai hasil
-                                        timbangan atau pencatatan lapangan.
-                                    </p>
+
                                     <InputError
                                         :message="form.errors.quantity"
                                     />
@@ -490,12 +479,7 @@ const { scopedUrl } = useOrganizationContext();
                                             >
                                         </SelectContent>
                                     </Select>
-                                    <p
-                                        class="text-sm text-slate-500 dark:text-slate-400"
-                                    >
-                                        Gunakan satuan yang sama dengan proses
-                                        penimbangan.
-                                    </p>
+
                                     <InputError :message="form.errors.unit" />
                                 </div>
                             </div>
@@ -508,10 +492,6 @@ const { scopedUrl } = useOrganizationContext();
                     >
                         <CardContent class="space-y-4 px-4 py-0">
                             <div class="space-y-2">
-                                <p class="text-sm text-muted-foreground">
-                                    Dicatat oleh akan terisi otomatis dengan
-                                    akun yang menyimpan catatan ini.
-                                </p>
                                 <Label for="source_id">Sumber limbah</Label>
                                 <select
                                     id="source_id"
@@ -560,13 +540,7 @@ const { scopedUrl } = useOrganizationContext();
                                     rows="2"
                                     class="min-h-[60px]"
                                 />
-                                <p
-                                    class="text-sm text-slate-500 dark:text-slate-400"
-                                >
-                                    Catatan ini dipakai untuk kebutuhan internal
-                                    seperti tindak lanjut inspeksi atau kondisi
-                                    penyimpanan.
-                                </p>
+
                                 <InputError :message="form.errors.notes" />
                             </div>
                         </CardContent>
@@ -582,19 +556,6 @@ const { scopedUrl } = useOrganizationContext();
                         class="border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:bg-slate-950"
                     >
                         <CardContent class="space-y-4 px-4 py-0">
-                            <div
-                                class="rounded-lg border border-dashed bg-muted/30 p-6 text-base text-slate-600 dark:text-slate-300"
-                            >
-                                <div class="flex items-start gap-3">
-                                    <ClipboardList class="mt-0.5 h-5 w-5" />
-                                    <p>
-                                        Setelah disimpan, catatan limbah akan
-                                        berstatus draf dan dapat ditinjau
-                                        sebelum diajukan untuk persetujuan.
-                                    </p>
-                                </div>
-                            </div>
-
                             <div
                                 class="flex flex-col gap-4 sm:flex-row sm:items-center"
                             >
@@ -618,7 +579,7 @@ const { scopedUrl } = useOrganizationContext();
                                     >
                                     <span v-else-if="draft.offline.value"
                                         >Antrekan draf</span
-                                    ><span v-else>Simpan catatan</span>
+                                    ><span v-else>Simpan draf</span>
                                 </Button>
                                 <Button
                                     type="button"

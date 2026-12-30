@@ -35,7 +35,7 @@ function migrateTenantSchema(Organization $organization): void
 function dashboardViewerRole(): Role
 {
     $role = Role::factory()->create();
-    $permissions = collect(['waste_records.view_all', 'faba_recaps.view'])->map(fn (string $slug): Permission => Permission::firstOrCreate(
+    $permissions = collect(['waste_records.view_all', 'faba_recaps.view', 'faba_dashboard.view'])->map(fn (string $slug): Permission => Permission::firstOrCreate(
         ['slug' => $slug], ['name' => $slug, 'module' => explode('.', $slug)[0]],
     ));
     $role->permissions()->sync($permissions->pluck('id'));

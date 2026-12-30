@@ -122,6 +122,68 @@ class FabaMovementLedgerService
     }
 
     /**
+     * Build potential duplicate warnings in memory for an already-loaded
+     * collection of movements (zero extra queries).
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\FabaMovement>  $movements
+     * @return array<string, array<string, mixed>|null>
+     */
+    public function buildDuplicateWarningsForCollection(Collection $movements, bool $includeUtilizationFields = false): array
+    {
+        $buckets = [];
+
+        foreach ($movements as $movement) {
+            $key = $this->duplicateSignatureKey($movement, $includeUtilizationFields);
+            $buckets[$key][] = (string) $movement->id;
+        }
+
+        $warnings = [];
+
+        foreach ($movements as $movement) {
+            $id = (string) $movement->id;
+            $key = $this->duplicateSignatureKey($movement, $includeUtilizationFields);
+            $duplicateIds = array_values(array_filter($buckets[$key] ?? [], fn (string $candidate): bool => $candidate !== $id));
+
+            if ($duplicateIds === []) {
+                $warnings[$id] = null;
+
+                continue;
+            }
+
+            $count = count($duplicateIds);
+            $warnings[$id] = [
+                'count' => $count,
+                'message' => sprintf(
+                    'Ditemukan %d transaksi lain dengan pola serupa. Mohon review untuk memastikan tidak terjadi input ganda.',
+                    $count,
+                ),
+                'duplicate_ids' => $duplicateIds,
+            ];
+        }
+
+        return $warnings;
+    }
+
+    protected function duplicateSignatureKey(FabaMovement $movement, bool $includeUtilizationFields): string
+    {
+        $parts = [
+            (string) $movement->material_type,
+            (string) $movement->movement_type,
+            $movement->transaction_date->format('Y-m-d'),
+            number_format(round((float) $movement->quantity, 2), 2, '.', ''),
+        ];
+
+        if ($includeUtilizationFields) {
+            $parts[] = $movement->vendor_id === null ? '__null__' : (string) $movement->vendor_id;
+            $parts[] = $movement->internal_destination_id === null ? '__null__' : (string) $movement->internal_destination_id;
+            $parts[] = $movement->document_number === null ? '__null__' : (string) $movement->document_number;
+            $parts[] = $movement->document_date === null ? '__null__' : $movement->document_date->format('Y-m-d');
+        }
+
+        return implode('|', $parts);
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function getPotentialDuplicateWarning(array $attributes, ?string $excludeMovementId = null): ?array

@@ -16,7 +16,7 @@ beforeEach(function () {
     $tenants->switchToSchema($this->org->schema_name);
     Artisan::call('migrate', ['--path' => 'database/migrations/tenant', '--force' => true]);
     $role = Role::factory()->create();
-    $role->permissions()->sync(Permission::whereIn('slug', ['waste_records.view_own', 'waste_records.reject'])->pluck('id'));
+    $role->permissions()->sync(Permission::whereIn('slug', ['waste_records.view_own', 'waste_records.reject', 'b3_reports.export'])->pluck('id'));
     $this->reviewer = User::factory()->create(['organization_id' => $this->org->id, 'role_id' => $role->id]);
     $this->owner = User::factory()->create(['organization_id' => $this->org->id]);
 });

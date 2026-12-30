@@ -29,6 +29,8 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
         Route::post('/organizations', [OrganizationsController::class, 'store'])->name('organizations.store');
         Route::put('/organizations/{organization}', [OrganizationsController::class, 'update'])->name('organizations.update');
         Route::delete('/organizations/{organization}', [OrganizationsController::class, 'destroy'])->name('organizations.destroy');
+        Route::get('/organizations/{organization}/starter-package/preview', [OrganizationsController::class, 'previewStarterPackage'])->name('organizations.starter-package.preview');
+        Route::post('/organizations/{organization}/starter-package/install', [OrganizationsController::class, 'installStarterPackage'])->name('organizations.starter-package.install');
     });
 
     // Users management (Super Admin and Admin)

@@ -793,6 +793,71 @@ class FabaRecapService
         ];
     }
 
+    /**
+     * Compute movement states for a collection while loading each distinct
+     * year-month period meta only once instead of once per row.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\FabaMovement>  $movements
+     * @return array<string, array<string, mixed>>
+     */
+    public function getMovementStatesBatch(Collection $movements): array
+    {
+        if ($movements->isEmpty()) {
+            return [];
+        }
+
+        $years = $movements->pluck('period_year')->map(fn ($year): int => (int) $year)->unique()->values()->all();
+        $approvals = \App\Models\FabaMonthlyApproval::query()
+            ->whereIn('year', $years)
+            ->get()
+            ->keyBy(fn (\App\Models\FabaMonthlyApproval $approval): string => $approval->year.'-'.$approval->month);
+
+        $periodCache = [];
+        $states = [];
+
+        foreach ($movements as $movement) {
+            $year = (int) $movement->period_year;
+            $month = (int) $movement->period_month;
+            $periodKey = $year.'-'.$month;
+
+            if (! isset($periodCache[$periodKey])) {
+                $approval = $approvals->get($periodKey);
+                $status = $approval?->status ?? FabaMonthlyApproval::STATUS_DRAFT;
+
+                if ($status === FabaMonthlyApproval::STATUS_APPROVED) {
+                    $periodCache[$periodKey] = [
+                        'period_status' => $status,
+                        'locked' => true,
+                        'period_operational_status' => 'approved',
+                    ];
+                } elseif ($status === FabaMonthlyApproval::STATUS_SUBMITTED) {
+                    $periodCache[$periodKey] = [
+                        'period_status' => $status,
+                        'locked' => true,
+                        'period_operational_status' => 'submitted',
+                    ];
+                } else {
+                    $periodMeta = $this->getPeriodMeta($year, $month);
+                    $periodCache[$periodKey] = [
+                        'period_status' => $periodMeta['status'] ?? FabaMonthlyApproval::STATUS_DRAFT,
+                        'locked' => false,
+                        'period_operational_status' => $periodMeta['operational_status'],
+                    ];
+                }
+            }
+
+            $cached = $periodCache[$periodKey];
+            $states[(string) $movement->id] = [
+                'locked' => $cached['locked'],
+                'effective_status' => $cached['locked'] ? 'locked' : $movement->approval_status,
+                'period_status' => $cached['period_status'],
+                'period_operational_status' => $cached['period_operational_status'],
+            ];
+        }
+
+        return $states;
+    }
+
     public function hasTransactionsForPeriod(int $year, int $month): bool
     {
         return FabaMovement::query()

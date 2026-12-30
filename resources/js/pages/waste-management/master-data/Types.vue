@@ -350,6 +350,25 @@ const { scopedUrl } = useOrganizationContext();
                                                 </SelectItem>
                                             </SelectContent>
                                         </Select>
+                                        <p
+                                            v-if="categories.length === 0"
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Belum ada kategori aktif.
+                                            <Link
+                                                v-if="
+                                                    hasPermission(
+                                                        'waste_categories.view',
+                                                    )
+                                                "
+                                                :href="
+                                                    scopedUrl(categoriesIndex())
+                                                "
+                                                class="font-medium underline underline-offset-4"
+                                            >
+                                                Tambah kategori
+                                            </Link>
+                                        </p>
                                     </div>
                                 </div>
 

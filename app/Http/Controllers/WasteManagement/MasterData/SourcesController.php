@@ -13,7 +13,7 @@ class SourcesController extends Controller
 {
     public function index(): Response
     {
-        return Inertia::render('waste-management/master-data/Sources', ['sources' => WasteSource::available() ? WasteSource::orderBy('name')->get() : [], 'available' => WasteSource::available(), 'abilities' => ['create' => auth()->user()->hasPermission('waste_categories.create'), 'edit' => auth()->user()->hasPermission('waste_categories.edit')]]);
+        return Inertia::render('waste-management/master-data/Sources', ['sources' => WasteSource::available() ? WasteSource::orderBy('name')->get() : [], 'available' => WasteSource::available(), 'abilities' => ['create' => auth()->user()->hasPermission('waste_sources.create'), 'edit' => auth()->user()->hasPermission('waste_sources.edit')]]);
     }
 
     public function store(SourceRequest $request): RedirectResponse

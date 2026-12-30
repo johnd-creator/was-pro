@@ -21,6 +21,7 @@ class StoreOrganizationRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
             'is_active' => ['boolean'],
+            'install_starter_package' => ['boolean'],
         ];
     }
 

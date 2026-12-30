@@ -158,6 +158,7 @@ const pendingEntries = computed(
 
                         <div class="flex flex-col justify-center gap-2">
                             <Button
+                                v-if="hasPermission('faba_reports.export')"
                                 variant="outline"
                                 class="w-full justify-between border-white/90 bg-white/85 shadow-sm dark:bg-slate-950/80"
                                 @click="

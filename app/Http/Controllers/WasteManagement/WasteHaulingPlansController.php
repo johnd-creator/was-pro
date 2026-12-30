@@ -152,7 +152,7 @@ class WasteHaulingPlansController extends Controller
             $scheduling = \Illuminate\Support\Facades\Schema::hasColumn('waste_hauling_plans', 'requested_date')
                 && $plan->status === 'approved' && $data['pending_actual_quantity'] == 0 && $data['remaining_plan_quantity'] > 0;
             $pending = $plan->schedule_decision === 'pending';
-            $data['abilities']['can_request_schedule'] = $scheduling && ! $pending && auth()->id() === $plan->created_by && auth()->user()->hasPermission('waste_hauling.submit');
+            $data['abilities']['can_request_schedule'] = $scheduling && ! $pending && auth()->id() === $plan->created_by && auth()->user()->hasPermission('hauling_plans.manage');
             foreach (['approve', 'reject'] as $decision) {
                 $data['abilities']['can_'.$decision.'_schedule'] = $scheduling && $pending && auth()->user()->hasPermission('waste_hauling.'.$decision) && app(ApprovalSeparation::class)->canApprove(auth()->user(), $plan);
             }
@@ -177,7 +177,7 @@ class WasteHaulingPlansController extends Controller
             $decision = $request->validated('decision');
             $isRequest = $decision === 'request';
             abort_unless($isRequest
-                ? $user->id === $plan->created_by && $user->hasPermission('waste_hauling.submit')
+                ? $user->id === $plan->created_by && $user->hasPermission('hauling_plans.manage')
                 : $user->hasPermission('waste_hauling.'.$decision) && app(ApprovalSeparation::class)->canApprove($user, $plan), 403);
             if ($plan->status !== 'approved' || $isRequest === ($plan->schedule_decision === 'pending')
                 || (! $isRequest && $plan->schedule_request_id !== $request->validated('schedule_request_id'))

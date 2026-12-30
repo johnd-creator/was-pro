@@ -1,6 +1,8 @@
 export type RecordSort = 'latest' | 'oldest' | 'quantity_high' | 'quantity_low';
 export interface RecordListState {
     month: string;
+    start_date?: string;
+    end_date?: string;
     attention: string;
     search: string;
     sort: RecordSort;
@@ -49,14 +51,22 @@ const attentions = [
 // The URL is authoritative even when old servers omit search and sort props.
 export function parseRecordListState(
     url: string,
-    filters: { month: string; attention?: string | null },
+    filters: {
+        month: string;
+        attention?: string | null;
+        start_date?: string | null;
+        end_date?: string | null;
+    },
 ): RecordListState {
     const query = new URL(url, 'http://localhost').searchParams;
     const sort = query.get('sort') as RecordSort;
     const attention = query.get('attention') ?? filters.attention ?? 'all';
     const page = Number(query.get('page') ?? 1);
+    const start = query.get('start_date') ?? filters.start_date;
+    const end = query.get('end_date') ?? filters.end_date;
     return {
         month: query.get('month') || filters.month,
+        ...(start && end ? { start_date: start, end_date: end } : {}),
         attention: attentions.includes(attention) ? attention : 'all',
         search: query.get('search') ?? '',
         sort: sorts.includes(sort) ? sort : 'latest',
@@ -65,7 +75,15 @@ export function parseRecordListState(
 }
 export function recordListUrl(base: string, state: RecordListState): string {
     const url = new URL(base, 'http://localhost');
-    url.searchParams.set('month', state.month);
+    if (state.start_date && state.end_date) {
+        url.searchParams.delete('month');
+        url.searchParams.set('start_date', state.start_date);
+        url.searchParams.set('end_date', state.end_date);
+    } else {
+        url.searchParams.set('month', state.month);
+        url.searchParams.delete('start_date');
+        url.searchParams.delete('end_date');
+    }
     url.searchParams.set('sort', state.sort);
     url.searchParams.set('page', String(state.page));
     if (state.attention !== 'all')

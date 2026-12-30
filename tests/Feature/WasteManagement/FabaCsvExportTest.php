@@ -18,7 +18,7 @@ test('FABA CSV exports neutralize untrusted text and retain source data', functi
     Artisan::call('migrate', ['--path' => 'database/migrations/tenant', '--force' => true]);
     $user = User::factory()->create([
         'organization_id' => $organization->id,
-        'role_id' => Role::where('slug', 'operator')->value('id'),
+        'role_id' => Role::where('slug', 'coordinator')->value('id'),
         'name' => '=CREATOR',
     ]);
     $vendor = Vendor::factory()->create(['name' => '+VENDOR']);

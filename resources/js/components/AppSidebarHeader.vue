@@ -116,7 +116,37 @@ const notificationContext = computed(
 const user = computed(() => page.props?.auth?.user as User | undefined);
 
 const isDashboardPage = computed(() => page.component === 'Dashboard');
+const isOperatorDashboard = computed(
+    () => isDashboardPage.value && page.props?.taskContext === 'operator',
+);
 const isSuperAdmin = computed(() => user.value?.is_super_admin === true);
+const organizationContext = computed(
+    () =>
+        page.props?.organizationContext as
+            | {
+                  organization: {
+                      id: string;
+                      name: string;
+                      code: string;
+                  } | null;
+                  can_select: boolean;
+              }
+            | undefined,
+);
+const userRoleLabel = computed(
+    () =>
+        (user.value as { role_name?: string | null } | undefined)?.role_name ??
+        header.value?.user?.role ??
+        'User',
+);
+const userContextLabel = computed(() => {
+    const orgName =
+        organizationContext.value?.organization?.name ??
+        header.value?.organization_name;
+    return orgName
+        ? `${orgName} · ${userRoleLabel.value}`
+        : userRoleLabel.value;
+});
 const isDarkAppearance = computed(() => resolvedAppearance.value === 'dark');
 const appearanceToggleLabel = computed(() =>
     isDarkAppearance.value ? 'Ubah ke mode terang' : 'Ubah ke mode gelap',
@@ -323,7 +353,7 @@ function toggleAppearance(): void {
             </div>
 
             <div
-                v-if="isDashboardPage"
+                v-if="isDashboardPage && !isOperatorDashboard"
                 class="order-3 flex w-full min-w-0 flex-wrap items-center gap-2 lg:order-2 lg:ml-2 lg:w-auto lg:justify-end"
             >
                 <DropdownMenu v-model:open="monthPickerOpen">
@@ -497,11 +527,7 @@ function toggleAppearance(): void {
                             <span
                                 class="text-[10px] text-slate-500 dark:text-slate-400"
                             >
-                                {{
-                                    header?.organization_name ??
-                                    header?.user?.role ??
-                                    'User'
-                                }}
+                                {{ userContextLabel }}
                             </span>
                         </div>
                         <Avatar

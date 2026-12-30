@@ -34,10 +34,22 @@ function dashboardToken(User $user): string
 }
 
 test('dashboard api returns complete empty tenant metrics', function () {
+    // AK-02: operators only receive their own working scope and no
+    // organization-level FABA figures.
     $this->withToken(dashboardToken($this->user))->getJson('/api/v1/dashboard')
         ->assertSuccessful()
         ->assertJsonPath('success', true)
         ->assertJsonPath('data.organization.id', $this->organization->id)
+        ->assertJsonPath('data.waste.total_records', 0)
+        ->assertJsonMissingPath('data.faba')
+        ->assertJsonStructure(['data' => ['waste'], 'meta' => ['server_time']]);
+
+    $supervisor = User::factory()->create([
+        'organization_id' => $this->organization->id,
+        'role_id' => Role::where('slug', 'supervisor')->value('id'),
+    ]);
+    $this->withToken(dashboardToken($supervisor))->getJson('/api/v1/dashboard')
+        ->assertSuccessful()
         ->assertJsonPath('data.waste.total_records', 0)
         ->assertJsonPath('data.faba.pending_transaction_approvals', 0)
         ->assertJsonStructure(['data' => ['waste', 'faba'], 'meta' => ['server_time']]);
@@ -61,14 +73,30 @@ test('dashboard api metrics remain isolated between organizations', function () 
     WasteRecord::factory()->draft()->count(5)->create(['created_by' => $otherUser->id]);
     $this->tenants->switchToPublic();
 
+    // AK-02: operators count only their own records; isolation still holds.
     $this->withToken(dashboardToken($this->user))->getJson('/api/v1/dashboard')
         ->assertSuccessful()
         ->assertJsonPath('data.waste.total_records', 2)
-        ->assertJsonPath('data.faba.pending_transaction_approvals', 1);
+        ->assertJsonMissingPath('data.faba');
     $this->withToken(dashboardToken($otherUser))->getJson('/api/v1/dashboard')
         ->assertSuccessful()
         ->assertJsonPath('data.organization.id', $other->id)
-        ->assertJsonPath('data.waste.total_records', 5)
+        ->assertJsonPath('data.waste.total_records', 5);
+
+    // Organization-wide FABA figures stay isolated for accounts allowed to read them.
+    $supervisorA = User::factory()->create([
+        'organization_id' => $this->organization->id,
+        'role_id' => Role::where('slug', 'supervisor')->value('id'),
+    ]);
+    $supervisorB = User::factory()->create([
+        'organization_id' => $other->id,
+        'role_id' => Role::where('slug', 'supervisor')->value('id'),
+    ]);
+    $this->withToken(dashboardToken($supervisorA))->getJson('/api/v1/dashboard')
+        ->assertSuccessful()
+        ->assertJsonPath('data.faba.pending_transaction_approvals', 1);
+    $this->withToken(dashboardToken($supervisorB))->getJson('/api/v1/dashboard')
+        ->assertSuccessful()
         ->assertJsonPath('data.faba.pending_transaction_approvals', 0);
 });
 

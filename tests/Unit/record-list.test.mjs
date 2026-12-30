@@ -290,3 +290,32 @@ test('sidebar negotiation selects only same-origin exact record index GETs and p
         'caller headers remain unmodified',
     );
 });
+
+test('explicit record dates survive search sort pagination and replace month', () => {
+    const range = parseRecordListState(
+        '/records?month=2026-11&start_date=2026-09-15&end_date=2026-10-12',
+        filters,
+    );
+    const changed = changeRecordListState(range, {
+        search: 'Oli',
+        attention: 'pending',
+        sort: 'oldest',
+        page: 2,
+    });
+    const url = new URL(
+        recordListUrl('/records?month=2026-12', changed),
+        'http://localhost',
+    );
+    assert.equal(url.searchParams.get('month'), null);
+    assert.equal(url.searchParams.get('start_date'), '2026-09-15');
+    assert.equal(url.searchParams.get('end_date'), '2026-10-12');
+    assert.deepEqual(parseRecordListState(url.href, filters), changed);
+    assert.equal(
+        parseRecordListState('/records', {
+            ...filters,
+            start_date: '2026-09-15',
+            end_date: '2026-10-12',
+        }).start_date,
+        '2026-09-15',
+    );
+});

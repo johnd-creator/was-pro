@@ -44,6 +44,19 @@ const props = defineProps<{
     records: HaulingPlanRecord[];
 }>();
 const page = usePage();
+const showingHistory = computed(
+    () =>
+        new URL(page.url, 'https://local.invalid').searchParams.get('view') ===
+        'history',
+);
+const visiblePlans = computed(() =>
+    props.plans.filter((plan) =>
+        showingHistory.value
+            ? plan.status !== 'pending_approval'
+            : plan.status === 'pending_approval',
+    ),
+);
+
 const { scopedUrl } = useOrganizationContext();
 const { hasPermission } = usePermissions();
 const selectableRecords = computed(() => availablePlanRecords(props.records));
@@ -361,10 +374,20 @@ function submit(): void {
         title="Rencana Angkut"
         :breadcrumbs="[{ title: 'Rencana Angkut', href: index.url() }]"
     >
-        <Head title="Rencana Angkut" />
+        <Head
+            :title="
+                showingHistory ? 'Riwayat Rencana Angkut' : 'Rencana Angkut'
+            "
+        />
         <div class="min-w-0 space-y-4 p-4">
             <div class="flex flex-wrap items-start justify-between gap-4">
-                <Heading title="Rencana angkut" />
+                <Heading
+                    :title="
+                        showingHistory
+                            ? 'Riwayat rencana angkut'
+                            : 'Rencana angkut'
+                    "
+                />
                 <Button
                     v-if="
                         hasPermission('waste_hauling.view_all') ||
@@ -377,8 +400,24 @@ function submit(): void {
                     ></Button
                 >
             </div>
+            <div class="flex flex-wrap gap-2">
+                <Button as-child variant="outline"
+                    ><Link
+                        :href="
+                            showingHistory
+                                ? index.url()
+                                : index.url({ query: { view: 'history' } })
+                        "
+                        >{{
+                            showingHistory
+                                ? 'Kembali ke rencana menunggu'
+                                : 'Riwayat rencana'
+                        }}</Link
+                    ></Button
+                >
+            </div>
             <p class="rounded-lg border bg-muted/40 p-4 text-sm leading-6">
-                Saldo berkurang setelah realisasi disetujui.
+                Saldo berkurang setelah realisasi disetujui supervisor.
             </p>
             <p
                 v-if="flash?.success"
@@ -404,7 +443,7 @@ function submit(): void {
             </p>
             <PlanCalendar
                 :schedule-enabled="scheduleEnabled"
-                v-if="plansEnabled"
+                v-if="!showingHistory && plansEnabled"
                 :plans="plans"
                 :today="today"
                 :can-create="hasPermission('waste_hauling.submit')"
@@ -764,11 +803,7 @@ function submit(): void {
                                         />{{ type.label }}</label
                                     >
                                 </div>
-                                <p class="text-sm text-muted-foreground">
-                                    Pilih jenis limbah, lalu batch catatan yang
-                                    sudah disetujui dan masih tersedia untuk
-                                    dialokasikan.
-                                </p>
+
                                 <p
                                     v-if="
                                         !hasPermission('waste_hauling.view_all')
@@ -801,11 +836,8 @@ function submit(): void {
                                     Batch catatan limbah
                                 </legend>
                                 <p class="text-sm text-muted-foreground">
-                                    Pilih satu atau beberapa batch dari jenis
-                                    limbah yang sama (maksimal 50). Isi jumlah
-                                    setiap batch; tanggal dan catatan berlaku
-                                    untuk semua batch terpilih. Persetujuan dan
-                                    realisasi tetap per batch.
+                                    Maks. 50 batch sejenis. Persetujuan dan
+                                    realisasi per batch.
                                 </p>
                                 <p
                                     v-if="!selectedWasteTypeId"
@@ -949,9 +981,8 @@ function submit(): void {
                                     {{ record.unit }} · tersedia untuk alokasi
                                     baru
                                     {{ quantity(record.available_quantity) }}
-                                    {{ record.unit }}. Jumlah diisi sesuai
-                                    rencana muatan yang diperiksa. Satuan tidak
-                                    dikonversi otomatis.
+                                    {{ record.unit }}. Satuan tidak dikonversi
+                                    otomatis.
                                 </p>
                                 <p
                                     v-if="record && !error"
@@ -1022,58 +1053,99 @@ function submit(): void {
             </dialog>
             <section class="space-y-4" aria-labelledby="plan-list-title">
                 <h2 id="plan-list-title" class="text-lg font-semibold">
-                    Daftar rencana
+                    {{
+                        showingHistory
+                            ? 'Riwayat rencana'
+                            : 'Menunggu persetujuan'
+                    }}
+                    <span class="text-sm font-normal text-muted-foreground"
+                        >({{ visiblePlans.length }})</span
+                    >
                 </h2>
                 <p
-                    v-if="!plans.length"
+                    v-if="!visiblePlans.length"
+                    role="status"
                     class="rounded-lg border p-6 text-sm text-muted-foreground"
                 >
-                    Belum ada rencana angkut.
+                    {{
+                        showingHistory
+                            ? 'Belum ada riwayat rencana.'
+                            : 'Tidak ada rencana yang menunggu persetujuan.'
+                    }}
                 </p>
-                <div v-else class="grid gap-4 lg:grid-cols-2">
-                    <Card v-for="plan in plans" :key="plan.id">
-                        <CardHeader
-                            ><CardTitle class="text-base"
-                                ><Link
-                                    :href="show.url(plan.id)"
-                                    class="underline underline-offset-4"
-                                    >{{ plan.record_number }} ·
-                                    {{ plan.planned_date }}</Link
-                                ></CardTitle
-                            ><CardDescription>{{
-                                haulingPlanStatus(plan.status)
-                            }}</CardDescription></CardHeader
-                        >
-                        <CardContent class="space-y-2 text-sm"
-                            ><p>
-                                Rencana: {{ quantity(plan.quantity) }}
-                                {{ plan.unit }}
-                            </p>
-                            <p>
-                                Realisasi disetujui:
-                                {{ quantity(plan.approved_actual_quantity) }}
-                                {{ plan.unit }}
-                            </p>
-                            <p>
-                                Realisasi menunggu persetujuan:
-                                {{ quantity(plan.pending_actual_quantity) }}
-                                {{ plan.unit }}
-                            </p>
-                            <p>
-                                Sisa alokasi rencana:
-                                {{ quantity(plan.remaining_plan_quantity) }}
-                                {{ plan.unit }}
-                            </p>
-                            <p class="text-muted-foreground">
-                                Pembuat: {{ plan.created_by?.name ?? '-' }}
-                            </p>
-                            <Button as-child variant="outline" class="mt-2"
-                                ><Link :href="show.url(plan.id)"
-                                    >Tinjau rencana</Link
-                                ></Button
-                            ></CardContent
-                        >
-                    </Card>
+                <div
+                    v-else
+                    class="overflow-x-auto rounded-lg border"
+                    role="region"
+                    aria-labelledby="plan-list-title"
+                    tabindex="0"
+                >
+                    <table class="w-full min-w-[720px] text-sm">
+                        <thead class="border-b bg-muted/40 text-left">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Nomor catatan
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Tanggal rencana
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="px-4 py-3 text-right font-medium"
+                                >
+                                    Jumlah
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Pembuat
+                                </th>
+                                <th
+                                    v-if="showingHistory"
+                                    scope="col"
+                                    class="px-4 py-3 font-medium"
+                                >
+                                    Status
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Aksi
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="plan in visiblePlans" :key="plan.id">
+                                <td class="px-4 py-3 font-medium">
+                                    <Link
+                                        :href="show.url(plan.id)"
+                                        class="underline underline-offset-4"
+                                        >{{ plan.record_number }}</Link
+                                    >
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    {{ plan.planned_date }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ quantity(plan.quantity) }}
+                                    {{ plan.unit }}
+                                </td>
+                                <td class="px-4 py-3">
+                                    {{ plan.created_by?.name ?? '-' }}
+                                </td>
+                                <td v-if="showingHistory" class="px-4 py-3">
+                                    {{ haulingPlanStatus(plan.status) }}
+                                </td>
+                                <td class="px-4 py-3">
+                                    <Button as-child size="sm" variant="outline"
+                                        ><Link :href="show.url(plan.id)">{{
+                                            showingHistory
+                                                ? 'Lihat detail'
+                                                : 'Tinjau'
+                                        }}</Link></Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
         </div>

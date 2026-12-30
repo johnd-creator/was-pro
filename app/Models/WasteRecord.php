@@ -149,6 +149,11 @@ class WasteRecord extends Model
     /**
      * Get approved hauling requests for the waste record.
      */
+    public function haulingPlans(): HasMany
+    {
+        return $this->hasMany(WasteHaulingPlan::class);
+    }
+
     public function approvedHaulings(): HasMany
     {
         return $this->haulings()->where('status', 'approved');

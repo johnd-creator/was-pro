@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowUpRight, CalendarDays, RefreshCw } from 'lucide-vue-next';
+import { CalendarDays, RefreshCw } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 import { index as notificationIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalInboxController';
@@ -26,12 +26,12 @@ import type {
     NotificationSummary,
 } from '@/types/notifications';
 
-const breadcrumbs: BreadcrumbItem[] = [
+const breadcrumbs = computed<BreadcrumbItem[]>(() => [
     {
-        title: 'Dashboard',
+        title: homeTitle.value,
         href: dashboardRoute.url(),
     },
-];
+]);
 
 // Interfaces
 interface Stats {
@@ -89,6 +89,7 @@ interface DashboardTaskItem {
 interface Props {
     dailyPlans?: {
         id: string;
+        waste_record_id?: string;
         date: string;
         late: boolean;
         unit: string;
@@ -122,11 +123,13 @@ interface Props {
     pendingApprovals: ApprovalItem[];
     wasteHaulingStatusDistribution: CategoryData[];
     wasteBacklogUrgencyDistribution: CategoryData[];
-    fabaStats: FabaStats;
-    fabaHeroStats: FabaStats & {
-        year: number;
-        current_fly_ash_balance: number;
-    };
+    fabaStats: FabaStats | null;
+    fabaHeroStats:
+        | (FabaStats & {
+              year: number;
+              current_fly_ash_balance: number;
+          })
+        | null;
     fabaChart: FabaChartData[];
     fabaMaterialBalanceDistribution: CategoryData[];
     fabaUtilizationDistribution: CategoryData[];
@@ -149,7 +152,28 @@ interface Props {
 }
 
 const props = defineProps<Props>();
-const { hasPermission } = usePermissions();
+const { hasPermission, hasRole, isSuperAdmin } = usePermissions();
+const teamHome = computed(
+    () => !isSuperAdmin() && (hasRole('supervisor') || hasRole('coordinator')),
+);
+const homeTitle = computed(() =>
+    isOperatorHome.value
+        ? 'Hari ini'
+        : teamHome.value
+          ? hasRole('supervisor')
+              ? 'Perlu ditinjau'
+              : 'Pekerjaan tim'
+          : 'Dashboard',
+);
+const nextActions = computed(() =>
+    [...props.wasteTasks, ...props.haulingAttentionTasks, ...props.fabaTasks]
+        .filter(
+            (task) =>
+                task.href &&
+                (!hasRole('supervisor') || task.task_group === 'approval'),
+        )
+        .slice(0, 4),
+);
 const { scopedUrl } = useOrganizationContext();
 const canViewRecords = computed(
     () =>
@@ -186,6 +210,7 @@ const wasteStatsContext = computed(() => {
     };
 });
 
+const activePanel = ref<'b3' | 'faba'>('b3');
 const isRefreshing = ref(false);
 const refreshError = ref(false);
 const selectedMonth = ref(props.filters.month ?? '');
@@ -226,12 +251,40 @@ function changePeriod(): void {
     );
 }
 const annualFabaStats = computed(() => [
-    { label: 'Produksi', value: props.fabaHeroStats.total_production },
-    { label: 'Pemanfaatan', value: props.fabaHeroStats.total_utilization },
+    { label: 'Produksi', value: props.fabaHeroStats?.total_production ?? 0 },
+    {
+        label: 'Pemanfaatan',
+        value: props.fabaHeroStats?.total_utilization ?? 0,
+    },
     {
         label: 'Saldo Fly Ash',
-        value: props.fabaHeroStats.current_fly_ash_balance,
+        value: props.fabaHeroStats?.current_fly_ash_balance ?? 0,
     },
+]);
+
+const isOperatorHome = computed(() => props.taskContext === 'operator');
+const canCreateRecord = computed(() => hasPermission('waste_records.create'));
+const canCreateHauling = computed(() => hasPermission('waste_hauling.create'));
+const canCreateFabaProduction = computed(() =>
+    hasPermission('faba_production.create'),
+);
+const canCreateFabaUtilization = computed(() =>
+    hasPermission('faba_utilization.create'),
+);
+const operatorRevisionTasks = computed(() =>
+    props.wasteTasks.filter((task) => task.task_group === 'revision'),
+);
+const operatorPlans = computed(() => props.dailyPlans ?? []);
+const hasOperatorTasks = computed(
+    () =>
+        operatorRevisionTasks.value.length > 0 ||
+        operatorPlans.value.length > 0 ||
+        props.fabaTasks.length > 0,
+);
+
+const dashboardPanels = computed(() => [
+    { value: 'b3', label: 'Limbah B3' },
+    ...(props.fabaStats ? [{ value: 'faba', label: 'FABA' }] : []),
 ]);
 
 function refreshDashboard(): void {
@@ -251,9 +304,207 @@ function refreshDashboard(): void {
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <Head :title="homeTitle" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div
+            v-if="isOperatorHome"
+            data-testid="operator-home"
+            class="mx-auto w-full max-w-3xl space-y-4 p-4"
+            :aria-busy="isRefreshing"
+        >
+            <p
+                v-if="refreshError"
+                role="alert"
+                class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+            >
+                Tugas belum dapat dimuat ulang. Coba perbarui kembali.
+            </p>
+            <header class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p
+                        class="text-xs font-medium text-slate-500 dark:text-slate-400"
+                    >
+                        {{ organizationName }} · Operator
+                    </p>
+                    <h1
+                        class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white"
+                    >
+                        Hari ini
+                    </h1>
+                    <p class="text-sm text-slate-600 dark:text-slate-300">
+                        {{ header.current_date }}
+                    </p>
+                </div>
+                <Link
+                    v-if="canCreateRecord"
+                    :href="wasteManagementRoutes.records.create.url()"
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                >
+                    + Catat limbah B3
+                </Link>
+            </header>
+
+            <section
+                aria-labelledby="operator-revision-heading"
+                class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h2
+                        id="operator-revision-heading"
+                        class="text-base font-semibold text-slate-950 dark:text-white"
+                    >
+                        Perlu diperbaiki
+                    </h2>
+                    <span
+                        class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-200"
+                    >
+                        {{ operatorRevisionTasks.length }}
+                    </span>
+                </div>
+                <ul
+                    v-if="operatorRevisionTasks.length"
+                    class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"
+                >
+                    <li
+                        v-for="task in operatorRevisionTasks"
+                        :key="task.id"
+                        class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                        <div class="min-w-0">
+                            <p
+                                class="font-medium text-slate-950 dark:text-white"
+                            >
+                                {{ task.title }}
+                            </p>
+                            <p
+                                class="text-sm text-slate-600 dark:text-slate-300"
+                            >
+                                {{ task.subtitle }}
+                            </p>
+                        </div>
+                        <Link
+                            :href="task.href"
+                            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-600 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                        >
+                            Perbaiki
+                        </Link>
+                    </li>
+                </ul>
+                <p
+                    v-else
+                    class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+                >
+                    {{
+                        hasOperatorTasks
+                            ? 'Tidak ada catatan yang perlu diperbaiki.'
+                            : 'Tidak ada tugas tertunda.'
+                    }}
+                </p>
+            </section>
+
+            <section
+                aria-labelledby="operator-schedule-heading"
+                class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h2
+                        id="operator-schedule-heading"
+                        class="text-base font-semibold text-slate-950 dark:text-white"
+                    >
+                        Jadwal angkut
+                    </h2>
+                    <span
+                        class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-200"
+                    >
+                        {{ operatorPlans.length }}
+                    </span>
+                </div>
+                <ul
+                    v-if="operatorPlans.length"
+                    class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"
+                >
+                    <li
+                        v-for="plan in operatorPlans"
+                        :key="plan.id"
+                        class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                        <div class="min-w-0">
+                            <p
+                                class="font-medium text-slate-950 dark:text-white"
+                            >
+                                {{ plan.date }}
+                                <span
+                                    v-if="plan.late"
+                                    class="ml-2 text-xs font-semibold text-red-700 dark:text-red-400"
+                                >
+                                    Terlambat
+                                </span>
+                            </p>
+                            <p
+                                class="text-sm text-slate-600 tabular-nums dark:text-slate-300"
+                            >
+                                Sisa {{ plan.balance }} {{ plan.unit }}
+                            </p>
+                        </div>
+                        <Link
+                            v-if="canCreateHauling && plan.waste_record_id"
+                            :href="
+                                wasteManagementRoutes.haulings.create.url({
+                                    query: {
+                                        waste_record: plan.waste_record_id,
+                                        waste_hauling_plan_id: plan.id,
+                                    },
+                                })
+                            "
+                            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        >
+                            Catat realisasi
+                        </Link>
+                    </li>
+                </ul>
+                <p
+                    v-else
+                    class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+                >
+                    Tidak ada jadwal angkut hari ini.
+                </p>
+            </section>
+
+            <section
+                v-if="canCreateFabaProduction || canCreateFabaUtilization"
+                aria-labelledby="operator-faba-heading"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+                <h2
+                    id="operator-faba-heading"
+                    class="text-base font-semibold text-slate-950 dark:text-white"
+                >
+                    FABA
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                    <Link
+                        v-if="canCreateFabaProduction"
+                        :href="
+                            wasteManagementRoutes.faba.production.create.url()
+                        "
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                        Input produksi
+                    </Link>
+                    <Link
+                        v-if="canCreateFabaUtilization"
+                        :href="
+                            wasteManagementRoutes.faba.utilization.create.url()
+                        "
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                        Pemanfaatan
+                    </Link>
+                </div>
+            </section>
+        </div>
+        <div
+            v-else
             class="mx-auto w-full max-w-[1680px] space-y-4 p-4"
             :aria-busy="isRefreshing"
         >
@@ -265,6 +516,34 @@ function refreshDashboard(): void {
                 Ringkasan belum dapat diperbarui. Data sebelumnya tetap
                 ditampilkan. Coba perbarui kembali.
             </p>
+            <section
+                v-if="teamHome"
+                class="space-y-3"
+                aria-labelledby="team-heading"
+            >
+                <h1 id="team-heading" class="text-xl font-semibold">
+                    {{ homeTitle }}
+                </h1>
+                <div
+                    v-if="nextActions.length"
+                    class="grid gap-2 md:grid-cols-2"
+                >
+                    <Link
+                        v-for="task in nextActions"
+                        :key="task.type + task.id"
+                        :href="task.href"
+                        class="rounded-xl border bg-card p-3 hover:bg-muted"
+                    >
+                        <strong>{{ task.title }}</strong>
+                        <p class="text-sm text-muted-foreground">
+                            {{ task.subtitle }} · {{ task.age_label }}
+                        </p>
+                    </Link>
+                </div>
+                <p v-else class="text-sm text-muted-foreground">
+                    Tidak ada tugas dalam antrean ini.
+                </p>
+            </section>
             <p class="sr-only" role="status" aria-live="polite">
                 {{
                     isRefreshing
@@ -275,22 +554,26 @@ function refreshDashboard(): void {
             <div
                 class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800"
             >
-                <nav aria-label="Bagian dashboard" class="flex flex-wrap gap-1">
-                    <a
-                        v-for="section in [
-                            { id: 'ringkasan', label: 'Ringkasan' },
-                            { id: 'limbah', label: 'Limbah B3' },
-                            { id: 'faba', label: 'FABA' },
-                        ]"
-                        :key="section.id"
-                        :href="`#${section.id}`"
-                        class="inline-flex min-h-11 items-center gap-2 rounded-t-lg px-4 text-sm font-medium text-slate-600 hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-blue-300"
-                        >{{ section.label
-                        }}<ArrowUpRight
-                            class="size-3.5 text-slate-400"
-                            aria-hidden="true"
-                    /></a>
-                </nav>
+                <div aria-label="Bagian dashboard" class="flex gap-1">
+                    <button
+                        v-for="panel in dashboardPanels"
+                        :key="panel.value"
+                        type="button"
+                        :aria-pressed="activePanel === panel.value"
+                        :aria-controls="
+                            panel.value === 'b3' ? 'limbah' : 'faba'
+                        "
+                        class="min-h-11 rounded-lg px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
+                        :class="
+                            activePanel === panel.value
+                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200'
+                                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-900'
+                        "
+                        @click="activePanel = panel.value as 'b3' | 'faba'"
+                    >
+                        {{ panel.label }}
+                    </button>
+                </div>
                 <div class="flex flex-wrap items-center gap-2 pb-1">
                     <label for="dashboard-period" class="sr-only"
                         >Periode ringkasan</label
@@ -337,17 +620,24 @@ function refreshDashboard(): void {
                 </div>
             </div>
             <ActionCenter
-                section="operasional"
-                :tasks="[...wasteTasks, ...haulingAttentionTasks, ...fabaTasks]"
-                :plans="dailyPlans"
+                :key="activePanel"
+                :section="activePanel"
+                :tasks="
+                    activePanel === 'b3'
+                        ? [...wasteTasks, ...haulingAttentionTasks]
+                        : fabaTasks
+                "
+                :plans="activePanel === 'b3' ? dailyPlans : []"
             />
             <section
+                v-if="activePanel === 'b3'"
                 id="ringkasan"
                 aria-label="Ringkasan periode terpilih"
                 class="scroll-mt-24 space-y-4"
             >
                 <ComplianceHero
                     v-if="stats.expired_waste <= 0"
+                    compact
                     :total-indicators="notificationSummary.total_count"
                     :pending-hauling-approvals="
                         notificationSummary.pending_hauling_approvals_count ?? 0
@@ -392,63 +682,44 @@ function refreshDashboard(): void {
                 </div>
                 <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <CompactStat
+                        compact
                         title="Total Catatan Limbah"
                         :href="recordsHref()"
                         :value="stats.waste_total_records_snapshot"
                         :context-label="wasteStatsContext.label"
-                        :hint="wasteStatsContext.totalHint"
                     />
                     <CompactStat
+                        compact
                         title="Menunggu Ditinjau"
                         :href="recordsHref('pending')"
                         :value="stats.pending_records"
                         context-label="Periode terpilih"
-                        hint="Catatan yang menunggu pemeriksaan"
                         :color="stats.pending_records > 0 ? 'orange' : 'blue'"
                     />
                     <CompactStat
+                        compact
                         title="Belum Terangkut"
                         :href="recordsHref('backlog')"
                         :value="stats.waste_untransported_records_snapshot"
                         :context-label="wasteStatsContext.label"
-                        hint="Termasuk sisa dari periode sebelumnya"
                     />
                     <CompactStat
+                        compact
                         title="Melewati Batas Simpan"
                         :href="recordsHref('expired')"
                         :value="stats.expired_waste"
                         context-label="Kepatuhan"
-                        hint="Catatan yang perlu ditindaklanjuti"
                         :color="stats.expired_waste > 0 ? 'red' : 'emerald'"
                     />
                 </div>
             </section>
             <section
+                v-if="activePanel === 'b3'"
                 id="limbah"
                 aria-labelledby="limbah-title"
                 class="scroll-mt-24 space-y-4"
             >
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p
-                            class="text-xs font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                        >
-                            01 / Limbah B3
-                        </p>
-                        <h2
-                            id="limbah-title"
-                            class="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white"
-                        >
-                            Rekapitulasi Limbah dan Tindak Lanjut
-                        </h2>
-                    </div>
-                    <p
-                        class="max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400"
-                    >
-                        Limbah masuk dan pengangkutan enam bulan, dengan sisa
-                        limbah pada periode terpilih.
-                    </p>
-                </div>
+                <h2 id="limbah-title" class="sr-only">Limbah B3</h2>
                 <div
                     class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"
                 >
@@ -467,134 +738,94 @@ function refreshDashboard(): void {
                         :hauling-attention-count="haulingAttentionCount"
                     />
                 </div>
-                <div
-                    data-testid="dashboard-status-panels"
-                    class="grid items-start gap-4 lg:grid-cols-3"
+                <details
+                    class="rounded-xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
                 >
-                    <Card
-                        class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
+                    <summary
+                        class="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
                     >
-                        <CardHeader class="px-4 py-3"
-                            ><CardTitle class="text-base"
-                                >Pengangkutan limbah</CardTitle
-                            >
-                            <p class="text-xs text-slate-500">
-                                Jumlah catatan, mencakup semua satuan.
-                            </p></CardHeader
-                        >
-                        <CardContent class="px-4 pb-4"
-                            ><DistributionSummary
-                                :data="wasteHaulingStatusDistribution"
-                                unit="catatan"
-                        /></CardContent>
-                    </Card>
-                    <Card
-                        class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
+                        Rincian status limbah
+                    </summary>
+                    <div
+                        data-testid="dashboard-status-panels"
+                        class="mt-4 grid items-start gap-4 lg:grid-cols-3"
                     >
-                        <CardHeader class="px-4 py-3"
-                            ><CardTitle class="text-base"
-                                >Batas penyimpanan</CardTitle
-                            >
-                            <p class="text-xs text-slate-500">
-                                Sisa limbah pada periode yang dipilih.
-                            </p></CardHeader
+                        <Card
+                            class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
                         >
-                        <CardContent class="px-4 pb-4"
-                            ><DistributionSummary
-                                :data="wasteBacklogUrgencyDistribution"
-                                unit="catatan"
-                        /></CardContent>
-                    </Card>
-                    <Card
-                        class="min-w-0 gap-0 rounded-2xl border-blue-200 bg-blue-50/50 py-0 shadow-none dark:border-blue-900 dark:bg-blue-950/20"
-                    >
-                        <CardHeader class="px-4 py-3"
-                            ><CardTitle class="text-base"
-                                >Belum selesai diangkut</CardTitle
-                            >
-                            <p class="text-xs text-slate-500">
-                                {{ wasteStatsContext.label }}
-                            </p></CardHeader
-                        >
-                        <CardContent class="px-4 pb-4"
-                            ><p
-                                class="text-4xl font-semibold tracking-tight text-slate-950 tabular-nums dark:text-white"
-                            >
-                                {{
-                                    stats.waste_untransported_records_snapshot.toLocaleString(
-                                        'id-ID',
-                                    )
-                                }}
-                                <span class="text-sm font-normal text-slate-500"
-                                    >catatan</span
+                            <CardHeader class="px-4 py-3"
+                                ><CardTitle class="text-base"
+                                    >Pengangkutan limbah</CardTitle
                                 >
-                            </p>
-                            <p
-                                class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+                                <p class="text-xs text-slate-500">
+                                    Jumlah catatan, mencakup semua satuan.
+                                </p></CardHeader
                             >
-                                Masih memiliki sisa limbah, termasuk catatan
-                                yang baru diangkut sebagian.
-                            </p></CardContent
+                            <CardContent class="px-4 pb-4"
+                                ><DistributionSummary
+                                    :data="wasteHaulingStatusDistribution"
+                                    unit="catatan"
+                            /></CardContent>
+                        </Card>
+                        <Card
+                            class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
                         >
-                    </Card>
-                </div>
+                            <CardHeader class="px-4 py-3"
+                                ><CardTitle class="text-base"
+                                    >Batas penyimpanan</CardTitle
+                                >
+                                <p class="text-xs text-slate-500">
+                                    Sisa limbah pada periode yang dipilih.
+                                </p></CardHeader
+                            >
+                            <CardContent class="px-4 pb-4"
+                                ><DistributionSummary
+                                    :data="wasteBacklogUrgencyDistribution"
+                                    unit="catatan"
+                            /></CardContent>
+                        </Card>
+                        <Card
+                            class="min-w-0 gap-0 rounded-2xl border-blue-200 bg-blue-50/50 py-0 shadow-none dark:border-blue-900 dark:bg-blue-950/20"
+                        >
+                            <CardHeader class="px-4 py-3"
+                                ><CardTitle class="text-base"
+                                    >Belum selesai diangkut</CardTitle
+                                >
+                                <p class="text-xs text-slate-500">
+                                    {{ wasteStatsContext.label }}
+                                </p></CardHeader
+                            >
+                            <CardContent class="px-4 pb-4"
+                                ><p
+                                    class="text-4xl font-semibold tracking-tight text-slate-950 tabular-nums dark:text-white"
+                                >
+                                    {{
+                                        stats.waste_untransported_records_snapshot.toLocaleString(
+                                            'id-ID',
+                                        )
+                                    }}
+                                    <span
+                                        class="text-sm font-normal text-slate-500"
+                                        >catatan</span
+                                    >
+                                </p>
+                                <p
+                                    class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+                                >
+                                    Termasuk realisasi sebagian.
+                                </p></CardContent
+                            >
+                        </Card>
+                    </div>
+                </details>
             </section>
             <section
+                v-else-if="fabaStats"
                 id="faba"
                 aria-labelledby="faba-title"
                 class="scroll-mt-24 space-y-4"
             >
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p
-                            class="text-xs font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                        >
-                            02 / Material FABA
-                        </p>
-                        <h2
-                            id="faba-title"
-                            class="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white"
-                        >
-                            Neraca material &amp; kapasitas TPS
-                        </h2>
-                    </div>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Fly Ash dan Bottom Ash · ton
-                    </p>
-                </div>
-                <div
-                    class="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <p
-                        class="mb-4 text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        Produksi dan pemanfaatan tahun {{ fabaHeroStats.year }}.
-                        Saldo Fly Ash memakai periode FABA terbaru, bukan
-                        periode ringkasan yang dipilih.
-                    </p>
-                    <dl class="grid gap-4 sm:grid-cols-3">
-                        <div v-for="stat in annualFabaStats" :key="stat.label">
-                            <dt
-                                class="text-sm text-slate-500 dark:text-slate-400"
-                            >
-                                {{ stat.label }}
-                            </dt>
-                            <dd
-                                class="mt-1 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums dark:text-white"
-                            >
-                                {{
-                                    stat.value.toLocaleString('id-ID', {
-                                        maximumFractionDigits: 2,
-                                    })
-                                }}
-                                <span
-                                    class="text-sm font-normal text-slate-500 dark:text-slate-400"
-                                    >ton</span
-                                >
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
+                <h2 id="faba-title" class="sr-only">FABA</h2>
                 <div
                     :class="{
                         'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]':
@@ -612,58 +843,98 @@ function refreshDashboard(): void {
                         :hauling-attention-count="haulingAttentionCount"
                     />
                 </div>
-                <div
-                    data-testid="dashboard-faba-composition"
-                    class="grid items-start gap-4 lg:grid-cols-3"
+                <details
+                    class="rounded-xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
                 >
-                    <Card
-                        v-for="material in ['Fly Ash', 'Bottom Ash']"
-                        :key="material"
-                        class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
+                    <summary
+                        class="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
                     >
-                        <CardHeader class="px-4 py-3"
-                            ><CardTitle class="text-base"
-                                >Saldo {{ material }}</CardTitle
-                            >
-                            <p class="text-xs text-slate-500">
-                                {{
-                                    material === 'Fly Ash'
-                                        ? 'Abu terbang yang masih tersimpan.'
-                                        : 'Abu dasar yang masih tersimpan.'
-                                }}
-                            </p></CardHeader
+                        Rincian tahunan &amp; komposisi material
+                    </summary>
+                    <div class="mt-4 space-y-4">
+                        <div
+                            class="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
                         >
-                        <CardContent class="px-4 pb-4"
-                            ><DistributionSummary
-                                :data="
-                                    fabaMaterialBalanceDistribution.filter(
-                                        (item) => item.label === material,
-                                    )
-                                "
-                                unit="ton"
-                                empty-label="Belum ada saldo material pada snapshot ini."
-                                prominent
-                        /></CardContent>
-                    </Card>
-                    <Card
-                        class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
-                    >
-                        <CardHeader class="px-4 py-3"
-                            ><CardTitle class="text-base"
-                                >Pemanfaatan material</CardTitle
+                            <p
+                                class="mb-4 text-xs font-medium text-slate-500 dark:text-slate-400"
                             >
-                            <p class="text-xs text-slate-500">
-                                Material yang disalurkan untuk digunakan.
-                            </p></CardHeader
+                                Produksi dan pemanfaatan tahun
+                                {{ fabaHeroStats?.year }}. Saldo Fly Ash memakai
+                                periode FABA terbaru, bukan periode ringkasan
+                                yang dipilih.
+                            </p>
+                            <dl class="grid gap-4 sm:grid-cols-3">
+                                <div
+                                    v-for="stat in annualFabaStats"
+                                    :key="stat.label"
+                                >
+                                    <dt
+                                        class="text-sm text-slate-500 dark:text-slate-400"
+                                    >
+                                        {{ stat.label }}
+                                    </dt>
+                                    <dd
+                                        class="mt-1 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums dark:text-white"
+                                    >
+                                        {{
+                                            stat.value.toLocaleString('id-ID', {
+                                                maximumFractionDigits: 2,
+                                            })
+                                        }}
+                                        <span
+                                            class="text-sm font-normal text-slate-500 dark:text-slate-400"
+                                            >ton</span
+                                        >
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div
+                            data-testid="dashboard-faba-composition"
+                            class="grid items-start gap-4 lg:grid-cols-3"
                         >
-                        <CardContent class="px-4 pb-4"
-                            ><DistributionSummary
-                                :data="fabaUtilizationDistribution"
-                                unit="ton"
-                                empty-label="Belum ada pemanfaatan pada snapshot ini."
-                        /></CardContent>
-                    </Card>
-                </div>
+                            <Card
+                                v-for="material in ['Fly Ash', 'Bottom Ash']"
+                                :key="material"
+                                class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
+                            >
+                                <CardHeader class="px-4 py-3"
+                                    ><CardTitle class="text-base"
+                                        >Saldo {{ material }}</CardTitle
+                                    ></CardHeader
+                                >
+                                <CardContent class="px-4 pb-4"
+                                    ><DistributionSummary
+                                        :data="
+                                            fabaMaterialBalanceDistribution.filter(
+                                                (item) =>
+                                                    item.label === material,
+                                            )
+                                        "
+                                        unit="ton"
+                                        empty-label="Belum ada saldo material pada snapshot ini."
+                                        prominent
+                                /></CardContent>
+                            </Card>
+                            <Card
+                                class="min-w-0 gap-0 rounded-2xl border-slate-200 bg-white py-0 shadow-none dark:border-slate-800 dark:bg-slate-900"
+                            >
+                                <CardHeader class="px-4 py-3"
+                                    ><CardTitle class="text-base"
+                                        >Pemanfaatan material</CardTitle
+                                    ></CardHeader
+                                >
+                                <CardContent class="px-4 pb-4"
+                                    ><DistributionSummary
+                                        :data="fabaUtilizationDistribution"
+                                        unit="ton"
+                                        empty-label="Belum ada pemanfaatan pada snapshot ini."
+                                /></CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                </details>
             </section>
         </div>
     </AppLayout>

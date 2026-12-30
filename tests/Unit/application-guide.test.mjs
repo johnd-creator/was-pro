@@ -67,6 +67,14 @@ test('guide action links fail closed without actual permission even when reading
     ])
         assert.equal(canOpenGuideAction(action, access), false);
     assert.equal(
+        canOpenGuideAction('balance', {...access, permissions: ['waste_records.view_own']}),
+        false,
+    );
+    assert.equal(
+        canOpenGuideAction('balance', {...access, permissions: ['b3_balance.view']}),
+        true,
+    );
+    assert.equal(
         canOpenGuideAction('records', {
             ...access,
             permissions: ['waste_records.view_own'],

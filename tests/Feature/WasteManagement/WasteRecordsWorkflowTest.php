@@ -853,6 +853,104 @@ test('operator is forbidden from deleting approved record', function () {
     ]);
 });
 
+test('admin sees the delete action and can soft-delete a draft with an audit record', function () {
+    $admin = User::factory()->create([
+        'organization_id' => $this->org->id,
+        'role_id' => Role::whereSlug('admin')->firstOrFail()->id,
+    ]);
+    $tenantService = app(\App\Services\TenantService::class);
+    $tenantService->switchToSchema($this->org->schema_name);
+    $record = WasteRecord::factory()->create([
+        'status' => 'draft',
+        'waste_type_id' => $this->wasteType->id,
+        'created_by' => $this->operator->id,
+    ]);
+
+    $this->actingAs($admin)->get(route('waste-management.records.show', $record))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('abilities.can_delete', true));
+
+    $this->actingAs($this->operator)->get(route('waste-management.records.show', $record))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('abilities.can_delete', false));
+
+    $this->actingAs($admin)->delete(route('waste-management.records.destroy', $record))
+        ->assertRedirect(route('waste-management.records.index'));
+
+    $tenantService->switchToSchema($this->org->schema_name);
+    $this->assertSoftDeleted($record);
+    $this->assertDatabaseHas('operational_audit_logs', [
+        'reference_id' => $record->id,
+        'actor_id' => $admin->id,
+        'action' => 'delete',
+    ]);
+});
+
+test('admin can delete an approved waste record without transport history', function () {
+    $admin = User::factory()->create([
+        'organization_id' => $this->org->id,
+        'role_id' => Role::whereSlug('admin')->firstOrFail()->id,
+    ]);
+    $tenantService = app(\App\Services\TenantService::class);
+    $tenantService->switchToSchema($this->org->schema_name);
+    $record = WasteRecord::factory()->approved()->create([
+        'waste_type_id' => $this->wasteType->id,
+        'created_by' => $this->operator->id,
+    ]);
+    $this->actingAs($admin)->get(route('waste-management.records.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('wasteRecords.0.can_delete', true));
+    $this->actingAs($admin)->get(route('waste-management.records.show', $record))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('abilities.can_delete', true));
+    $this->actingAs($admin)->delete(route('waste-management.records.destroy', $record))
+        ->assertRedirect(route('waste-management.records.index'));
+
+    $tenantService->switchToSchema($this->org->schema_name);
+    $this->assertSoftDeleted($record);
+});
+
+test('admin cannot delete an approved waste record linked to transport history', function () {
+    $admin = User::factory()->create([
+        'organization_id' => $this->org->id,
+        'role_id' => Role::whereSlug('admin')->firstOrFail()->id,
+    ]);
+    $tenantService = app(\App\Services\TenantService::class);
+    $tenantService->switchToSchema($this->org->schema_name);
+    $record = WasteRecord::factory()->approved()->create([
+        'waste_type_id' => $this->wasteType->id,
+        'created_by' => $this->operator->id,
+    ]);
+    WasteHauling::factory()->pendingApproval()->create([
+        'waste_record_id' => $record->id,
+        'quantity' => 1,
+        'unit' => $record->unit,
+    ]);
+    $url = route('waste-management.records.show', $record);
+
+    $this->actingAs($admin)->get($url)
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('abilities.can_delete', false));
+    $this->actingAs($admin)->from($url)->delete(route('waste-management.records.destroy', $record))
+        ->assertRedirect($url)
+        ->assertSessionHas('error');
+
+    $tenantService->switchToSchema($this->org->schema_name);
+    expect(WasteRecord::find($record->id))->not->toBeNull();
+});
+
+test('delete requires the admin role even if another role is granted the permission', function () {
+    $permission = \App\Models\Permission::whereSlug('waste_records.delete')->firstOrFail();
+    $this->operatorRole->permissions()->syncWithoutDetaching($permission->id);
+    $tenantService = app(\App\Services\TenantService::class);
+    $tenantService->switchToSchema($this->org->schema_name);
+    $record = WasteRecord::factory()->approved()->create([
+        'waste_type_id' => $this->wasteType->id,
+        'created_by' => $this->operator->id,
+    ]);
+
+    $this->actingAs($this->operator)->delete(route('waste-management.records.destroy', $record))
+        ->assertForbidden();
+
+    $tenantService->switchToSchema($this->org->schema_name);
+    expect(WasteRecord::find($record->id))->not->toBeNull();
+});
+
 test('operator is forbidden from deleting own draft record without delete permission', function () {
     $tenantService = app(\App\Services\TenantService::class);
     $tenantService->switchToSchema($this->org->schema_name);
@@ -875,7 +973,7 @@ test('operator is forbidden from deleting own draft record without delete permis
     ]);
 });
 
-test('operator can see organization waste records in index', function () {
+test('operator sees own waste records while supervisor sees the organization', function () {
     $tenantService = app(\App\Services\TenantService::class);
     $tenantService->switchToSchema($this->org->schema_name);
 
@@ -896,8 +994,12 @@ test('operator can see organization waste records in index', function () {
     $response->assertSuccessful();
     $response->assertInertia(fn (AssertableInertia $page) => $page
         ->component('waste-management/records/Index')
-        ->has('wasteRecords', 5)
+        ->has('wasteRecords', 3)
     );
+    $this->actingAs($this->supervisor)->get(route('waste-management.records.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('wasteRecords', 5)
+        );
 });
 
 test('operator cannot edit rejected waste record created by another user', function () {

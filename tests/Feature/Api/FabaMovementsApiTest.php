@@ -282,7 +282,7 @@ test('locked period rejects production update via api', function () {
         ->assertJsonPath('error_code', 'CONFLICT');
 });
 
-test('operator api can view organization production entries but cannot update another users rejected entry', function () {
+test('operator api lists only own production entries and hides another users rejected entry', function () {
     $supervisorRole = Role::query()->firstOrCreate(
         ['slug' => 'supervisor'],
         [
@@ -341,10 +341,10 @@ test('operator api can view organization production entries but cannot update an
     $indexResponse = $this->withToken($this->token)->getJson('/api/v1/faba/production');
 
     $indexResponse->assertSuccessful()
-        ->assertJsonPath('data.0.id', $supervisorEntry->id)
+        ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.allowed_actions.0', 'view')
-        ->assertJsonCount(1, 'data.0.allowed_actions')
-        ->assertJsonPath('data.1.id', $operatorEntry->id);
+        ->assertJsonPath('data.0.id', $operatorEntry->id)
+        ->assertDontSee($supervisorEntry->id);
 
     $updateResponse = $this->withToken($this->token)->putJson('/api/v1/faba/production/'.$supervisorEntry->id, [
         'transaction_date' => '2026-03-06',
@@ -354,6 +354,6 @@ test('operator api can view organization production entries but cannot update an
         'note' => 'Unauthorized update attempt',
     ]);
 
-    $updateResponse->assertForbidden()
-        ->assertJsonPath('error_code', 'FORBIDDEN');
+    $updateResponse->assertNotFound()
+        ->assertJsonPath('error_code', 'NOT_FOUND');
 });

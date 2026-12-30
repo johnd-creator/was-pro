@@ -41,7 +41,7 @@ class MobileOperationsController extends ApiController
             'contract_version' => 1, 'organization_id' => $user->organization_id,
             'as_of' => $today, 'timezone' => $plans->timezone(),
             'window_start' => $since, 'window_days' => 30, 'minimum_transaction_days' => 7,
-            'features' => ['plans' => $plans->enabled() && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own') || $user->hasPermission('waste_hauling.approve') || $user->hasPermission('waste_hauling.reject')), 'multi_batch' => $plans->enabled() && $user->hasPermission('waste_hauling.submit') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own')),
+            'features' => ['plans' => $plans->enabled() && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own') || $user->hasPermission('waste_hauling.approve') || $user->hasPermission('waste_hauling.reject')), 'multi_batch' => $plans->enabled() && $user->hasPermission('hauling_plans.manage') && ($user->hasPermission('waste_hauling.view_all') || $user->hasPermission('waste_hauling.view_own')),
                 'passport' => true, 'projections' => true],
             'daily_plans' => $analysis->dailyPlans($user), 'projections' => $projections,
         ], meta: ['server_time' => now()->toIso8601String()]);
@@ -53,7 +53,7 @@ class MobileOperationsController extends ApiController
         if (! $user->organization) {
             return $this->error('Data organisasi belum siap.', 'TENANT_NOT_READY', status: 503);
         }
-        if (! app(HaulingPlans::class)->enabled() || ! $user->hasPermission('waste_hauling.submit')
+        if (! app(HaulingPlans::class)->enabled() || ! $user->hasPermission('hauling_plans.manage')
             || (! $user->hasPermission('waste_hauling.view_all') && ! $user->hasPermission('waste_hauling.view_own'))) {
             return $this->error('Anda tidak memiliki izin membuat rencana.', 'FORBIDDEN', status: 403);
         }

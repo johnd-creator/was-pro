@@ -45,8 +45,12 @@ test('master tools create edit deactivate preserve identity and forbid deletion'
 test('new permissions require explicit role assignment and operator rights do not grant master tools', function () {
     $this->seed(\Database\Seeders\OperationalToolsPermissionsSeeder::class);
     $this->seed(\Database\Seeders\RolePermissionsSeeder::class);
-    foreach (['admin', 'supervisor', 'operator', 'super_admin'] as $slug) {
+    foreach (['admin', 'operator', 'super_admin'] as $slug) {
         expect(Role::where('slug', $slug)->firstOrFail()->permissions()->whereIn('slug', \Database\Seeders\OperationalToolsPermissionsSeeder::SLUGS)->count())->toBe(0);
+    }
+    foreach (['supervisor', 'coordinator'] as $slug) {
+        $grants = Role::where('slug', $slug)->firstOrFail()->permissions()->pluck('slug');
+        expect($grants)->toContain('faba_master.view', 'faba_master.create', 'faba_master.edit')->not->toContain('operational_audit.view');
     }
     $role = Role::where('slug', 'operator')->firstOrFail();
     $user = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => $role->id, 'is_super_admin' => false, 'email_verified_at' => now()]);

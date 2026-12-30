@@ -1,12 +1,5 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import {
-    ArrowDownToLine,
-    ArrowUpFromLine,
-    ClipboardList,
-    PackageSearch,
-    TriangleAlert,
-} from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
@@ -109,6 +102,14 @@ interface Props {
         anomaly_count: number;
     };
     attention: Attention[];
+    attentionPagination: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
     recentRecords: Recent[];
 }
 const props = defineProps<Props>();
@@ -142,7 +143,12 @@ const balanceUrl = computed(() =>
     }),
 );
 const periodRecordsUrl = computed(() =>
-    recordsIndex.url({ query: { month: props.report.end_date.slice(0, 7) } }),
+    recordsIndex.url({
+        query: {
+            start_date: props.report.start_date,
+            end_date: props.report.end_date,
+        },
+    }),
 );
 const number = (value: number) =>
     value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
@@ -159,10 +165,14 @@ watch(
         end.value = report.end_date;
     },
 );
-function apply() {
+function apply(attentionPage = 1) {
     router.get(
         scopedUrl(dashboardUrl),
-        { start_date: start.value, end_date: end.value },
+        {
+            start_date: start.value,
+            end_date: end.value,
+            attention_page: attentionPage,
+        },
         {
             preserveState: true,
             preserveScroll: true,
@@ -175,6 +185,18 @@ function apply() {
         },
     );
 }
+function priorityPage(value: number) {
+    start.value = props.report.start_date;
+    end.value = props.report.end_date;
+    apply(value);
+}
+function urgencyLabel(item: Attention) {
+    if (item.days_remaining === null) return 'Batas belum tersedia';
+    if (item.days_remaining < 0)
+        return 'Lewat ' + Math.abs(item.days_remaining) + ' hari';
+    if (item.days_remaining === 0) return 'Batas hari ini';
+    return 'Sisa ' + item.days_remaining + ' hari';
+}
 </script>
 
 <template>
@@ -183,37 +205,52 @@ function apply() {
         title="Dashboard Limbah B3"
     >
         <Head title="Dashboard Limbah B3" />
-        <div class="space-y-4 p-4 sm:p-4">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <Heading
-                    title="Dashboard Limbah B3"
-                    :description="organizationName"
-                />
+        <div class="space-y-4 p-4" :aria-busy="loading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <Heading title="Dashboard Limbah B3" />
                 <Link
                     :href="balanceUrl"
-                    class="inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                    >Buka Neraca Limbah B3</Link
+                    class="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                    >Buka neraca</Link
                 >
             </div>
             <form
-                class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
-                @submit.prevent="apply"
+                class="flex flex-wrap items-end gap-3"
+                @submit.prevent="apply()"
             >
-                <div class="space-y-1.5">
+                <div class="min-w-0 flex-1 space-y-1 sm:flex-none">
                     <Label for="b3-start">Tanggal awal</Label>
-                    <Input id="b3-start" v-model="start" type="date" required />
+                    <Input
+                        id="b3-start"
+                        v-model="start"
+                        type="date"
+                        required
+                        :aria-invalid="!!page.props.errors.start_date"
+                        aria-describedby="b3-start-error"
+                    />
                     <p
                         v-if="page.props.errors.start_date"
+                        id="b3-start-error"
+                        role="alert"
                         class="text-sm text-destructive"
                     >
                         {{ page.props.errors.start_date }}
                     </p>
                 </div>
-                <div class="space-y-1.5">
+                <div class="min-w-0 flex-1 space-y-1 sm:flex-none">
                     <Label for="b3-end">Tanggal akhir</Label>
-                    <Input id="b3-end" v-model="end" type="date" required />
+                    <Input
+                        id="b3-end"
+                        v-model="end"
+                        type="date"
+                        required
+                        :aria-invalid="!!page.props.errors.end_date"
+                        aria-describedby="b3-end-error"
+                    />
                     <p
                         v-if="page.props.errors.end_date"
+                        id="b3-end-error"
+                        role="alert"
                         class="text-sm text-destructive"
                     >
                         {{ page.props.errors.end_date }}
@@ -222,140 +259,231 @@ function apply() {
                 <Button type="submit" class="min-h-11" :disabled="loading">{{
                     loading ? 'Memuat...' : 'Tampilkan'
                 }}</Button>
-                <p class="text-xs text-muted-foreground">
-                    Tanggal transaksi termasuk kedua batas periode.
-                </p>
             </form>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <a
-                    href="#b3-recent"
-                    class="rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+            <p class="text-xs text-muted-foreground">
+                Periode {{ report.start_date }} – {{ report.end_date }} · Saldo
+                disetujui, posisi {{ report.end_date }}
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <Link
+                    :href="periodRecordsUrl"
+                    class="rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <ClipboardList class="mb-3 size-5 text-primary" />
-                    <p class="text-xs font-medium text-muted-foreground">
-                        Catatan dalam periode
-                    </p>
+                    <p class="text-sm text-muted-foreground">Catatan periode</p>
                     <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ number(stats.period_records) }}
                     </p>
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        Termasuk draf dan pengajuan
-                    </p>
-                </a>
-                <Link
-                    :href="balanceUrl"
-                    class="rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    <PackageSearch class="mb-3 size-5 text-primary" />
-                    <p class="text-xs font-medium text-muted-foreground">
-                        Limbah Belum Terkelola
-                    </p>
-                    <p class="mt-1 text-2xl font-semibold tabular-nums">
-                        {{ number(stats.remaining_records) }}
-                        <span class="text-sm font-normal">catatan</span>
-                    </p>
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        Sisa disetujui per {{ report.end_date }}
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Semua status · {{ stats.pending_records }} menunggu
+                        ditinjau
                     </p>
                 </Link>
-                <a
-                    href="#b3-attention"
-                    class="rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    <TriangleAlert class="mb-3 size-5 text-amber-600" />
-                    <p class="text-xs font-medium text-muted-foreground">
-                        Perlu tindak lanjut
-                    </p>
-                    <p class="mt-1 text-2xl font-semibold tabular-nums">
-                        {{ number(stats.attention_count) }}
-                    </p>
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        {{ stats.expired_records }} lewat batas ·
-                        {{ stats.soon_records }} ≤ 7 hari ·
-                        {{ stats.unknown_expiry_records }} tanpa batas simpan
-                    </p>
-                </a>
                 <Link
                     :href="balanceUrl"
-                    class="rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+                    class="rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <TriangleAlert class="mb-3 size-5 text-muted-foreground" />
-                    <p class="text-xs font-medium text-muted-foreground">
-                        Temuan neraca
-                    </p>
+                    <p class="text-sm text-muted-foreground">Catatan bersisa</p>
                     <p class="mt-1 text-2xl font-semibold tabular-nums">
-                        {{ number(stats.anomaly_count) }}
+                        {{ number(stats.remaining_records) }}
                     </p>
-                    <p class="mt-2 text-xs text-muted-foreground">
-                        Periksa satuan, tanggal, atau saldo
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Disetujui · hingga tanggal posisi
                     </p>
                 </Link>
             </div>
-            <section class="rounded-xl border bg-card">
-                <div class="border-b p-4">
-                    <h2 class="font-semibold">
-                        Rekapitulasi Limbah dan Tindak Lanjut
+            <section
+                aria-label="Saldo per satuan"
+                class="rounded-xl border bg-card"
+                data-testid="b3-unit-summary"
+            >
+                <p
+                    v-if="!report.totals.length"
+                    class="p-4 text-sm text-muted-foreground"
+                >
+                    Belum ada transaksi disetujui hingga tanggal posisi.
+                </p>
+                <div
+                    v-for="total in report.totals"
+                    :key="total.unit"
+                    class="grid grid-cols-2 gap-3 border-b p-4 last:border-b-0 sm:grid-cols-4"
+                >
+                    <div>
+                        <p class="text-xs text-muted-foreground">
+                            Saldo akhir ({{ total.unit }})
+                        </p>
+                        <p
+                            class="mt-1 text-xl font-semibold tabular-nums"
+                            :class="{ 'text-destructive': total.closing < 0 }"
+                        >
+                            {{ number(total.closing) }}
+                            <span v-if="total.closing < 0" class="text-xs"
+                                >Negatif</span
+                            >
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted-foreground">
+                            Saldo awal ({{ total.unit }})
+                        </p>
+                        <p class="mt-1 font-medium tabular-nums">
+                            {{ number(total.opening) }}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted-foreground">
+                            Masuk ({{ total.unit }})
+                        </p>
+                        <p class="mt-1 font-medium tabular-nums">
+                            {{ number(total.incoming) }}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted-foreground">
+                            Keluar ({{ total.unit }})
+                        </p>
+                        <p class="mt-1 font-medium tabular-nums">
+                            {{ number(total.outgoing) }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+            <section
+                id="b3-attention"
+                class="scroll-mt-4 rounded-xl border bg-card"
+                aria-labelledby="b3-attention-title"
+            >
+                <div class="space-y-2 border-b p-4">
+                    <h2 id="b3-attention-title" class="font-semibold">
+                        Prioritas pengelolaan
+                        <span class="tabular-nums"
+                            >({{ number(stats.attention_count) }})</span
+                        >
                     </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Saldo awal + masuk − keluar = saldo akhir. Tiap satuan
-                        dihitung terpisah.
+                    <p class="text-xs text-muted-foreground">
+                        Posisi {{ report.end_date }} ·
+                        {{ stats.expired_records }} lewat batas ·
+                        {{ stats.soon_records }} ≤ 7 hari ·
+                        {{ stats.unknown_expiry_records }} batas belum tersedia
                     </p>
                 </div>
-                <div
-                    v-if="!report.totals.length"
-                    class="p-8 text-center text-sm text-muted-foreground"
+                <p
+                    v-if="!attention.length"
+                    class="p-4 text-sm text-muted-foreground"
                 >
-                    Belum ada transaksi yang disetujui sampai akhir periode.
-                </div>
-                <div v-else class="grid gap-3 p-4 lg:grid-cols-3">
-                    <Link
-                        v-for="total in report.totals"
-                        :key="total.unit"
-                        :href="balanceUrl"
-                        class="rounded-lg border bg-muted/20 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                    Tidak ada prioritas pada tanggal posisi.
+                </p>
+                <div v-else class="divide-y">
+                    <div
+                        class="grid items-center gap-1 sm:grid-cols-[1fr_auto]"
+                        v-for="item in attention"
+                        :key="item.id"
                     >
-                        <p
-                            class="text-xs font-semibold tracking-wide text-muted-foreground"
+                        <Link
+                            :href="show.url(item.id)"
+                            class="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            SATUAN {{ total.unit }}
-                        </p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums">
-                            {{ number(total.closing) }}
-                            <span class="text-sm font-normal">{{
-                                total.unit
-                            }}</span>
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Saldo akhir {{ report.end_date }}
-                        </p>
-                        <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                            <div>
-                                <span
-                                    class="flex items-center gap-1 text-xs text-muted-foreground"
-                                    ><ArrowDownToLine class="size-3.5" />
-                                    Masuk</span
-                                ><strong class="tabular-nums">{{
-                                    number(total.incoming)
-                                }}</strong>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium">
+                                    {{ item.waste_type }}
+                                </p>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    {{ item.record_number
+                                    }}<span v-if="item.expiry_date">
+                                        · Batas {{ item.expiry_date }}</span
+                                    >
+                                </p>
                             </div>
-                            <div>
+                            <div class="text-right">
+                                <p class="text-sm font-semibold tabular-nums">
+                                    {{ number(item.quantity) }} {{ item.unit }}
+                                </p>
                                 <span
-                                    class="flex items-center gap-1 text-xs text-muted-foreground"
-                                    ><ArrowUpFromLine class="size-3.5" />
-                                    Keluar</span
-                                ><strong class="tabular-nums">{{
-                                    number(total.outgoing)
-                                }}</strong>
-                            </div>
-                        </div>
-                        <p
-                            class="mt-3 border-t pt-2 text-xs text-muted-foreground"
+                                    class="mt-1 inline-block rounded px-2 py-1 text-xs font-medium"
+                                    :class="
+                                        item.urgency === 'expired'
+                                            ? 'bg-destructive/10 text-destructive'
+                                            : 'bg-muted text-foreground'
+                                    "
+                                    >{{ urgencyLabel(item) }}</span
+                                >
+                            </div> </Link
+                        ><Link
+                            v-if="analysis.canPlan"
+                            :href="
+                                scheduleIndex.url({
+                                    query: { waste_record: item.id },
+                                })
+                            "
+                            class="mx-3 inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm font-medium hover:bg-muted"
+                            >Buat rencana</Link
                         >
-                            Saldo awal {{ number(total.opening) }}
-                            {{ total.unit }}
-                        </p>
-                    </Link>
+                    </div>
                 </div>
+                <nav
+                    v-if="attentionPagination.last_page > 1"
+                    aria-label="Halaman prioritas"
+                    class="flex flex-wrap items-center justify-between gap-2 border-t p-3"
+                >
+                    <p class="text-xs text-muted-foreground" role="status">
+                        {{ attentionPagination.from }}–{{
+                            attentionPagination.to
+                        }}
+                        dari {{ attentionPagination.total }} · Halaman
+                        {{ attentionPagination.current_page }} /
+                        {{ attentionPagination.last_page }}
+                    </p>
+                    <div class="flex gap-2">
+                        <Button
+                            variant="outline"
+                            class="min-h-11"
+                            :disabled="
+                                loading || attentionPagination.current_page <= 1
+                            "
+                            @click="
+                                priorityPage(
+                                    attentionPagination.current_page - 1,
+                                )
+                            "
+                            >Sebelumnya</Button
+                        ><Button
+                            variant="outline"
+                            class="min-h-11"
+                            :disabled="
+                                loading ||
+                                attentionPagination.current_page >=
+                                    attentionPagination.last_page
+                            "
+                            @click="
+                                priorityPage(
+                                    attentionPagination.current_page + 1,
+                                )
+                            "
+                            >Berikutnya</Button
+                        >
+                    </div>
+                </nav>
+            </section>
+            <Link
+                v-if="stats.anomaly_count > 0"
+                :href="balanceUrl"
+                role="status"
+                class="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                ><span
+                    >{{ number(stats.anomaly_count) }} temuan neraca · Periksa
+                    satuan, tanggal, atau saldo</span
+                ><span class="font-semibold underline"
+                    >Tinjau neraca</span
+                ></Link
+            >
+            <p v-else class="text-xs text-muted-foreground">
+                Tidak ada temuan neraca.
+            </p>
+            <details class="rounded-xl border bg-card">
+                <summary
+                    class="min-h-11 cursor-pointer p-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    Rincian neraca per jenis limbah
+                </summary>
                 <div class="overflow-x-auto">
                     <Table>
                         <TableHeader
@@ -399,147 +527,84 @@ function apply() {
                                     :class="{
                                         'text-destructive': row.closing < 0,
                                     }"
-                                    >{{ number(row.closing) }}</TableCell
+                                    >{{ number(row.closing)
+                                    }}<span
+                                        v-if="row.closing < 0"
+                                        class="block text-xs"
+                                        >Negatif</span
+                                    ></TableCell
                                 >
                             </TableRow>
                         </TableBody>
                     </Table>
                 </div>
-            </section>
-            <div class="grid gap-5 xl:grid-cols-2">
-                <section
-                    id="b3-attention"
-                    class="scroll-mt-4 rounded-xl border bg-card"
+            </details>
+            <details id="b3-recent" class="rounded-xl border bg-card">
+                <summary
+                    class="min-h-11 cursor-pointer p-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <div class="border-b p-4">
-                        <h2 class="font-semibold">Prioritas pengelolaan</h2>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            Sisa limbah per {{ report.end_date }}. Menampilkan
-                            {{ attention.length }} dari
-                            {{ stats.attention_count }} catatan.
-                        </p>
-                    </div>
-                    <p
-                        v-if="!attention.length"
-                        class="p-6 text-sm text-muted-foreground"
+                    Catatan terbaru
+                    <span class="text-xs font-normal text-muted-foreground"
+                        >({{ recentRecords.length }} ditampilkan)</span
                     >
-                        Tidak ada sisa limbah yang melewati batas, mendekati
-                        batas 7 hari, atau belum memiliki batas simpan.
-                    </p>
-                    <div v-else class="divide-y">
-                        <div
-                            class="grid items-center gap-1 sm:grid-cols-[1fr_auto]"
-                            v-for="item in attention"
-                            :key="item.id"
-                        >
-                            <Link
-                                :href="show.url(item.id)"
-                                class="flex items-start justify-between gap-3 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                                <div class="min-w-0">
-                                    <p class="text-sm font-medium">
-                                        {{ item.waste_type }}
-                                    </p>
-                                    <p
-                                        class="mt-1 text-xs text-muted-foreground"
-                                    >
-                                        {{ item.record_number }} · Input:
-                                        {{ item.input_by }}
-                                    </p>
-                                    <p
-                                        class="mt-1 text-xs"
-                                        :class="
-                                            item.urgency === 'expired'
-                                                ? 'text-destructive'
-                                                : 'text-muted-foreground'
-                                        "
-                                    >
-                                        {{
-                                            item.expiry_date
-                                                ? 'Batas simpan: ' +
-                                                  item.expiry_date
-                                                : 'Batas simpan belum tersedia'
-                                        }}
-                                    </p>
-                                </div>
-                                <strong class="shrink-0 text-sm tabular-nums"
-                                    >{{ number(item.quantity) }}
-                                    {{ item.unit }}</strong
-                                > </Link
-                            ><Link
-                                v-if="analysis.canPlan"
-                                :href="
-                                    scheduleIndex.url({
-                                        query: { waste_record: item.id },
-                                    })
-                                "
-                                class="mx-3 inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm font-medium hover:bg-muted"
-                                >Buat rencana</Link
-                            >
-                        </div>
-                    </div>
-                </section>
-                <section
-                    id="b3-recent"
-                    class="scroll-mt-4 rounded-xl border bg-card"
+                </summary>
+                <p
+                    v-if="!recentRecords.length"
+                    class="p-4 text-sm text-muted-foreground"
                 >
-                    <div
-                        class="flex items-start justify-between gap-3 border-b p-4"
-                    >
-                        <div>
-                            <h2 class="font-semibold">Catatan terbaru</h2>
+                    Belum ada catatan dalam periode ini.
+                </p>
+                <div v-else class="divide-y border-t">
+                    <Link
+                        v-for="item in recentRecords"
+                        :key="item.id"
+                        :href="show.url(item.id)"
+                        class="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                        ><div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium">
+                                {{ item.waste_type }}
+                            </p>
                             <p class="mt-1 text-xs text-muted-foreground">
-                                {{ stats.pending_records }} pengajuan dalam
-                                periode menunggu ditinjau.
+                                {{ item.date }} · {{ item.record_number }}
                             </p>
                         </div>
-                        <Link
-                            :href="periodRecordsUrl"
-                            class="text-xs font-medium text-primary hover:underline"
-                            >Buka catatan limbah</Link
-                        >
-                    </div>
-                    <p
-                        v-if="!recentRecords.length"
-                        class="p-6 text-sm text-muted-foreground"
+                        <div class="text-right">
+                            <p class="text-sm tabular-nums">
+                                {{ number(item.quantity) }} {{ item.unit }}
+                            </p>
+                            <p class="mt-1 text-xs text-muted-foreground">
+                                {{ statusLabels[item.status] ?? item.status }}
+                            </p>
+                        </div></Link
                     >
-                        Belum ada catatan dalam periode ini.
-                    </p>
-                    <div v-else class="divide-y">
-                        <Link
-                            v-for="item in recentRecords"
-                            :key="item.id"
-                            :href="show.url(item.id)"
-                            class="flex items-start justify-between gap-3 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            <div class="min-w-0">
-                                <p class="text-sm font-medium">
-                                    {{ item.waste_type }}
-                                </p>
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    {{ item.date }} · {{ item.record_number }}
-                                </p>
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    Input: {{ item.input_by }} ·
-                                    {{
-                                        statusLabels[item.status] ?? item.status
-                                    }}
-                                </p>
-                            </div>
-                            <span class="shrink-0 text-sm tabular-nums"
-                                >{{ number(item.quantity) }}
-                                {{ item.unit }}</span
-                            >
-                        </Link>
-                    </div>
-                </section>
-            </div>
-            <p
-                class="rounded-lg bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground"
+                </div>
+                <Link
+                    :href="periodRecordsUrl"
+                    class="inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >Semua catatan periode ini</Link
+                >
+            </details>
+            <details
+                class="rounded-lg border p-3 text-xs text-muted-foreground"
             >
-                {{ report.basis }} Urgensi dihitung terhadap tanggal akhir yang
-                dipilih, bukan status persetujuan pada masa lampau.
-            </p>
+                <summary
+                    class="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                    Tentang data
+                </summary>
+                <div class="mt-2 space-y-2 leading-relaxed">
+                    <p>
+                        Tanggal transaksi termasuk kedua batas periode. Saldo
+                        awal + masuk - keluar = saldo akhir. Tiap satuan
+                        dihitung terpisah.
+                    </p>
+                    <p>
+                        {{ report.basis }} Urgensi dihitung terhadap tanggal
+                        akhir yang dipilih, bukan status persetujuan pada masa
+                        lampau.
+                    </p>
+                </div>
+            </details>
         </div>
         <section
             v-if="analysis.logistics"

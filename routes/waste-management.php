@@ -28,6 +28,11 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
     Route::get('/notifications', [\App\Http\Controllers\WasteManagement\OperationalInboxController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/{notification}', [\App\Http\Controllers\WasteManagement\OperationalInboxController::class, 'update'])->name('notifications.update');
 
+    // AK-03: team directory and assisted password recovery, local organization only.
+    Route::get('/team', [\App\Http\Controllers\WasteManagement\TeamDirectoryController::class, 'index'])->middleware('permission:team.view')->name('team.index');
+    Route::post('/team/{user}/send-password-reset', [\App\Http\Controllers\WasteManagement\TeamDirectoryController::class, 'sendReset'])
+        ->middleware('permission:users.send_password_reset')->name('team.send-password-reset');
+
     Route::prefix('master-data/faba/{kind}')->whereIn('kind', ['destinations', 'purposes'])->name('master-data.faba.')->group(function () {
         Route::get('/', [\App\Http\Controllers\WasteManagement\MasterData\FabaMastersController::class, 'index'])->middleware('permission:faba_master.view')->name('index');
         Route::post('/', [\App\Http\Controllers\WasteManagement\MasterData\FabaMastersController::class, 'store'])->middleware('permission:faba_master.create')->name('store');
@@ -36,13 +41,25 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
 
     Route::get('/audit', [\App\Http\Controllers\WasteManagement\OperationalAuditController::class, 'index'])->middleware('permission:operational_audit.view')->name('audit.index');
 
-    Route::middleware(['permission:waste_records.view_all|waste_records.view_own'])->group(function () {
+    // B3 analytics (AK-02): analytics, reports, balance and exports are separated
+    // from record visibility. Exports require both the read and the export right.
+    Route::middleware(['permission:b3_dashboard.view'])->group(function () {
         Route::get('/b3/dashboard', [\App\Http\Controllers\WasteManagement\B3DashboardController::class, 'index'])->name('b3.dashboard');
+    });
+    Route::middleware(['permission:b3_reports.view'])->group(function () {
         Route::get('/reports', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'index'])->name('reports.index');
-        Route::get('/reports/balance.xlsx', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'balanceXlsx'])->name('reports.balance.xlsx');
-        Route::get('/reports/balance.pdf', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'balancePdf'])->name('reports.balance.pdf');
-        Route::get('/reports/storage.xlsx', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'storageXlsx'])->name('reports.storage.xlsx');
-        Route::get('/reports/storage.pdf', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'storagePdf'])->name('reports.storage.pdf');
+        Route::middleware(['permission:b3_reports.export'])->group(function () {
+            Route::get('/reports/balance.xlsx', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'balanceXlsx'])->name('reports.balance.xlsx');
+            Route::get('/reports/balance.pdf', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'balancePdf'])->name('reports.balance.pdf');
+            Route::get('/reports/storage.xlsx', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'storageXlsx'])->name('reports.storage.xlsx');
+            Route::get('/reports/storage.pdf', [\App\Http\Controllers\WasteManagement\WasteReportsController::class, 'storagePdf'])->name('reports.storage.pdf');
+        });
+    });
+    Route::middleware(['permission:b3_balance.view'])->group(function () {
+        Route::get('/balance', [WasteBalanceController::class, 'index'])->name('balance.index');
+        Route::middleware(['permission:b3_reports.export'])->group(function () {
+            Route::get('/balance/export/csv', [WasteBalanceController::class, 'exportCsv'])->name('balance.export.csv');
+        });
     });
     // Dashboard
     Route::middleware(['permission:dashboard.view'])
@@ -64,7 +81,7 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
             Route::middleware(['permission:faba_production.create'])
                 ->post('/', [FabaProductionMovementsController::class, 'store'])
                 ->name('store');
-            Route::middleware(['permission:faba_production.view'])
+            Route::middleware(['permission:faba_production.view', 'permission:faba_reports.export'])
                 ->get('/export/csv', [FabaProductionMovementsController::class, 'exportCsv'])
                 ->name('export.csv');
             Route::middleware(['permission:faba_production.view'])
@@ -91,7 +108,7 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
             Route::middleware(['permission:faba_utilization.create'])
                 ->post('/', [FabaUtilizationMovementsController::class, 'store'])
                 ->name('store');
-            Route::middleware(['permission:faba_utilization.view'])
+            Route::middleware(['permission:faba_utilization.view', 'permission:faba_reports.export'])
                 ->get('/export/csv', [FabaUtilizationMovementsController::class, 'exportCsv'])
                 ->name('export.csv');
             Route::middleware(['permission:faba_utilization.view'])
@@ -246,9 +263,9 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
 
     // Master Data Routes
     Route::prefix('master-data')->name('master-data.')->group(function () {
-        Route::middleware(['permission:waste_categories.view'])->get('/sources', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'index'])->name('sources.index');
-        Route::middleware(['permission:waste_categories.create'])->post('/sources', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'store'])->name('sources.store');
-        Route::middleware(['permission:waste_categories.edit'])->put('/sources/{source}', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'update'])->name('sources.update');
+        Route::middleware(['permission:waste_sources.view'])->get('/sources', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'index'])->name('sources.index');
+        Route::middleware(['permission:waste_sources.create'])->post('/sources', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'store'])->name('sources.store');
+        Route::middleware(['permission:waste_sources.edit'])->put('/sources/{source}', [\App\Http\Controllers\WasteManagement\MasterData\SourcesController::class, 'update'])->name('sources.update');
         // Categories
         Route::middleware(['permission:waste_categories.view'])
             ->get('/categories', [CategoriesController::class, 'index'])
@@ -321,11 +338,6 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
             ->name('vendors.destroy');
     });
 
-    Route::middleware(['permission:waste_records.view_all|waste_records.view_own'])->group(function () {
-        Route::get('/balance', [WasteBalanceController::class, 'index'])->name('balance.index');
-        Route::get('/balance/export/csv', [WasteBalanceController::class, 'exportCsv'])->name('balance.export.csv');
-    });
-
     // Waste Records Routes
     Route::prefix('records')->name('records.')->group(function () {
         // Index
@@ -347,8 +359,8 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
             ->get('/pending-approval', [WasteRecordsController::class, 'pendingApproval'])
             ->name('pending-approval');
 
-        // Export
-        Route::middleware(['permission:waste_records.view_all|waste_records.view_own'])
+        // Export (AK-02: read scope plus explicit export right)
+        Route::middleware(['permission:waste_records.view_all|waste_records.view_own', 'permission:b3_reports.export'])
             ->get('/export/csv', [WasteRecordsController::class, 'exportCsv'])
             ->name('export.csv');
 
@@ -392,7 +404,7 @@ Route::middleware(['auth', 'verified'])->prefix('waste-management')->name('waste
     Route::prefix('hauling-plans')->name('hauling-plans.')->group(function () {
         $controller = \App\Http\Controllers\WasteManagement\WasteHaulingPlansController::class;
         Route::get('/', [$controller, 'index'])->middleware('permission:waste_hauling.view_all|waste_hauling.view_own|waste_hauling.approve|waste_hauling.reject')->name('index');
-        Route::post('/', [$controller, 'store'])->middleware('permission:waste_hauling.submit')->name('store');
+        Route::post('/', [$controller, 'store'])->middleware('permission:hauling_plans.manage')->name('store');
         Route::get('/{wasteHaulingPlan}', [$controller, 'show'])->middleware('permission:waste_hauling.view_all|waste_hauling.view_own|waste_hauling.approve|waste_hauling.reject')->name('show');
         Route::post('/{wasteHaulingPlan}/approve', [$controller, 'approve'])->middleware('permission:waste_hauling.approve')->name('approve');
         Route::post('/{wasteHaulingPlan}/reject', [$controller, 'reject'])->middleware('permission:waste_hauling.reject')->name('reject');

@@ -39,16 +39,16 @@ class DashboardController extends Controller
             'wasteHaulingStatusDistribution' => $data['waste_hauling_status_distribution'],
             'wasteBacklogUrgencyDistribution' => $data['waste_backlog_urgency_distribution'],
 
-            // FABA Data
-            'fabaStats' => $data['faba_stats'],
-            'fabaHeroStats' => $data['faba_hero_stats'],
-            'fabaChart' => $data['faba_chart'],
-            'fabaMaterialBalanceDistribution' => $data['faba_material_balance_distribution'],
-            'fabaUtilizationDistribution' => $data['faba_utilization_distribution'],
-            'fabaPendingApprovals' => $data['faba_pending'],
-            'fabaWarnings' => $data['faba_warnings'],
-            'latestFabaPeriod' => $data['faba_latest'],
-            'topVendors' => collect($data['top_vendors'])
+            // FABA Data (AK-02: omitted entirely for users without faba_dashboard.view)
+            'fabaStats' => $data['faba_stats'] ?? null,
+            'fabaHeroStats' => $data['faba_hero_stats'] ?? null,
+            'fabaChart' => $data['faba_chart'] ?? [],
+            'fabaMaterialBalanceDistribution' => $data['faba_material_balance_distribution'] ?? [],
+            'fabaUtilizationDistribution' => $data['faba_utilization_distribution'] ?? [],
+            'fabaPendingApprovals' => $data['faba_pending'] ?? [],
+            'fabaWarnings' => $data['faba_warnings'] ?? [],
+            'latestFabaPeriod' => $data['faba_latest'] ?? null,
+            'topVendors' => collect($data['top_vendors'] ?? [])
                 ->sortByDesc('total_quantity')
                 ->take(5)
                 ->values(),

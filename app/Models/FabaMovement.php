@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,13 @@ class FabaMovement extends Model
 {
     use \App\Concerns\SerializesOperationalWrites;
     use HasFactory, HasUuids;
+
+    public function scopeVisibleInDailyWork(Builder $query, User $user): Builder
+    {
+        return ! $user->isSuperAdmin() && $user->hasRole('operator')
+            ? $query->where('created_by', $user->id)
+            : $query;
+    }
 
     public const DEFAULT_UNIT = 'ton';
 

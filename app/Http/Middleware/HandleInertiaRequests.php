@@ -64,12 +64,14 @@ class HandleInertiaRequests extends Middleware
                 'is_super_admin' => $user->is_super_admin,
                 'organization_id' => $user->organization_id,
                 'role_id' => $user->role_id,
+                'role_name' => $user->is_super_admin ? 'Super Admin' : $user->role?->name,
+                'role_slug' => $user->is_super_admin ? 'super_admin' : $user->role?->slug,
                 'email_verified_at' => $user->email_verified_at,
                 'created_at' => $user->created_at,
                 'updated_at' => $user->updated_at,
                 'permissions' => $user->is_super_admin
                     ? \App\Models\Permission::pluck('slug')->toArray()
-                    : $user->role?->permissions->pluck('slug')->toArray() ?? [],
+                    : ($user->role?->is_active ? $user->role->permissions->pluck('slug')->toArray() : []),
             ];
         }
 

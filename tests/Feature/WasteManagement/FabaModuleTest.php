@@ -66,6 +66,12 @@ beforeEach(function () {
         'email_verified_at' => now(),
     ]);
 
+    $this->coordinator = User::factory()->create([
+        'organization_id' => $this->organization->id,
+        'role_id' => Role::where('slug', 'coordinator')->value('id'),
+        'email_verified_at' => now(),
+    ]);
+
     $this->supervisor = User::factory()->create([
         'organization_id' => $this->organization->id,
         'role_id' => Role::where('slug', 'supervisor')->value('id'),
@@ -633,7 +639,7 @@ test('production detail exposes locked and duplicate warning state', function ()
     );
 });
 
-test('operator can view production entries from the same organization but can only edit own entry', function () {
+test('operator sees only own production entries and supervisor sees both', function () {
     $this->tenantService->switchToSchema($this->organization->schema_name);
 
     $operatorEntry = FabaMovement::factory()->create([
@@ -666,12 +672,15 @@ test('operator can view production entries from the same organization but can on
     $response->assertSuccessful();
     $response->assertInertia(fn (AssertableInertia $page) => $page
         ->component('waste-management/faba/production/Index')
-        ->has('entries', 2)
-        ->where('entries.0.id', $supervisorEntry->id)
-        ->where('entries.0.can_edit', false)
-        ->where('entries.1.id', $operatorEntry->id)
-        ->where('entries.1.can_edit', true)
+        ->has('entries', 1)
+        ->where('entries.0.id', $operatorEntry->id)
+        ->where('entries.0.can_edit', true)
     );
+    $this->get(route('waste-management.faba.production.show', $supervisorEntry))->assertNotFound();
+    $this->actingAs($this->supervisor)->get(route('waste-management.faba.production.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('entries', 2)
+            ->where('entries.0.id', $supervisorEntry->id)
+        );
 });
 
 test('operator cannot edit production entry created by another user even when period is rejected', function () {
@@ -693,7 +702,7 @@ test('operator cannot edit production entry created by another user even when pe
     $response = $this->actingAs($this->operator)
         ->get(route('waste-management.faba.production.edit', $entry));
 
-    $response->assertForbidden();
+    $response->assertNotFound();
 });
 
 test('tenant schema drops legacy faba entry tables after cleanup migration', function () {
@@ -737,7 +746,7 @@ test('monthly recap page renders calculated totals', function () {
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.recaps.monthly', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -773,7 +782,7 @@ test('monthly recap defaults to latest period with data', function () {
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.recaps.monthly'));
 
     $response->assertSuccessful();
@@ -802,7 +811,7 @@ test('monthly recap allows explicit empty period without redirecting to latest p
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.recaps.monthly', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -838,7 +847,7 @@ test('approval index only shows periods that have transactions with month labels
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.approvals.index', ['year' => 2026]));
 
     $response->assertSuccessful();
@@ -850,7 +859,7 @@ test('approval index only shows periods that have transactions with month labels
     );
 });
 
-test('operator can submit month and supervisor can approve it', function () {
+test('coordinator can submit month and supervisor can approve it', function () {
     $this->tenantService->switchToSchema($this->organization->schema_name);
     FabaMovement::factory()->create([
         'transaction_date' => '2026-03-05',
@@ -863,7 +872,7 @@ test('operator can submit month and supervisor can approve it', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $submitResponse = $this->actingAs($this->operator)
+    $submitResponse = $this->actingAs($this->coordinator)
         ->post(route('waste-management.faba.approvals.submit'), [
             'year' => 2026,
             'month' => 3,
@@ -902,7 +911,7 @@ test('cannot submit monthly approval when pending transaction approvals still ex
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->post(route('waste-management.faba.approvals.submit'), [
             'year' => 2026,
             'month' => 3,
@@ -941,6 +950,7 @@ test('supervisor can approve pending production transaction', function () {
 test('approved period locks production edits', function () {
     $this->tenantService->switchToSchema($this->organization->schema_name);
     $entry = FabaMovement::factory()->create([
+        'created_by' => $this->operator->id,
         'transaction_date' => '2026-03-05',
         'movement_type' => FabaMovement::TYPE_PRODUCTION,
         'stock_effect' => FabaMovement::STOCK_EFFECT_IN,
@@ -1024,7 +1034,7 @@ test('operator cannot store opening balance', function () {
 });
 
 test('cannot submit empty period for approval', function () {
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->post(route('waste-management.faba.approvals.submit'), [
             'year' => 2026,
             'month' => 4,
@@ -1082,8 +1092,8 @@ test('cannot move utilization into locked period', function () {
     $response->assertSessionHas('error');
 });
 
-test('operator can create faba adjustment in movement', function () {
-    $response = $this->actingAs($this->operator)
+test('coordinator can create faba adjustment in movement', function () {
+    $response = $this->actingAs($this->coordinator)
         ->post(route('waste-management.faba.adjustments.store'), [
             'transaction_date' => '2026-03-12',
             'material_type' => FabaMovement::MATERIAL_FLY_ASH,
@@ -1118,7 +1128,7 @@ test('adjustment out cannot exceed available stock', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->post(route('waste-management.faba.adjustments.store'), [
             'transaction_date' => '2026-03-12',
             'material_type' => FabaMovement::MATERIAL_FLY_ASH,
@@ -1168,7 +1178,7 @@ test('reports index exposes analysis matrix and tps capacity summary', function 
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.index', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1202,7 +1212,7 @@ test('stock card page renders movement ledger rows', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.recaps.stockCard', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1242,7 +1252,7 @@ test('monthly report xlsx can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.monthly.xlsx', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1275,7 +1285,7 @@ test('monthly report pdf can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.monthly.pdf', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1296,7 +1306,7 @@ test('yearly report xlsx can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.yearly.xlsx', ['year' => 2026]));
 
     $response->assertSuccessful();
@@ -1325,7 +1335,7 @@ test('vendors report pdf can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.vendors.pdf', ['year' => 2026]));
 
     $response->assertSuccessful();
@@ -1346,7 +1356,7 @@ test('stock card report xlsx can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.stock-card.xlsx', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1375,7 +1385,7 @@ test('anomaly report pdf can be downloaded', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.anomalies.pdf', ['year' => 2026, 'month' => 3]));
 
     $response->assertSuccessful();
@@ -1407,7 +1417,7 @@ test('analysis matrix report xlsx can be downloaded', function () {
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.analysis-matrix.xlsx', ['year' => 2026]));
 
     $response->assertSuccessful();
@@ -1443,7 +1453,7 @@ test('production export csv respects report filters', function () {
     ]);
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.production.export.csv', [
             'year' => 2026,
             'month' => 3,
@@ -1567,7 +1577,7 @@ test('faba reports default to latest period with data', function () {
 
     $this->tenantService->switchToPublic();
 
-    $response = $this->actingAs($this->operator)
+    $response = $this->actingAs($this->coordinator)
         ->get(route('waste-management.faba.reports.index'));
 
     $response->assertSuccessful();

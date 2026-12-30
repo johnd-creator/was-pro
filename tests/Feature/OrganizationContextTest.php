@@ -55,9 +55,10 @@ test('ordinary operator sees assigned organization and historical import author 
         ->where('organizationContext.organization.id', $this->alpha->id)
         ->where('organizationContext.can_select', false)
         ->has('organizationContext.choices', 0)
-        ->has('wasteRecords', 1)->where('wasteRecords.0.id', $this->alphaWaste->id));
+        ->has('wasteRecords', 0));
     $this->get(route('waste-management.faba.production.index'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->has('entries', 1)->where('entries.0.id', $this->alphaFaba->id));
+        ->assertInertia(fn (Assert $page) => $page->has('entries', 0));
+    $this->get(route('waste-management.faba.production.show', $this->alphaFaba->id))->assertNotFound();
     $this->get(route('dashboard'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('organizationName', $this->alpha->name));
     app(TenantService::class)->switchToSchema($this->alpha->schema_name);
@@ -96,8 +97,7 @@ test('second ordinary organization has its own independent data and FABA author'
         'is_super_admin' => false,
     ]);
     $this->actingAs($betaOperator)->get(route('waste-management.records.index'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->has('wasteRecords', 1)
-            ->where('wasteRecords.0.id', $this->betaWaste->id)
+        ->assertInertia(fn (Assert $page) => $page->has('wasteRecords', 0)
             ->where('organizationContext.organization.id', $this->beta->id));
     $this->get(route('waste-management.records.show', $this->alphaWaste->id))->assertNotFound();
     $this->post(route('waste-management.faba.production.store'), [

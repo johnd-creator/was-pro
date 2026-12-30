@@ -75,7 +75,7 @@ test('source from another tenant is rejected and hidden from options', function 
 
 test('authorized master editor can create and deactivate a source', function () {
     $role = Role::findOrFail($this->owner->role_id);
-    $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug', ['waste_categories.view', 'waste_categories.create', 'waste_categories.edit'])->pluck('id'));
+    $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug', ['waste_sources.view', 'waste_sources.create', 'waste_sources.edit'])->pluck('id'));
     $this->actingAs($this->owner->fresh())->post(route('waste-management.master-data.sources.store'), ['name' => 'Sumber terkendali', 'is_active' => true])->assertSessionHasNoErrors()->assertRedirect();
     $source = \App\Models\WasteSource::where('name', 'Sumber terkendali')->firstOrFail();
     $this->put(route('waste-management.master-data.sources.update', $source->id), ['name' => 'Sumber terkendali', 'is_active' => false])->assertSessionHasNoErrors()->assertRedirect();

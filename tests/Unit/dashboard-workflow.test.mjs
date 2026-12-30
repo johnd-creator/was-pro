@@ -10,6 +10,24 @@ const read = (name) =>
         'utf8',
     );
 const main = read('pages/Dashboard');
+
+test('team navigation and package preview expose the right actions', () => {
+    const menu = read('components/NavMain');
+    const organizations = read('pages/admin/Organizations');
+    for (const label of ['Perlu ditinjau', 'Pekerjaan tim']) {
+        assert.ok(menu.includes(label) && main.includes(label));
+    }
+    assert.match(menu, /Catatan saya/);
+    assert.match(menu, /Jadwal angkut/);
+    assert.match(organizations, /previewStarterPackage/);
+    assert.match(read('components/ui/switch/Switch'), /@update:model-value/);
+    assert.match(read('pages/waste-management/records/Index'), /hasPermission\('b3_reports.export'\)/);
+    for (const kind of ['production', 'utilization']) {
+        assert.match(read('pages/waste-management/faba/' + kind + '/Index'), /hasPermission\('faba_reports.export'\)/);
+    }
+    assert.match(organizations, /installStarterPackage/);
+    assert.match(organizations, /install.confirm_code !== org.code/);
+});
 const faba = read('pages/waste-management/faba/Dashboard');
 const reports = read('pages/waste-management/faba/reports/Index');
 function logic(source, name, bindings) {
@@ -116,4 +134,24 @@ test('FABA creation responds to form width and blocks submission while location 
         assert.match(form, /:blocked="geoBlocked"/);
         logic(form, 'submit', { geoBlocked: { value: true } })();
     }
+});
+
+test('operator home renders Hari ini with direct actions and without management summary', () => {
+    const operatorSection = main
+        .split('data-testid="operator-home"')[1]
+        .split('max-w-[1680px]')[0];
+    assert.match(operatorSection, /Hari ini/);
+    assert.match(operatorSection, /\+ Catat limbah B3/);
+    assert.match(operatorSection, /Perlu diperbaiki/);
+    assert.match(operatorSection, /Perbaiki/);
+    assert.match(operatorSection, /Jadwal angkut/);
+    assert.match(operatorSection, /waste_record:\s*plan\.waste_record_id/);
+    assert.match(operatorSection, /waste_hauling_plan_id:\s*plan\.id/);
+    assert.match(operatorSection, /Catat realisasi/);
+    assert.match(operatorSection, /Input produksi/);
+    assert.match(operatorSection, /Pemanfaatan/);
+    assert.match(operatorSection, /Tidak ada tugas tertunda\./);
+    assert.doesNotMatch(operatorSection, /Ringkasan operasional siap\./);
+    assert.doesNotMatch(operatorSection, /dashboard-period/);
+    assert.doesNotMatch(operatorSection, /WasteFlowChart|FabaTrendChart/);
 });

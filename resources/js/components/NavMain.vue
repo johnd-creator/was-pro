@@ -54,7 +54,7 @@ const getDefaultCollapsed = (title: string): boolean => {
 
     // Smart defaults
     const alwaysExpanded = ['Dashboard', 'Operasional Limbah'];
-    const alwaysCollapsed = ['Data Master', 'Administration'];
+    const alwaysCollapsed = ['Data Master', 'Administrasi'];
 
     if (alwaysExpanded.includes(title)) return false;
     if (alwaysCollapsed.includes(title)) return true;
@@ -119,6 +119,10 @@ function filterVisibleItems(items: NavItem[]): NavItem[] {
             items: item.items ? filterVisibleItems(item.items) : undefined,
         }))
         .filter((item) => {
+            if (item.labelOnly) {
+                return !!item.items && item.items.length > 0;
+            }
+
             if (item.items && item.items.length > 0) {
                 return true;
             }
@@ -135,7 +139,35 @@ function isDirectItem(item: NavItem): item is NavItemWithRequiredHref {
     return hasHref(item) && !item.items;
 }
 
-const visibleItems = computed(() => filterVisibleItems(props.items));
+const visibleItems = computed(() => {
+    const visible = filterVisibleItems(props.items);
+    const role = (user.value as { role_slug?: string } | undefined)?.role_slug;
+    const operator = role === 'operator';
+    const home = operator
+        ? 'Hari ini'
+        : role === 'coordinator'
+          ? 'Pekerjaan tim'
+          : role === 'supervisor'
+            ? 'Perlu ditinjau'
+            : 'Dashboard';
+    return visible.flatMap((item): NavItem[] => {
+        if (item.title === 'Dashboard') return [{ ...item, title: home }];
+        if (operator && item.title === 'Limbah B3') {
+            return (item.items ?? []).map((child) => ({
+                ...child,
+                title:
+                    child.title === 'Catatan Limbah B3'
+                        ? 'Catatan saya'
+                        : child.title === 'Rencana Angkut'
+                          ? 'Jadwal angkut'
+                          : child.title === 'Pengangkutan Limbah B3'
+                            ? 'Realisasi saya'
+                            : child.title,
+            }));
+        }
+        return [item];
+    });
+});
 
 const directItems = computed(() => visibleItems.value.filter(isDirectItem));
 

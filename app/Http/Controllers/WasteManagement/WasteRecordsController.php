@@ -50,6 +50,25 @@ class WasteRecordsController extends Controller
         return Auth::user()?->hasPermission('waste_records.reject') ?? false;
     }
 
+    protected function canDeleteRecords(): bool
+    {
+        $user = Auth::user();
+
+        return $user?->role?->slug === 'admin' && $user->hasPermission('waste_records.delete');
+    }
+
+    protected function hasTransportHistory(WasteRecord $wasteRecord): bool
+    {
+        return $wasteRecord->haulings()->withTrashed()->exists()
+            || (app(\App\Services\HaulingPlans::class)->installed()
+                && $wasteRecord->haulingPlans()->withTrashed()->exists());
+    }
+
+    protected function isDeletableStatus(WasteRecord $wasteRecord): bool
+    {
+        return $wasteRecord->canBeEdited() || $wasteRecord->isApproved();
+    }
+
     protected function canViewRecord(WasteRecord $wasteRecord): bool
     {
         return $this->canViewAllRecords() || $wasteRecord->created_by === Auth::id();
@@ -74,18 +93,21 @@ class WasteRecordsController extends Controller
         }
 
         $alerts = app(\App\Services\OperationalAlerts::class);
-        $snapshot = $alerts->snapshot($request->validated('month'));
+        $periodStart = $request->validated('start_date');
+        $periodEnd = $request->validated('end_date');
+        $snapshot = $periodEnd ? CarbonImmutable::parse($periodEnd)->startOfDay() : $alerts->snapshot($request->validated('month'));
         $attention = $request->validated('attention');
-        $base = $alerts->records($request->user())->whereDate('date', '<=', $snapshot->toDateString());
+        $base = $alerts->records($request->user())->whereDate('date', '<=', $snapshot->toDateString())
+            ->when($periodStart, fn ($query) => $query->whereDate('date', '>=', $periodStart));
         $summary = [
             'total' => (clone $base)->count(),
             'draft' => (clone $base)->where('status', 'draft')->count(),
-            'pending' => $this->applyRecordAttention(clone $base, 'pending', $snapshot)->count(),
+            'pending' => $this->applyRecordAttention(clone $base, 'pending', $snapshot, $periodStart)->count(),
             'expiring_soon' => $this->applyRecordAttention(clone $base, 'expiring_soon', $snapshot)->count(),
             'expired' => $this->applyRecordAttention(clone $base, 'expired', $snapshot)->count(),
         ];
         $paginated = $request->header('X-Waspro-Records-Contract') === '2';
-        $query = $this->applyRecordAttention(clone $base, $attention, $snapshot);
+        $query = $this->applyRecordAttention(clone $base, $attention, $snapshot, $periodStart);
         $search = trim((string) $request->validated('search', ''));
         if ($paginated && $search !== '') {
             $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower($search)).'%';
@@ -109,6 +131,13 @@ class WasteRecordsController extends Controller
         $query->when(\App\Models\WasteSource::available(), fn ($q) => $q->with('wasteSource'))
             ->with(['wasteType.category', 'wasteType.characteristic', 'submittedByUser', 'approvedByUser', 'createdBy',
                 'haulings' => fn ($q) => $q->whereDate('hauling_date', '<=', $snapshot->toDateString())]);
+        $canDelete = $this->canDeleteRecords();
+        if ($canDelete) {
+            $query->withExists(['haulings as has_hauling_history' => fn ($query) => $query->withTrashed()]);
+            if (app(\App\Services\HaulingPlans::class)->installed()) {
+                $query->withExists(['haulingPlans as has_plan_history' => fn ($query) => $query->withTrashed()]);
+            }
+        }
         $page = $paginated ? $query->paginate(10)->withQueryString() : null;
         $records = $page?->getCollection() ?? $query->get();
         $allocation = app(\App\Services\HaulingPlans::class)->summaries($records);
@@ -116,6 +145,11 @@ class WasteRecordsController extends Controller
         $records = $records->map(fn (WasteRecord $record): array => [
             ...$this->serializeWasteRecord($record, false, $allocation[(string) $record->id], $haulingActions),
             'storage_alert' => $alerts->storageAlert($record, $snapshot),
+            'can_delete' => $canDelete
+                && $this->isDeletableStatus($record)
+                && $this->canModifyRecord($record)
+                && ! $record->getAttribute('has_hauling_history')
+                && ! $record->getAttribute('has_plan_history'),
         ])->values();
         $page?->setCollection($records);
         $wasteTypes = WasteType::with(['category', 'characteristic'])->active()->orderBy('name')->get();
@@ -124,16 +158,16 @@ class WasteRecordsController extends Controller
             'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'wasteRecords' => $page ?? $records,
             'recordSummary' => $summary,
-            'filters' => ['month' => $snapshot->format('Y-m'), 'attention' => $attention, 'as_of' => $snapshot->toDateString(), 'search' => $search, 'sort' => $sort],
+            'filters' => ['start_date' => $periodStart, 'end_date' => $periodEnd, 'month' => $snapshot->format('Y-m'), 'attention' => $attention, 'as_of' => $snapshot->toDateString(), 'search' => $search, 'sort' => $sort],
             'wasteTypes' => $wasteTypes,
             'wasteSources' => \App\Models\WasteSource::options(),
         ]);
     }
 
-    private function applyRecordAttention(\Illuminate\Database\Eloquent\Builder $query, ?string $attention, CarbonImmutable $snapshot): \Illuminate\Database\Eloquent\Builder
+    private function applyRecordAttention(\Illuminate\Database\Eloquent\Builder $query, ?string $attention, CarbonImmutable $snapshot, ?string $periodStart = null): \Illuminate\Database\Eloquent\Builder
     {
         if ($attention === 'pending') {
-            return $query->where('status', 'pending_review')->whereDate('date', '>=', $snapshot->startOfMonth()->toDateString());
+            return $query->where('status', 'pending_review')->whereDate('date', '>=', $periodStart ?? $snapshot->startOfMonth()->toDateString());
         }
         if (! in_array($attention, ['expired', 'expiring_soon', 'critical', 'backlog', 'completed', 'fresh'], true)) {
             return $query;
@@ -296,6 +330,10 @@ class WasteRecordsController extends Controller
             'abilities' => [
                 'needs_location' => $wasteRecord->canBeSubmitted() && app(\App\Services\GeoService::class)->needsRecordLocation($wasteRecord),
                 'can_edit' => $wasteRecord->canBeEdited() && $this->canModifyRecord($wasteRecord),
+                'can_delete' => $this->canDeleteRecords()
+                    && $this->isDeletableStatus($wasteRecord)
+                    && $this->canModifyRecord($wasteRecord)
+                    && ! $this->hasTransportHistory($wasteRecord),
                 ...$this->reviewActions($wasteRecord),
                 'can_submit' => $wasteRecord->canBeSubmitted()
                                     && $wasteRecord->created_by === Auth::id()
@@ -412,21 +450,17 @@ class WasteRecordsController extends Controller
         // Manually resolve the model to handle multi-tenancy properly
         $wasteRecord = WasteRecord::findOrFail($id);
 
-        // Only allow deleting draft or rejected records
-        if (! $wasteRecord->canBeEdited()) {
-            return Redirect::back()
-                ->with('error', 'Cannot delete a record that has been approved or is pending review.');
-        }
+        abort_unless($this->canDeleteRecords() && $this->canModifyRecord($wasteRecord), 403);
 
-        // Check if user owns this record (unless they can view all)
-        if (! $this->canModifyRecord($wasteRecord)) {
-            abort(403, 'You do not have permission to delete this record.');
+        if (! $this->isDeletableStatus($wasteRecord) || $this->hasTransportHistory($wasteRecord)) {
+            return Redirect::back()
+                ->with('error', 'Catatan yang sedang ditinjau atau memiliki riwayat rencana dan realisasi angkut tidak dapat dihapus.');
         }
 
         $wasteRecord->delete();
 
         return Redirect::route('waste-management.records.index')
-            ->with('success', 'Waste record deleted successfully.');
+            ->with('success', 'Catatan limbah berhasil dihapus.');
     }
 
     /**
@@ -574,15 +608,18 @@ class WasteRecordsController extends Controller
     public function exportCsv(WasteRecordExportRequest $request): StreamedResponse
     {
         $alerts = app(\App\Services\OperationalAlerts::class);
-        $snapshotExport = $request->validated('month') !== null;
+        $periodStart = $request->validated('start_date');
+        $periodEnd = $request->validated('end_date');
+        $snapshotExport = $periodEnd !== null || $request->validated('month') !== null;
         $storageDate = $snapshotExport
-            ? $alerts->snapshot($request->validated('month'))
+            ? ($periodEnd ? CarbonImmutable::parse($periodEnd)->startOfDay() : $alerts->snapshot($request->validated('month')))
             : CarbonImmutable::parse($request->validated('storage_date') ?? today()->toDateString())->startOfDay();
         $query = $alerts->records($request->user())
             ->when(\App\Models\WasteSource::available(), fn ($query) => $query->with('wasteSource'))
             ->with(['wasteType.category', 'wasteType.characteristic', 'submittedByUser', 'approvedByUser', 'createdBy',
                 'haulings' => fn ($query) => $query->when($snapshotExport, fn ($query) => $query->whereDate('hauling_date', '<=', $storageDate->toDateString()))])
             ->when($snapshotExport, fn ($query) => $query->whereDate('date', '<=', $storageDate->toDateString()))
+            ->when($periodStart, fn ($query) => $query->whereDate('date', '>=', $periodStart))
             ->orderBy('date', 'desc')->orderBy('created_at', 'desc');
 
         $search = mb_strtolower(trim($request->validated('search') ?? ''));
@@ -591,6 +628,10 @@ class WasteRecordsController extends Controller
             $fields = [$record->record_number, $record->wasteType?->name, $record->wasteType?->code, $record->wasteType?->category?->name, $record->source_name, $record->source];
             if ($search !== '' && ! collect($fields)->contains(fn (?string $value): bool => str_contains(mb_strtolower($value ?? ''), $search))) {
                 return false;
+            }
+
+            if ($request->validated('start_date') && $storageStatus === 'pending') {
+                return $record->status === 'pending_review';
             }
 
             if ($snapshotExport || $request->validated('attention') !== null) {
@@ -710,7 +751,7 @@ class WasteRecordsController extends Controller
         if (app(\App\Services\HaulingPlans::class)->enabled()) {
             foreach (['waste_hauling.view_all', 'waste_hauling.view_own', 'waste_hauling.approve', 'waste_hauling.reject'] as $permission) {
                 if ($user->hasPermission($permission)) {
-                    return [...$actions, 'plan' => true, 'can_plan' => $user->hasPermission('waste_hauling.submit'), 'all' => $user->hasPermission('waste_hauling.view_all')];
+                    return [...$actions, 'plan' => true, 'can_plan' => $user->hasPermission('hauling_plans.manage'), 'all' => $user->hasPermission('waste_hauling.view_all')];
                 }
             }
 

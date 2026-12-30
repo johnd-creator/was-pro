@@ -8,7 +8,6 @@ use App\Models\WasteSource;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
@@ -252,39 +251,24 @@ class WasteReportService
     public function downloadPdf(string $kind, User $user, array $filters): Response
     {
         if ($kind === 'storage') {
-            return $this->downloadStoragePdf($this->storageReport($user, $filters), $filters);
+            return $this->downloadChunkedPdf('storage', $this->storageReport($user, $filters), $filters);
         }
 
-        $report = $this->annualReport($user, $filters);
-
-        $rowCount = count($report['annual_rows']) * 3;
-        if ($rowCount > 150) {
-            throw ValidationException::withMessages([
-                'export' => 'PDF neraca tahunan dibatasi 150 baris agar tetap dapat diproses. Gunakan Excel untuk laporan lengkap.',
-            ]);
-        }
-
-        $pdf = Pdf::loadView('waste.reports.'.$kind, ['report' => $report, 'format' => 'pdf'])
-            ->setPaper($kind === 'annual' ? 'a3' : 'a4', 'landscape');
-        $pdf->render();
-        $canvas = $pdf->getDomPDF()->getCanvas();
-        $font = $pdf->getDomPDF()->getFontMetrics()->getFont('DejaVu Sans');
-        $canvas->page_text($canvas->get_width() - 130, $canvas->get_height() - 14, 'Halaman {PAGE_NUM} / {PAGE_COUNT}', $font, 7);
-
-        return $pdf->download($this->fileName($kind, $filters).'.pdf');
+        return $this->downloadChunkedPdf('annual', $this->annualReport($user, $filters), $filters);
     }
 
     /**
      * Keep only a small HTML layout tree in memory while appending to one PDF.
      * The shared canvas belongs to an empty document, not a retained chunk tree.
      */
-    private function downloadStoragePdf(array $report, array $filters): Response
+    private function downloadChunkedPdf(string $kind, array $report, array $filters): Response
     {
-        $document = app('dompdf')->setPaper('a4', 'landscape');
+        $document = app('dompdf')->setPaper($kind === 'annual' ? 'a3' : 'a4', 'landscape');
         $canvas = $document->getCanvas();
-        $entries = $report['entries'];
+        $rowKey = $kind === 'annual' ? 'annual_rows' : 'entries';
+        $entries = $report[$rowKey];
         $rowCount = count($entries);
-        $chunkSize = 20;
+        $chunkSize = $kind === 'annual' ? 6 : 8;
 
         for ($offset = 0; $offset < max(1, $rowCount); $offset += $chunkSize) {
             if ($offset > 0) {
@@ -294,8 +278,8 @@ class WasteReportService
             $renderer = app('dompdf');
             $renderer->setCanvas($canvas);
             $renderer->getFontMetrics()->setCanvas($canvas);
-            $renderer->loadHtml(view('waste.reports.storage', [
-                'report' => [...$report, 'entries' => array_slice($entries, $offset, $chunkSize)],
+            $renderer->loadHtml(view('waste.reports.'.$kind, [
+                'report' => [...$report, $rowKey => array_slice($entries, $offset, $chunkSize)],
                 'format' => 'pdf',
                 'rowOffset' => $offset,
                 'includeSignatures' => $offset + $chunkSize >= $rowCount,
@@ -308,7 +292,7 @@ class WasteReportService
         $font = $document->getFontMetrics()->getFont('DejaVu Sans');
         $canvas->page_text($canvas->get_width() - 130, $canvas->get_height() - 14, 'Halaman {PAGE_NUM} / {PAGE_COUNT}', $font, 7);
         $output = $canvas->output();
-        $filename = $this->fileName('storage', $filters).'.pdf';
+        $filename = $this->fileName($kind, $filters).'.pdf';
 
         return new Response($output, 200, [
             'Content-Type' => 'application/pdf',

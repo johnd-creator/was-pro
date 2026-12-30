@@ -31,6 +31,10 @@ class CharacteristicRequest extends FormRequest
         if ($this->isMethod('PUT') || $this->isMethod('PATCH')) {
             $characteristicId = $this->route('characteristic')?->id;
             $rules['code'] = ['required', 'string', 'max:50', Rule::unique('waste_characteristics')->ignore($characteristicId)];
+            $parent = $this->route('characteristic');
+            if ($parent?->is_active && $this->has('is_active') && ! $this->boolean('is_active') && $parent->wasteTypes()->where('is_active', true)->exists()) {
+                $rules['is_active'][] = 'accepted';
+            }
         }
 
         return $rules;
@@ -43,6 +47,9 @@ class CharacteristicRequest extends FormRequest
      */
     public function messages(): array
     {
-        return $this->getCustomMessages();
+        return [
+            ...$this->getCustomMessages(),
+            'is_active.accepted' => 'Pindahkan atau nonaktifkan jenis limbah terkait terlebih dahulu.',
+        ];
     }
 }

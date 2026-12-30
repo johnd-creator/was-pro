@@ -99,6 +99,16 @@ return Application::configure(basePath: dirname(__DIR__))
             ], 404);
         });
 
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception, Request $request) {
+            if ($exception->getStatusCode() !== 403 || $request->is('api/*') || ! $request->header('X-Inertia')) {
+                return null;
+            }
+
+            return \Inertia\Inertia::render('AccessChanged')
+                ->toResponse($request)
+                ->setStatusCode(403);
+        });
+
         $exceptions->render(function (AuthenticationException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

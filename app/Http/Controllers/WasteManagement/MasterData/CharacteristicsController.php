@@ -50,12 +50,14 @@ class CharacteristicsController extends Controller
      */
     public function update(CharacteristicRequest $request, WasteCharacteristic $characteristic): RedirectResponse
     {
+        $isActive = (bool) ($request->validated('is_active') ?? true);
+
         $characteristic->update([
             'name' => $request->validated('name'),
             'code' => $request->validated('code'),
             'description' => $request->validated('description'),
             'is_hazardous' => $request->validated('is_hazardous') ?? false,
-            'is_active' => $request->validated('is_active') ?? true,
+            'is_active' => $isActive,
             'updated_by' => auth()->id(),
         ]);
 

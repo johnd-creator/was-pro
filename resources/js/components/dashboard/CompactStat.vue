@@ -10,6 +10,7 @@ import { computed } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 
 interface Props {
+    compact?: boolean;
     title: string;
     value: string | number;
     unit?: string;
@@ -93,7 +94,7 @@ const formattedValue = computed(() =>
             {{ hint }}
         </p>
         <span
-            v-if="href"
+            v-if="href && !compact"
             class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-300"
             >Lihat catatan <ArrowUpRight class="size-3.5" aria-hidden="true"
         /></span>

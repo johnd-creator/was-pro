@@ -11,6 +11,7 @@ use App\Models\WasteCategory;
 use App\Models\WasteCharacteristic;
 use App\Models\WasteHauling;
 use App\Models\WasteRecord;
+use App\Models\WasteSource;
 use App\Models\WasteType;
 use App\Services\FabaRecapService;
 use Illuminate\Http\JsonResponse;
@@ -35,8 +36,12 @@ class BootstrapController extends ApiController
             return $this->error('Data organisasi belum siap. Hubungi administrator.', 'TENANT_NOT_READY', status: 503);
         }
 
-        $year = (int) now()->year;
-        $fabaYearlyRecap = $this->fabaRecapService->getYearlyRecap($year);
+        // AK-02: organization-wide figures only for users allowed to read them;
+        // everyone else receives their own working scope instead.
+        $records = WasteRecord::query()
+            ->when(! $user->hasPermission('waste_records.view_all'), fn ($query) => $query->byUser($user->id));
+        $haulings = WasteHauling::query()
+            ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($query) => $query->where('created_by', $user->id));
 
         $data = [
             'organization' => $user->organization ? [
@@ -45,15 +50,23 @@ class BootstrapController extends ApiController
                 'code' => $user->organization->code,
             ] : null,
             'waste' => [
-                'total_records' => WasteRecord::query()->count(),
-                'draft_records' => WasteRecord::query()->draft()->count(),
-                'pending_records' => WasteRecord::query()->pendingApproval()->count(),
-                'approved_records' => WasteRecord::query()->approved()->count(),
-                'total_transportations' => WasteHauling::query()->count(),
-                'pending_transportations' => WasteHauling::query()->pendingApproval()->count(),
+                'total_records' => (clone $records)->count(),
+                'draft_records' => (clone $records)->draft()->count(),
+                'pending_records' => (clone $records)->pendingApproval()->count(),
+                'approved_records' => (clone $records)->approved()->count(),
+                'total_transportations' => (clone $haulings)->count(),
+                'pending_transportations' => (clone $haulings)->pendingApproval()->count(),
                 'in_transit_transportations' => 0,
             ],
-            'faba' => [
+        ];
+
+        $fabaMonths = [];
+        if ($user->hasPermission('faba_dashboard.view')) {
+            $year = (int) now()->year;
+            $fabaYearlyRecap = $this->fabaRecapService->getYearlyRecap($year);
+            $fabaMonths = $fabaYearlyRecap['months'];
+
+            $data['faba'] = [
                 'current_balance' => $this->fabaRecapService->getCurrentBalance(),
                 'total_production' => $fabaYearlyRecap['totals']['total_production'],
                 'total_utilization' => $fabaYearlyRecap['totals']['total_utilization'],
@@ -63,18 +76,18 @@ class BootstrapController extends ApiController
                 'pending_transaction_approvals' => FabaMovement::query()
                     ->pendingApproval()
                     ->count(),
-                'negative_periods' => collect($fabaYearlyRecap['months'])
+                'negative_periods' => collect($fabaMonths)
                     ->filter(fn (array $month): bool => (bool) $month['warning_negative_balance'])
                     ->count(),
-            ],
-        ];
+            ];
+        }
 
         $data['plans_enabled'] = app(\App\Services\HaulingPlans::class)->enabled();
         if ($request->boolean('with_alerts')) {
             $alerts = app(\App\Services\OperationalAlerts::class)->summary($user, $user->organization, null);
             $data['alerts'] = collect($alerts['alerts'])->map(fn ($alert) => \Illuminate\Support\Arr::only($alert, ['id', 'title', 'description', 'tone', 'count']))->values();
             $data['attention'] = $alerts['summary'];
-            $data['trends'] = $this->mobileTrends($user, $fabaYearlyRecap['months']);
+            $data['trends'] = $this->mobileTrends($user, $fabaMonths);
         }
 
         return $this->success($data, meta: [
@@ -137,6 +150,12 @@ class BootstrapController extends ApiController
                 ->active()
                 ->orderBy('name')
                 ->get(['id', 'name', 'code', 'category_id', 'characteristic_id', 'storage_period_days']),
+            'waste_sources' => WasteSource::available()
+                ? WasteSource::query()
+                    ->where('is_active', true)
+                    ->orderBy('name')
+                    ->get(['id', 'name'])
+                : [],
             'vendors' => Vendor::query()
                 ->active()
                 ->orderBy('name')

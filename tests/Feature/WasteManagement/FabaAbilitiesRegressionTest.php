@@ -58,8 +58,8 @@ test('operator ownership and approved or locked movement restrictions remain', f
     $own = abilityMovement($type, $this->operator);
     $other = abilityMovement($type, $this->reviewer);
     $approved = abilityMovement($type, $this->reviewer, 'approved');
-    $this->actingAs($this->operator)->get(abilityRoute("waste-management.faba.$section.edit", $own->id))->assertOk();
-    $this->get(abilityRoute("waste-management.faba.$section.edit", $other->id))->assertForbidden();
+    $this->actingAs($this->operator)->get(abilityRoute("waste-management.faba.$section.edit", $own->id))->assertStatus($section === 'adjustments' ? 403 : 200);
+    $this->get(abilityRoute("waste-management.faba.$section.edit", $other->id))->assertStatus($section === 'adjustments' ? 403 : 404);
     $this->delete(abilityRoute("waste-management.faba.$section.destroy", $other->id))->assertForbidden();
     $this->actingAs($this->admin)->get(abilityRoute("waste-management.faba.$section.edit", $approved->id))->assertForbidden();
     $this->delete(abilityRoute("waste-management.faba.$section.destroy", $approved->id))->assertForbidden();

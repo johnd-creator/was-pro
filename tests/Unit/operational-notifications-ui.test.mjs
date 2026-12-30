@@ -53,7 +53,10 @@ test('records preserve snapshot for filter navigation and export without legacy 
     assert.match(records, /recordSummary.pending/);
     assert.match(records, /props.recordSummary.total > 0/);
     assert.match(records, /parseRecordListState\(page.url, props.filters\)/);
-    assert.match(records, /month: committedState.value.month/);
+    assert.match(records, /month: committedState.value.start_date/);
+    assert.match(records, /start_date: committedState.value.start_date/);
+    assert.match(records, /end_date: committedState.value.end_date/);
+    assert.match(records, /: committedState.value.month/);
     assert.match(
         records,
         /attention:\s*expiryFilter.value === 'all' \? null : expiryFilter.value/,
@@ -86,7 +89,7 @@ test('dashboard Fly Ash balance uses its own material value instead of the FABA 
     const dashboard = source('pages/Dashboard.vue');
     assert.match(
         dashboard,
-        /label: 'Saldo Fly Ash',\s+value: props.fabaHeroStats.current_fly_ash_balance/,
+        /label: 'Saldo Fly Ash',\s+value: props\.fabaHeroStats\?\.current_fly_ash_balance \?\? 0/,
     );
     assert.doesNotMatch(
         dashboard,
@@ -125,13 +128,12 @@ test('dashboard period selector keeps organization scope and resynchronizes afte
         dashboard,
         /:disabled="\s*isRefreshing \|\| !availableMonths.length\s*"/,
     );
-    assert.match(dashboard, /Saldo Fly Ash memakai periode FABA terbaru/);
+    assert.match(dashboard, /Saldo Fly Ash memakai\s+periode FABA\s+terbaru/);
 });
 
 test('dashboard explains incoming waste and remaining stock in Indonesian', () => {
-    const dashboard = source('pages/Dashboard.vue');
     const flow = source('components/dashboard/WasteFlowChart.vue');
-    assert.match(dashboard, /Termasuk sisa dari periode sebelumnya/);
+    assert.match(flow, /Termasuk sisa dari periode sebelumnya/);
     assert.match(flow, /Limbah masuk disetujui/);
     assert.match(flow, /Sisa akhir periode/);
     assert.doesNotMatch(

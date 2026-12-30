@@ -293,8 +293,7 @@ function closePlan(): void {
                         ></CardHeader
                     ><CardContent
                         ><form class="space-y-4" @submit.prevent="closePlan">
-                            <Label for="plan-closure"
-                                >Alasan penutupan sisa</Label
+                            <Label for="plan-closure">Keterangan</Label
                             ><Textarea
                                 id="plan-closure"
                                 v-model="closeForm.closure_reason"

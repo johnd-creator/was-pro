@@ -248,6 +248,8 @@ test('super admin can see hauling history created by another user', function () 
 });
 
 test('record export csv follows own visibility scope', function () {
+    $this->actingAs($this->operator)->get(route('waste-management.records.export.csv'))->assertForbidden();
+    $this->operator->role->permissions()->syncWithoutDetaching(Permission::where('slug', 'b3_reports.export')->pluck('id'));
     $this->operator->role->permissions()->detach(Permission::where('slug', 'waste_records.view_all')->value('id'));
     $ownRecord = createWasteRecordForVisibilityTest(
         $this->tenantService,

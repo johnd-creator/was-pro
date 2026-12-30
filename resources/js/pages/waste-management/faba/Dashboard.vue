@@ -352,12 +352,10 @@ const { scopedUrl } = useOrganizationContext();
                             id="storage-heading"
                             class="text-lg font-semibold text-slate-950 dark:text-white"
                         >
-                            Seberapa penuh tempat penyimpanan?
+                            Kapasitas penyimpanan
                         </h2>
                         <p class="mt-1 text-sm text-slate-500">
-                            Posisi {{ tpsCapacitySummary.period.period_label }}.
-                            Kapasitas dan batas peringatan mengikuti konfigurasi
-                            TPS.
+                            Posisi {{ tpsCapacitySummary.period.period_label }}
                         </p>
                     </div>
                     <p class="text-xs text-slate-500">
@@ -820,10 +818,6 @@ const { scopedUrl } = useOrganizationContext();
                     >
                         Pekerjaan berikutnya
                     </h2>
-                    <p class="mt-1 text-sm text-slate-500">
-                        Periksa transaksi, ajukan rekap, lalu tinjau persetujuan
-                        periode.
-                    </p>
                 </div>
                 <div class="grid items-start gap-4 xl:grid-cols-3">
                     <Card
@@ -1015,11 +1009,6 @@ const { scopedUrl } = useOrganizationContext();
                                                 class="font-semibold text-slate-950 dark:text-slate-100"
                                             >
                                                 {{ item.period_label }}
-                                            </p>
-                                            <p
-                                                class="mt-1 text-xs text-slate-500 dark:text-slate-400"
-                                            >
-                                                Menunggu keputusan final.
                                             </p>
                                         </div>
                                         <Badge

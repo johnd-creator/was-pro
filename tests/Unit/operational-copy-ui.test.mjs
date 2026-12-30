@@ -12,14 +12,10 @@ const source = (path) =>
     );
 const copy = (path) => source(path).replace(/\s+/g, ' ');
 
-test('record creator copy explains the automatic saving account without adding a manual PIC', () => {
-    assert.match(
+test('record creator remains automatic without redundant instructions or manual PIC', () => {
+    assert.doesNotMatch(
         copy('records/Create.vue'),
-        /Dicatat oleh akan terisi otomatis dengan akun yang menyimpan catatan ini/,
-    );
-    assert.match(
-        copy('records/Show.vue'),
-        /Dicatat oleh terisi otomatis dengan akun yang pertama kali menyimpan catatan/,
+        /Dicatat oleh akan terisi otomatis/,
     );
     assert.match(source('records/Show.vue'), /wasteRecord\.created_by\?\.name/);
     assert.doesNotMatch(
@@ -122,7 +118,11 @@ test('master navigation keeps real sources and category classification separate'
     );
     assert.equal(nav.split("title: 'Sumber Limbah'").length - 1, 1);
     assert.ok(nav.includes('href: sourcesIndex.url()'));
-    assert.ok(!nav.includes("title: 'Kategori Limbah'"));
+    assert.ok(nav.includes("permission: 'waste_sources.view'"));
+    assert.ok(nav.includes("title: 'Kategori Limbah'"));
+    assert.ok(nav.includes("permission: 'waste_categories.view'"));
+    assert.ok(nav.includes("title: 'Karakteristik Limbah'"));
+    assert.ok(nav.includes("permission: 'waste_characteristics.view'"));
     const types = source('master-data/Types.vue');
     assert.ok(types.includes("hasPermission('waste_categories.view')"));
     assert.ok(types.includes('scopedUrl(categoriesIndex())'));

@@ -100,6 +100,9 @@ test('current alerts remain available when the historical notification table is 
 });
 
 test('filtered CSV matches the remaining snapshot records', function () {
+    $this->get(alertUrl($this, 'records.export.csv', ['attention' => 'expired']))->assertForbidden();
+    $this->role->permissions()->syncWithoutDetaching(Permission::where('slug', 'b3_reports.export')->pluck('id'));
+    $this->user->unsetRelation('role');
     $partial = alertRecord($this, '2026-11-10');
     WasteHauling::factory()->approved()->create(['waste_record_id' => $partial->id, 'hauling_date' => '2026-11-05', 'quantity' => 40, 'unit' => 'kg']);
     $full = alertRecord($this, '2026-11-10');

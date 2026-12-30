@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { operationalIndicatorCount } from '@/lib/operational-indicator-count';
 
 interface Props {
+    compact?: boolean;
     actionHref?: string;
     inboxHref?: string;
     totalIndicators?: number;
@@ -58,11 +59,11 @@ const props = withDefaults(defineProps<Props>(), {
 
 const primaryMessage = computed(() => {
     if (props.expiredWaste > 0) {
-        return `${props.expiredWaste} catatan limbah sudah melewati batas simpan dan perlu penanganan segera.`;
+        return `${props.expiredWaste} catatan melewati batas simpan.`;
     }
 
     if (props.fabaWarnings > 0) {
-        return `${props.fabaWarnings} indikator FABA memerlukan perhatian pada saldo, kapasitas TPS, atau konsistensi data.`;
+        return `${props.fabaWarnings} indikator FABA perlu diperiksa.`;
     }
 
     if (
@@ -72,14 +73,14 @@ const primaryMessage = computed(() => {
             props.pendingHaulingApprovals >
         0
     ) {
-        return `Terdapat ${props.pendingWasteApprovals + props.pendingFabaApprovals + props.pendingHaulingPlans + props.pendingHaulingApprovals} antrian approval yang perlu diputuskan untuk menjaga ritme operasional tetap aman.`;
+        return `Terdapat ${props.pendingWasteApprovals + props.pendingFabaApprovals + props.pendingHaulingPlans + props.pendingHaulingApprovals} pengajuan menunggu persetujuan.`;
     }
 
     if (props.expiringSoonWaste > 0) {
         return `${props.expiringSoonWaste} catatan limbah mendekati batas simpan dalam tujuh hari ke depan.`;
     }
 
-    return 'Kepatuhan operasional berada dalam kondisi terkendali dan tidak ada anomali utama yang perlu ditindaklanjuti saat ini.';
+    return 'Tidak ada indikator yang perlu ditindaklanjuti.';
 });
 
 const totalRiskCount = computed(() =>
@@ -255,6 +256,33 @@ const metricCards = computed<MetricCard[]>(() => [
 <template>
     <div class="space-y-3">
         <div
+            v-if="compact"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+            :class="tone.shellClass"
+            role="status"
+        >
+            <div class="flex min-w-0 items-start gap-2">
+                <component :is="statusIcon" class="mt-0.5 size-4 shrink-0" />
+                <div>
+                    <p class="text-sm font-semibold">{{ primaryMessage }}</p>
+                    <Link
+                        v-if="inboxHref"
+                        :href="inboxHref"
+                        class="text-xs underline underline-offset-2"
+                        >{{ totalRiskCount }} indikator aktif</Link
+                    >
+                </div>
+            </div>
+            <Link
+                v-if="actionHref"
+                :href="actionHref"
+                class="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold"
+                :class="tone.buttonClass"
+                >{{ actionLabel }}<ArrowRight class="size-4"
+            /></Link>
+        </div>
+        <div
+            v-else
             :class="[
                 'relative overflow-hidden rounded-2xl border shadow-sm transition-all duration-200',
                 tone.shellClass,

@@ -76,8 +76,11 @@ test('ordinary operator still cannot modify other owned faba through api', funct
     $role = Role::query()->where('slug', 'operator')->firstOrFail();
     $this->admin->update(['is_super_admin' => false, 'role_id' => $role->id]);
     $url = '/api/v1/faba/'.$domain.'/'.$movement->id;
-    $this->withToken($this->token)->putJson($url, $payload)->assertForbidden();
-    $this->withToken($this->token)->deleteJson($url)->assertForbidden();
+    $status = $domain === 'adjustments' ? 403 : 404;
+    $this->withToken($this->token)->putJson($url, $payload)->assertStatus($status);
+    $this->withToken($this->token)->deleteJson($url)->assertStatus($status);
+    $this->tenantService->switchToSchema($this->organization->schema_name);
+    expect($movement->fresh()->quantity)->toEqual($movement->quantity);
 })->with(['production', 'utilization', 'adjustments']);
 
 test('waste expiry follows changed type consistently on web and api', function (string $channel, int $days) {

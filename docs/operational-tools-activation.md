@@ -1,5 +1,7 @@
 # FABA master tools, vendor expiry information, and B3 audit viewer
 
+> Update for the organization workflow. New standard Supervisor and Coordinator roles receive FABA master view, create and edit rights. Operational audit remains an independent grant. For existing installations follow the [organization rollout](rencana-organisasi/README.md) before applying changes. The original instructions below describe the earlier opt-in release.
+
 These source changes do not migrate live tenants, register live permissions, assign roles, deploy assets, restart services, or change application configuration.
 
 ## Explicit activation still required

@@ -122,7 +122,7 @@ test('balance exposes negative and mismatched unit anomalies without clamping or
 test('balance scopes records to their owner for own permission and exports the same scope', function () {
     $this->tenantService->switchToPublic();
     $role = Role::factory()->create();
-    $role->permissions()->attach(Permission::query()->where('slug', 'waste_records.view_own')->value('id'));
+    $role->permissions()->attach(Permission::query()->whereIn('slug', ['waste_records.view_own', 'b3_balance.view', 'b3_reports.export'])->pluck('id'));
     $operator = User::factory()->create([
         'organization_id' => $this->organization->id,
         'role_id' => $role->id,
@@ -221,7 +221,7 @@ test('annual balance exposes all twelve months and preserves range mode', functi
 test('annual balance respects own-only scope and rejects cross tenant requests', function () {
     $this->tenantService->switchToPublic();
     $role = Role::factory()->create();
-    $role->permissions()->attach(Permission::query()->where('slug', 'waste_records.view_own')->value('id'));
+    $role->permissions()->attach(Permission::query()->whereIn('slug', ['waste_records.view_own', 'b3_balance.view', 'b3_reports.export'])->pluck('id'));
     $operator = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => $role->id, 'is_super_admin' => false, 'email_verified_at' => now()]);
     $other = Organization::factory()->create();
     $this->tenantService->switchToSchema($this->organization->schema_name);

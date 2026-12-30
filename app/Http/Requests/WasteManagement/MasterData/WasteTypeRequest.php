@@ -31,6 +31,11 @@ class WasteTypeRequest extends FormRequest
         if ($this->isMethod('PUT') || $this->isMethod('PATCH')) {
             $wasteTypeId = $this->route('wasteType')?->id;
             $rules['code'] = ['required', 'string', 'max:50', Rule::unique('waste_types')->ignore($wasteTypeId)];
+            if ($wasteTypeId && $this->route('wasteType')->wasteRecords()->withTrashed()->exists()) {
+                $type = $this->route('wasteType');
+                $rules['code'][] = Rule::in([$type->code]);
+                $rules['storage_period_days'][] = Rule::in([$type->storage_period_days]);
+            }
         }
 
         return $rules;
@@ -43,6 +48,10 @@ class WasteTypeRequest extends FormRequest
      */
     public function messages(): array
     {
-        return $this->getCustomMessages();
+        return [
+            ...$this->getCustomMessages(),
+            'code.in' => 'Kode sudah digunakan pada catatan limbah. Buat jenis limbah baru untuk kode lain.',
+            'storage_period_days.in' => 'Masa simpan sudah digunakan pada catatan limbah. Buat jenis limbah baru untuk masa simpan berbeda.',
+        ];
     }
 }

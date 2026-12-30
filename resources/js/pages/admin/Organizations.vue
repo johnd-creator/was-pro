@@ -48,6 +48,14 @@ import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
+interface OrganizationReadiness {
+    status: 'schema_not_ready' | 'empty' | 'incomplete_references' | 'ready';
+    label: string;
+    schema_exists: boolean;
+    missing_tables: string[];
+    issues: string[];
+}
+
 interface Organization {
     id: string;
     name: string;
@@ -58,6 +66,7 @@ interface Organization {
     phone: string | null;
     email: string | null;
     is_active: boolean;
+    readiness?: OrganizationReadiness;
     created_at: string;
     updated_at: string;
 }
@@ -95,6 +104,7 @@ const form = useForm({
     phone: '',
     email: '',
     is_active: true,
+    install_starter_package: false,
 });
 
 function openCreateSheet() {
@@ -102,6 +112,7 @@ function openCreateSheet() {
     form.reset();
     form.clearErrors();
     form.is_active = true;
+    form.install_starter_package = false;
     sheetOpen.value = true;
 }
 
@@ -139,6 +150,66 @@ function submitForm() {
 
 // ── Delete confirmation ───────────────────────────────────────────────────────
 const deletingOrganization = ref<Organization | null>(null);
+interface PackagePreview {
+    version: string;
+    summary: {
+        baru: number;
+        sudah_terhubung: number;
+        konflik: number;
+        dilewati: number;
+    };
+    items: {
+        entry_key: string;
+        name: string;
+        identifier: string;
+        reason: string;
+    }[];
+}
+const packageOpen = ref(false);
+const packageOrg = ref<Organization>();
+const preview = ref<PackagePreview>();
+const previewFailed = ref(false);
+const install = useForm({ confirm_code: '' });
+let requestId = 0;
+
+async function openPackage(org: Organization) {
+    const id = ++requestId;
+    packageOrg.value = org;
+    packageOpen.value = true;
+    preview.value = undefined;
+    previewFailed.value = false;
+    install.reset();
+    install.clearErrors();
+    try {
+        const response = await fetch(
+            OrganizationsController.previewStarterPackage.url(org.id),
+            { headers: { Accept: 'application/json' }, cache: 'no-store' },
+        );
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (id === requestId) preview.value = data.preview;
+    } catch {
+        if (id === requestId) previewFailed.value = true;
+    }
+}
+
+function installPackage() {
+    const org = packageOrg.value;
+    if (
+        !org ||
+        !preview.value?.summary.baru ||
+        install.processing ||
+        install.confirm_code !== org.code
+    )
+        return;
+    install.post(OrganizationsController.installStarterPackage.url(org.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            packageOpen.value = false;
+        },
+    });
+}
+
 const deleteDialogOpen = ref(false);
 
 function confirmDelete(org: Organization) {
@@ -403,28 +474,55 @@ function executeDelete() {
                                 </TableCell>
 
                                 <TableCell>
-                                    <Badge
-                                        :variant="
-                                            org.is_active
-                                                ? 'default'
-                                                : 'secondary'
-                                        "
-                                        :class="
-                                            org.is_active
-                                                ? 'bg-green-100 text-green-800 hover:bg-green-100'
-                                                : ''
-                                        "
+                                    <div
+                                        class="flex flex-col items-start gap-1"
                                     >
-                                        {{
-                                            org.is_active ? 'Aktif' : 'Nonaktif'
-                                        }}
-                                    </Badge>
+                                        <Badge
+                                            :variant="
+                                                org.is_active
+                                                    ? 'default'
+                                                    : 'secondary'
+                                            "
+                                            :class="
+                                                org.is_active
+                                                    ? 'bg-green-100 text-green-800 hover:bg-green-100'
+                                                    : ''
+                                            "
+                                        >
+                                            {{
+                                                org.is_active
+                                                    ? 'Aktif'
+                                                    : 'Nonaktif'
+                                            }}
+                                        </Badge>
+                                        <span
+                                            v-if="org.readiness"
+                                            class="text-[11px]"
+                                            :class="
+                                                org.readiness.status === 'ready'
+                                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                                    : org.readiness.status ===
+                                                        'schema_not_ready'
+                                                      ? 'text-destructive'
+                                                      : 'text-amber-700 dark:text-amber-400'
+                                            "
+                                        >
+                                            {{ org.readiness.label }}
+                                        </span>
+                                    </div>
                                 </TableCell>
 
                                 <TableCell class="text-right">
                                     <div
-                                        class="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+                                        class="flex items-center justify-end gap-1"
                                     >
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            :disabled="install.processing"
+                                            @click="openPackage(org)"
+                                            >Paket awal</Button
+                                        >
                                         <Button
                                             variant="ghost"
                                             size="icon"
@@ -605,7 +703,30 @@ function executeDelete() {
                         </div>
                         <Switch
                             id="org-is-active"
+                            aria-label="Organisasi aktif"
                             v-model:checked="form.is_active"
+                        />
+                    </div>
+
+                    <!-- Starter package option (new organization only) -->
+                    <div
+                        v-if="!editingOrganization"
+                        class="flex items-center justify-between rounded-lg border p-4"
+                    >
+                        <div>
+                            <p class="text-sm font-medium">
+                                Pasang paket master awal
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Aktifkan untuk menambahkan referensi awal.
+                                Vendor, perjanjian, dan saldo tidak ikut
+                                disalin.
+                            </p>
+                        </div>
+                        <Switch
+                            id="org-install-starter-package"
+                            aria-label="Pasang paket master awal"
+                            v-model:checked="form.install_starter_package"
                         />
                     </div>
 
@@ -638,6 +759,85 @@ function executeDelete() {
         </Sheet>
 
         <!-- ── Delete Confirmation Dialog ────────────────────────────────────── -->
+        <Dialog v-model:open="packageOpen">
+            <DialogContent
+                v-if="packageOrg"
+                class="max-h-[90dvh] overflow-y-auto"
+            >
+                <DialogHeader>
+                    <DialogTitle
+                        >Paket awal · {{ packageOrg.name }}</DialogTitle
+                    >
+                    <DialogDescription
+                        >Hanya data baru yang akan ditambahkan. Data lokal dan
+                        entri yang berkonflik tetap seperti
+                        semula.</DialogDescription
+                    >
+                </DialogHeader>
+                <p v-if="previewFailed" role="alert">
+                    Pratinjau gagal dimuat. Periksa kesiapan organisasi dan coba
+                    lagi.
+                </p>
+                <p v-else-if="!preview" role="status">
+                    Memeriksa data organisasi…
+                </p>
+                <form v-else class="space-y-4" @submit.prevent="installPackage">
+                    <p class="text-sm font-medium">
+                        {{ preview.summary.baru }} baru ·
+                        {{ preview.summary.sudah_terhubung }} terhubung ·
+                        {{ preview.summary.konflik }} konflik ·
+                        {{ preview.summary.dilewati }} dilewati
+                    </p>
+                    <ul
+                        class="max-h-60 divide-y overflow-auto rounded-lg border text-sm"
+                    >
+                        <li
+                            v-for="item in preview.items"
+                            :key="item.entry_key"
+                            class="p-3"
+                        >
+                            {{ item.name }}
+                            <span v-if="item.identifier !== item.name"
+                                >({{ item.identifier }})</span
+                            >
+                            <p class="text-muted-foreground">
+                                {{ item.reason }}
+                            </p>
+                        </li>
+                    </ul>
+                    <template v-if="preview.summary.baru">
+                        <Label for="confirm-package"
+                            >Ketik {{ packageOrg.code }} untuk mengonfirmasi
+                            organisasi</Label
+                        >
+                        <Input
+                            id="confirm-package"
+                            v-model="install.confirm_code"
+                            autocomplete="off"
+                        />
+                        <p v-if="install.errors.confirm_code" role="alert">
+                            {{ install.errors.confirm_code }}
+                        </p>
+                    </template>
+                    <DialogFooter>
+                        <DialogClose as-child
+                            ><Button type="button" variant="outline"
+                                >Tutup</Button
+                            ></DialogClose
+                        >
+                        <Button
+                            v-if="preview.summary.baru"
+                            type="submit"
+                            :disabled="
+                                install.processing ||
+                                install.confirm_code !== packageOrg.code
+                            "
+                            >Pasang {{ preview.summary.baru }} data baru</Button
+                        >
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
         <Dialog v-model:open="deleteDialogOpen">
             <DialogContent class="sm:max-w-md">
                 <DialogHeader>

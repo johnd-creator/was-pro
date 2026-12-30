@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    Clock3,
-    Layers3,
-    PackageSearch,
-    Plus,
-    RotateCcw,
-    Search,
-} from 'lucide-vue-next';
+import { PackageSearch, Plus, RotateCcw, Search } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
@@ -495,134 +487,34 @@ function changePage(page: number): void {
                                 <Heading title="Pengangkutan Limbah" />
                             </div>
 
-                            <div class="flex flex-wrap gap-3">
-                                <div
-                                    class="wm-chip px-3 py-1.5 text-xs font-medium"
+                            <div
+                                class="flex flex-wrap items-center gap-2 text-xs"
+                                aria-label="Ringkasan pengangkutan"
+                            >
+                                <span class="wm-chip px-3 py-1.5"
+                                    >Limbah Belum Terkelola:
+                                    {{ stats.total_records }}</span
                                 >
-                                    Limbah Belum Terkelola:
-                                    {{ stats.total_records }}
-                                </div>
-                                <div
-                                    class="wm-chip-amber px-3 py-1.5 text-xs font-medium"
+                                <span class="wm-chip-amber px-3 py-1.5"
+                                    >Menunggu persetujuan:
+                                    {{ stats.pending_requests }}</span
                                 >
-                                    Menunggu approval:
-                                    {{ stats.pending_requests }}
-                                </div>
-                                <div
-                                    class="wm-chip-rose px-3 py-1.5 text-xs font-medium"
+                                <span class="wm-chip px-3 py-1.5"
+                                    >Masih aman: {{ freshCount }}</span
                                 >
-                                    Perlu atensi:
-                                    {{ expiredCount + expiringSoonCount }}
-                                </div>
-                            </div>
-
-                            <div class="grid gap-3 md:grid-cols-3">
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-blue"
+                                <span class="wm-chip-rose px-3 py-1.5"
+                                    >Melewati batas: {{ expiredCount }}</span
                                 >
-                                    <div
-                                        class="mb-4 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-2xl bg-sky-600 p-3 text-white shadow-sm shadow-sky-500/20"
-                                        >
-                                            <Layers3 class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Live
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Limbah Belum Terkelola siap angkut
-                                    </p>
-                                    <p
-                                        class="mt-2 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ stats.total_records }}
-                                    </p>
-                                    <p
-                                        class="mt-2 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        {{ freshCount }} limbah belum terkelola
-                                        masih aman, sisanya butuh perhatian
-                                        lebih dekat.
-                                    </p>
-                                </div>
-
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-amber"
+                                <span class="wm-chip-amber px-3 py-1.5"
+                                    >Mendekati batas:
+                                    {{ expiringSoonCount }}</span
                                 >
-                                    <div
-                                        class="mb-4 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-2xl bg-amber-600 p-3 text-white shadow-sm shadow-amber-500/20"
-                                        >
-                                            <Clock3 class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Queue
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Menunggu approval
-                                    </p>
-                                    <p
-                                        class="mt-2 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ stats.pending_requests }}
-                                    </p>
-                                    <p
-                                        class="mt-2 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Pengajuan operator yang masih menunggu
-                                        keputusan supervisor.
-                                    </p>
-                                </div>
-
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-rose"
+                                <span
+                                    v-if="expiredCount + expiringSoonCount > 0"
+                                    class="text-muted-foreground"
+                                    >Jumlah berisiko:
+                                    {{ attentionQuantityLabel }}</span
                                 >
-                                    <div
-                                        class="mb-4 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-2xl bg-rose-600 p-3 text-white shadow-sm shadow-rose-500/20"
-                                        >
-                                            <AlertTriangle class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Risk
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Perlu atensi
-                                    </p>
-                                    <p
-                                        class="mt-2 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ expiredCount + expiringSoonCount }}
-                                    </p>
-                                    <p
-                                        class="mt-2 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        {{ attentionQuantityLabel }}
-                                        berada di zona expired atau mendekati
-                                        expired.
-                                    </p>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -631,22 +523,16 @@ function changePage(page: number): void {
                 <section class="space-y-4">
                     <div class="flex items-end justify-between gap-4">
                         <div>
-                            <p
-                                class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                            >
-                                Panel Filter
-                            </p>
                             <h3
-                                class="mt-2 flex items-center gap-3 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                class="flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                <span class="h-px w-8 bg-slate-300" />
                                 Cari dan saring limbah belum terkelola
                             </h3>
                         </div>
                     </div>
 
                     <div
-                        class="grid gap-3 rounded-[28px] border border-slate-200/80 bg-white/90 p-4 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.2)] md:grid-cols-2 xl:grid-cols-4 dark:bg-slate-950/85"
+                        class="grid gap-3 rounded-xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.2)] md:grid-cols-2 xl:grid-cols-4 dark:bg-slate-950/85"
                     >
                         <div class="relative xl:col-span-2">
                             <Search
@@ -713,15 +599,9 @@ function changePage(page: number): void {
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <div>
-                            <p
-                                class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                            >
-                                Tabel Aktif
-                            </p>
                             <h3
-                                class="mt-2 flex items-center gap-3 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                class="flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                <span class="h-px w-8 bg-slate-300" />
                                 Daftar limbah siap angkut
                             </h3>
                         </div>
@@ -893,7 +773,10 @@ function changePage(page: number): void {
                                             <div
                                                 v-if="
                                                     record.pending_actual_quantity !==
-                                                    undefined
+                                                        undefined &&
+                                                    Number(
+                                                        record.pending_actual_quantity,
+                                                    ) > 0
                                                 "
                                                 class="text-xs text-muted-foreground"
                                             >
@@ -909,7 +792,10 @@ function changePage(page: number): void {
                                                 v-if="
                                                     plansEnabled &&
                                                     record.plan_reserved_quantity !==
-                                                        undefined
+                                                        undefined &&
+                                                    Number(
+                                                        record.plan_reserved_quantity,
+                                                    ) > 0
                                                 "
                                                 class="text-xs text-muted-foreground"
                                             >

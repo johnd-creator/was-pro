@@ -42,13 +42,7 @@ class UnifiedDashboardService
             request()->attributes->set('notification_month', $resolvedMonth);
             request()->attributes->set('operational_alerts.'.$resolvedMonth, $this->notificationData);
 
-            return [
-                'dailyPlans' => app(DashboardAnalysis::class)->dailyPlans(auth()->user()),
-                'waste_stats' => $this->getWasteStats(),
-                'pending_approvals' => $this->getPendingApprovals(),
-                'tasks' => $this->getDashboardTasks(),
-                'waste_hauling_status_distribution' => $this->getWasteHaulingStatusDistribution(),
-                'recent_activities' => $this->getRecentActivities(),
+            $fabaFigures = $user->hasPermission('faba_dashboard.view') ? [
                 'faba_stats' => $this->getFabaStats(),
                 'faba_hero_stats' => $this->getFabaHeroStats(),
                 'faba_balance' => $this->getFabaStats()['current_balance'],
@@ -59,6 +53,16 @@ class UnifiedDashboardService
                 'faba_warnings' => $this->getFabaWarnings(),
                 'faba_latest' => $this->getLatestFabaPeriod(),
                 'top_vendors' => $this->getTopVendors(),
+            ] : [];
+
+            return [
+                'dailyPlans' => app(DashboardAnalysis::class)->dailyPlans(auth()->user()),
+                'waste_stats' => $this->getWasteStats(),
+                'pending_approvals' => $this->getPendingApprovals(),
+                'tasks' => $this->getDashboardTasks(),
+                'waste_hauling_status_distribution' => $this->getWasteHaulingStatusDistribution(),
+                'recent_activities' => $this->getRecentActivities(),
+                ...$fabaFigures,
                 'waste_chart' => $this->getWasteChartData(),
                 'waste_backlog_urgency_distribution' => $this->getWasteBacklogUrgencyDistribution(),
                 'notification_summary' => $this->getNotificationSummary(),
@@ -531,11 +535,28 @@ class UnifiedDashboardService
         ];
     }
 
+    private function operatorWasteFollowUps(User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        return WasteRecord::query()->byUser($user->id)
+            ->where(function ($tasks): void {
+                $tasks->where('status', 'pending_review')->orWhere(function ($revisions): void {
+                    $revisions->where('status', 'rejected')->whereNotExists(function ($audit): void {
+                        $audit->selectRaw('1')->from('operational_audit_logs')
+                            ->where('module', 'waste_records')
+                            ->where('action', 'reconciliation_followup_closed')
+                            ->whereColumn('reference_id', 'waste_records.id')
+                            ->where(function ($cycle): void {
+                                $cycle->whereNull('waste_records.submitted_at')
+                                    ->orWhereColumn('operational_audit_logs.created_at', '>=', 'waste_records.submitted_at');
+                            });
+                    });
+                });
+            });
+    }
+
     private function getOperatorWasteTasks(User $user): array
     {
-        return WasteRecord::query()
-            ->byUser($user->id)
-            ->whereIn('status', ['pending_review', 'rejected'])
+        return $this->operatorWasteFollowUps($user)
             ->with(['wasteType.category'])
             ->orderByRaw("CASE WHEN status = 'rejected' THEN 0 ELSE 1 END")
             ->orderByDesc('submitted_at')
@@ -989,8 +1010,8 @@ class UnifiedDashboardService
         return [
             'organization_name' => $organization->name,
             'timezone' => 'WIB',
-            'current_date' => now()->format('l, j F Y'),
-            'current_time' => now()->format('H:i'),
+            'current_date' => now('Asia/Jakarta')->locale('id')->translatedFormat('l, j F Y'),
+            'current_time' => now('Asia/Jakarta')->format('H:i'),
             'snapshot_month' => sprintf('%04d-%02d', $this->selectedYear, $this->selectedMonth),
             'snapshot_month_label' => $this->formatMonthOptionLabel($this->selectedYear, $this->selectedMonth),
             'risk_status' => $riskStatus,
@@ -1243,7 +1264,7 @@ class UnifiedDashboardService
 
     private function formatMonthOptionLabel(int $year, int $month): string
     {
-        return CarbonImmutable::create($year, $month, 1)->translatedFormat('F Y');
+        return CarbonImmutable::create($year, $month, 1)->locale('id')->translatedFormat('F Y');
     }
 
     private function formatAgeLabel(?string $submittedAt): string
@@ -1339,9 +1360,7 @@ class UnifiedDashboardService
         }
 
         return $this->isOperator($user)
-            ? WasteRecord::byUser($user->id)
-                ->whereIn('status', ['pending_review', 'rejected'])
-                ->count()
+            ? $this->operatorWasteFollowUps($user)->count()
             : WasteRecord::pendingApproval()->count();
     }
 

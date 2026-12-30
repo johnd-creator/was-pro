@@ -22,10 +22,10 @@ class TenantService
      */
     protected ?string $currentSchema = null;
 
-    public function provisionOrganization(array $attributes): Organization
+    public function provisionOrganization(array $attributes, bool $installStarterPackage = false, ?string $actorId = null): Organization
     {
-        return $this->withRestoredSchema(function () use ($attributes): Organization {
-            return DB::connection()->transaction(function () use ($attributes): Organization {
+        return $this->withRestoredSchema(function () use ($attributes, $installStarterPackage, $actorId): Organization {
+            return DB::connection()->transaction(function () use ($attributes, $installStarterPackage, $actorId): Organization {
                 $this->switchToPublic();
                 $schemaName = 'org_'.str_replace('-', '', (string) Str::uuid());
 
@@ -40,6 +40,12 @@ class TenantService
                 }
 
                 $this->runMigrationsForTenant($schemaName, 'database/migrations/tenant');
+
+                if ($installStarterPackage) {
+                    $this->switchToSchema($schemaName);
+                    app(MasterStarterPackageInstaller::class)->install($organization, $actorId);
+                    $this->switchToPublic();
+                }
 
                 return $organization;
             });
@@ -75,13 +81,6 @@ class TenantService
         $this->guardProtectedSchemaDrop($schemaName);
 
         try {
-            // Drop all tables in the schema first
-            $tables = DB::select("SELECT tablename FROM pg_tables WHERE schemaname = '{$schemaName}'");
-
-            foreach ($tables as $table) {
-                Schema::dropIfExists($schemaName.'.'.$table->tablename);
-            }
-
             DB::statement("DROP SCHEMA IF EXISTS \"{$schemaName}\" CASCADE");
 
             return true;
@@ -192,15 +191,28 @@ class TenantService
         $originalSearchPath = config("database.connections.{$connectionName}.search_path");
         $originalConnectionSchema = config("database.connections.{$connectionName}.schema");
 
+        $thrown = null;
+
         try {
             return $callback();
+        } catch (\Throwable $exception) {
+            $thrown = $exception;
+
+            throw $exception;
         } finally {
             config([
                 "database.connections.{$connectionName}.search_path" => $originalSearchPath,
                 "database.connections.{$connectionName}.schema" => $originalConnectionSchema,
             ]);
 
-            $connection->statement("SELECT set_config('search_path', ?, false)", [$actualSearchPath]);
+            try {
+                $connection->statement("SELECT set_config('search_path', ?, false)", [$actualSearchPath]);
+            } catch (\Throwable $restoreException) {
+                if ($thrown === null) {
+                    throw $restoreException;
+                }
+            }
+
             $this->currentSchema = $originalSchema;
         }
     }

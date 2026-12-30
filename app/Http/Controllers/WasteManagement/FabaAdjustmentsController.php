@@ -26,13 +26,32 @@ class FabaAdjustmentsController extends Controller
 
     public function index(): Response
     {
-        $adjustments = FabaMovement::query()
+        $movements = FabaMovement::query()
             ->whereIn('movement_type', [FabaMovement::TYPE_ADJUSTMENT_IN, FabaMovement::TYPE_ADJUSTMENT_OUT])
             ->with(['createdByUser:id,name', 'updatedByUser:id,name', 'submittedByUser:id,name', 'approvedByUser:id,name', 'rejectedByUser:id,name'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (FabaMovement $movement): array => $this->transformMovement($movement));
+            ->get();
+
+        $states = $this->fabaRecapService->getMovementStatesBatch($movements);
+        $duplicateWarnings = $this->fabaMovementLedgerService->buildDuplicateWarningsForCollection($movements);
+        $user = Auth::user();
+        $permissions = [
+            'approve' => (bool) $user?->hasPermission('faba_approvals.approve'),
+            'reject' => (bool) $user?->hasPermission('faba_approvals.reject'),
+            'edit' => (bool) $user?->hasPermission('faba_adjustments.edit'),
+            'is_operator' => (bool) ($user && ! $user->isSuperAdmin() && $user->hasRole('operator')),
+            'user_id' => $user ? (string) $user->id : null,
+        ];
+
+        $adjustments = $movements->map(
+            fn (FabaMovement $movement): array => $this->transformMovement(
+                $movement,
+                $states[(string) $movement->id] ?? null,
+                $duplicateWarnings[(string) $movement->id] ?? null,
+                $permissions,
+            )
+        );
 
         return Inertia::render('waste-management/faba/adjustments/Index', [
             'entries' => $adjustments,
@@ -265,15 +284,40 @@ class FabaAdjustmentsController extends Controller
             ->findOrFail($id);
     }
 
-    protected function transformMovement(FabaMovement $movement): array
-    {
-        $state = $this->fabaRecapService->getMovementState($movement);
-        $duplicateWarning = $this->fabaMovementLedgerService->getPotentialDuplicateWarning([
-            'transaction_date' => $movement->transaction_date->format('Y-m-d'),
-            'material_type' => $movement->material_type,
-            'movement_type' => $movement->movement_type,
-            'quantity' => round((float) $movement->quantity, 2),
-        ], $movement->id);
+    /**
+     * @param  array<string, mixed>|null  $state
+     * @param  array<string, mixed>|null  $duplicateWarning
+     * @param  array<string, mixed>|null  $permissions
+     * @return array<string, mixed>
+     */
+    protected function transformMovement(
+        FabaMovement $movement,
+        ?array $state = null,
+        ?array $duplicateWarning = null,
+        ?array $permissions = null,
+    ): array {
+        $state ??= $this->fabaRecapService->getMovementState($movement);
+        if ($permissions === null) {
+            $duplicateWarning = $this->fabaMovementLedgerService->getPotentialDuplicateWarning([
+                'transaction_date' => $movement->transaction_date->format('Y-m-d'),
+                'material_type' => $movement->material_type,
+                'movement_type' => $movement->movement_type,
+                'quantity' => round((float) $movement->quantity, 2),
+            ], $movement->id);
+        }
+
+        $user = Auth::user();
+        $locked = (bool) $state['locked'];
+        $canApprovePerm = $permissions['approve'] ?? (bool) $user?->hasPermission('faba_approvals.approve');
+        $canRejectPerm = $permissions['reject'] ?? (bool) $user?->hasPermission('faba_approvals.reject');
+        $canEditPerm = $permissions['edit'] ?? (bool) $user?->hasPermission('faba_adjustments.edit');
+        $isOperator = $permissions['is_operator'] ?? (bool) ($user && ! $user->isSuperAdmin() && $user->hasRole('operator'));
+        $userId = $permissions['user_id'] ?? ($user ? (string) $user->id : null);
+
+        $canEdit = $canEditPerm
+            && ! $locked
+            && in_array($movement->approval_status, [FabaMovement::STATUS_PENDING_APPROVAL, FabaMovement::STATUS_REJECTED], true)
+            && (! $isOperator || (string) $movement->created_by === $userId);
 
         return [
             'id' => $movement->id,
@@ -289,7 +333,7 @@ class FabaAdjustmentsController extends Controller
             'approval_status' => $movement->approval_status,
             'period_status' => $state['period_status'],
             'period_operational_status' => $state['period_operational_status'],
-            'locked' => $state['locked'],
+            'locked' => $locked,
             'effective_status' => $state['effective_status'],
             'submitted_by_user' => $movement->submittedByUser,
             'approved_by_user' => $movement->approvedByUser,
@@ -299,9 +343,9 @@ class FabaAdjustmentsController extends Controller
             'rejected_at' => $movement->rejected_at?->format('Y-m-d H:i:s'),
             'rejection_note' => $movement->rejection_note,
             'duplicate_warning' => $duplicateWarning,
-            'can_approve' => Auth::user()?->hasPermission('faba_approvals.approve') && app(ApprovalSeparation::class)->canApprove(Auth::user(), $movement) && $movement->canApprove() && ! $this->fabaRecapService->isPeriodLocked($movement->period_year, $movement->period_month),
-            'can_reject' => Auth::user()?->hasPermission('faba_approvals.reject') && $movement->canReject() && ! $this->fabaRecapService->isPeriodLocked($movement->period_year, $movement->period_month),
-            'can_edit' => $this->canModifyMovement($movement, 'faba_adjustments.edit'),
+            'can_approve' => $canApprovePerm && app(ApprovalSeparation::class)->canApprove($user, $movement) && $movement->canApprove() && ! $locked,
+            'can_reject' => $canRejectPerm && $movement->canReject() && ! $locked,
+            'can_edit' => $canEdit,
             'created_by_user' => $movement->createdByUser,
             'updated_by_user' => $movement->updatedByUser,
         ];

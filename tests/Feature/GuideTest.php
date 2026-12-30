@@ -42,7 +42,7 @@ test('guide exposes actual role and permissions but no tenant operational data',
         ->component('Guide')->where('guideRole.slug', 'operator')->where('guideTenantReady', true)
         ->where('organizationContext.organization.id', $this->organization->id)
         ->where('guideModules.waste', true)->where('guideModules.faba', true)->where('guideModules.audit', true)->where('guideModules.fabaMasters', true)
-        ->where('auth.user.permissions', fn ($permissions) => in_array('waste_records.view_all', $permissions->all()) && ! in_array('waste_hauling.approve', $permissions->all()))
+        ->where('auth.user.permissions', fn ($permissions) => in_array('waste_records.view_own', $permissions->all()) && ! in_array('waste_records.view_all', $permissions->all()) && ! in_array('waste_hauling.approve', $permissions->all()))
         ->missing('records')->missing('entries')->missing('notifications')->missing('plans'));
 });
 

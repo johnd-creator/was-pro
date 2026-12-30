@@ -130,6 +130,75 @@ test('b3 dashboard rejects cross organization access and users without permissio
     $this->actingAs($operator->fresh())->get(b3Url())->assertForbidden();
 });
 
+test('b3 priority pages expose every record with stable ordering and unchanged snapshot totals', function () {
+    $type = WasteType::factory()->create(['storage_period_days' => 30]);
+    $ids = collect(range(1, 12))->map(fn ($index) => b3Record([
+        'waste_type_id' => $type->id, 'date' => '2026-09-01',
+        'record_number' => 'PRIORITY-'.$index,
+    ])->id)->sort()->values()->all();
+    $service = app(B3DashboardService::class);
+    $pages = collect(range(1, 3))->map(fn ($page) => $service->dashboard($this->admin, '2026-10-01', '2026-10-31', $page));
+    expect($pages->pluck('attention')->flatten(1)->pluck('id')->all())->toBe($ids)
+        ->and($pages->pluck('stats.attention_count')->all())->toBe([12, 12, 12])
+        ->and($pages[0]['attentionPagination'])->toBe([
+            'current_page' => 1, 'last_page' => 3, 'per_page' => 5,
+            'total' => 12, 'from' => 1, 'to' => 5,
+        ])
+        ->and($pages[2]['attentionPagination']['from'])->toBe(11)
+        ->and($pages[2]['attentionPagination']['to'])->toBe(12);
+    $this->get(b3Url(['attention_page' => 3]))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('attention', 2)->where('attentionPagination.current_page', 3)->where('stats.attention_count', 12));
+    $this->tenantService->switchToSchema($this->organization->schema_name);
+    $clamped = $service->dashboard($this->admin, '2026-10-01', '2026-10-31', 999);
+    expect($clamped['attention'])->toBe($pages[2]['attention'])
+        ->and($clamped['attentionPagination']['current_page'])->toBe(3);
+});
+
+test('b3 priority pagination respects selected end date and empty results', function () {
+    $type = WasteType::factory()->create(['storage_period_days' => 30]);
+    b3Record(['waste_type_id' => $type->id, 'date' => '2026-10-01']);
+    $service = app(B3DashboardService::class);
+    $early = $service->dashboard($this->admin, '2026-10-01', '2026-10-02', 3);
+    expect($early['attention'])->toBe([])
+        ->and($early['attentionPagination'])->toBe([
+            'current_page' => 1, 'last_page' => 1, 'per_page' => 5,
+            'total' => 0, 'from' => null, 'to' => null,
+        ]);
+    $late = $service->dashboard($this->admin, '2026-10-01', '2026-11-02', 3);
+    expect($late['attention'])->toHaveCount(1)
+        ->and($late['attention'][0]['urgency'])->toBe('expired')
+        ->and($late['attentionPagination']['current_page'])->toBe(1);
+});
+
+test('b3 priority pagination never includes records outside own permission', function () {
+    $this->tenantService->switchToPublic();
+    $role = Role::factory()->create();
+    $role->permissions()->attach(Permission::query()->where('slug', 'waste_records.view_own')->value('id'));
+    $operator = User::factory()->create([
+        'organization_id' => $this->organization->id, 'role_id' => $role->id,
+        'is_super_admin' => false, 'email_verified_at' => now(),
+    ]);
+    $this->tenantService->switchToSchema($this->organization->schema_name);
+    $type = WasteType::factory()->create(['storage_period_days' => 30]);
+    foreach (range(1, 12) as $index) {
+        b3Record(['waste_type_id' => $type->id, 'date' => '2026-09-01', 'record_number' => 'HIDDEN-'.$index]);
+    }
+    $own = collect(range(1, 6))->map(fn ($index) => b3Record([
+        'waste_type_id' => $type->id, 'date' => '2026-09-01',
+        'record_number' => 'OWN-'.$index, 'created_by' => $operator->id,
+    ])->id)->sort()->values()->all();
+    $service = app(B3DashboardService::class);
+    $first = $service->dashboard($operator, '2026-10-01', '2026-10-31', 1);
+    $second = $service->dashboard($operator, '2026-10-01', '2026-10-31', 2);
+    expect(array_column([...$first['attention'], ...$second['attention']], 'id'))->toBe($own)
+        ->and($second['attentionPagination']['total'])->toBe(6)
+        ->and($second['stats']['attention_count'])->toBe(6);
+});
+
+test('b3 dashboard rejects invalid priority page numbers', function ($value) {
+    $this->get(b3Url(['attention_page' => $value]))->assertSessionHasErrors('attention_page');
+})->with([0, -1, 'abc', '1.5']);
+
 test('monthly analysis keeps B3 quantities separate by unit', function () {
     b3Record();
     b3Record(['unit' => 'liter', 'quantity' => 15]);

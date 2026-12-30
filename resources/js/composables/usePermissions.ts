@@ -19,6 +19,7 @@ export function usePermissions(): PermissionChecks {
                   role?: {
                       slug?: string;
                   } | null;
+                  role_slug?: string | null;
                   organization_id?: string | number | null;
               }
             | undefined;
@@ -37,7 +38,7 @@ export function usePermissions(): PermissionChecks {
         if (!user.value) return false;
         if (user.value.is_super_admin) return true;
 
-        return user.value.role?.slug === role;
+        return (user.value.role_slug ?? user.value.role?.slug) === role;
     };
 
     const isSuperAdmin = (): boolean => {
@@ -56,7 +57,7 @@ export function usePermissions(): PermissionChecks {
         if (user.value.is_super_admin) return true;
 
         // Admins can manage users in their own organization
-        if (user.value.role?.slug === 'admin') {
+        if ((user.value.role_slug ?? user.value.role?.slug) === 'admin') {
             if (organizationId) {
                 return String(user.value.organization_id) === organizationId;
             }

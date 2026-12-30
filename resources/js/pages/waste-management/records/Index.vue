@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
-    AlertTriangle,
-    Clock3,
     DownloadIcon,
     FileText,
-    Layers3,
     Plus,
     RotateCcw,
     Search,
+    Trash2,
 } from 'lucide-vue-next';
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
@@ -42,6 +40,7 @@ import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import FieldBar from '@/components/waste-management/FieldBar.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { batchState } from '@/lib/batch-journey';
 import {
@@ -88,6 +87,7 @@ interface WasteRecord {
     can_plan?: boolean;
     remaining_quantity: number;
     hauling_action?: 'plan' | 'actual' | null;
+    can_delete?: boolean;
     has_simulated_hauling: boolean;
     reserved_quantity: number;
     operational_status: 'not_hauled' | 'partially_hauled' | 'completed';
@@ -108,6 +108,8 @@ interface WasteRecord {
 type Props = {
     filters: {
         month: string;
+        start_date?: string | null;
+        end_date?: string | null;
         attention: string | null;
         as_of: string;
         search?: string;
@@ -128,10 +130,38 @@ type Props = {
 const { download, scopedUrl } = useOrganizationContext();
 
 const props = defineProps<Props>();
+const { hasPermission } = usePermissions();
 
 const isCreateDialogOpen = ref(false);
 
 const page = usePage();
+const flash = computed(
+    () => page.props.flash as { error?: string; success?: string } | undefined,
+);
+const deletingRecordId = ref<string | null>(null);
+
+function deleteRecord(record: WasteRecord): void {
+    if (
+        deletingRecordId.value ||
+        !window.confirm('Hapus catatan ' + record.record_number + '?')
+    ) {
+        return;
+    }
+
+    deletingRecordId.value = record.id;
+    router.delete(
+        scopedUrl(
+            wasteManagementRoutes.records.destroy({ wasteRecord: record.id })
+                .url,
+        ),
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deletingRecordId.value = null;
+            },
+        },
+    );
+}
 const committedState = computed(() =>
     parseRecordListState(page.url, props.filters),
 );
@@ -277,7 +307,11 @@ function exportCsv(): void {
         wasteManagementRoutes.records.export.csv.url({
             query: {
                 search: searchQuery.value.trim(),
-                month: committedState.value.month,
+                month: committedState.value.start_date
+                    ? null
+                    : committedState.value.month,
+                start_date: committedState.value.start_date,
+                end_date: committedState.value.end_date,
                 attention:
                     expiryFilter.value === 'all' ? null : expiryFilter.value,
                 sort: sortKey.value,
@@ -315,6 +349,16 @@ function handleCreateSuccess(): void {
                         <div class="space-y-4">
                             <div class="space-y-3">
                                 <Heading title="Catatan Limbah" />
+                                <p
+                                    v-if="
+                                        filters.start_date && filters.end_date
+                                    "
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Periode
+                                    {{ formatDate(filters.start_date) }} –
+                                    {{ formatDate(filters.end_date) }}
+                                </p>
                             </div>
 
                             <div
@@ -331,6 +375,7 @@ function handleCreateSuccess(): void {
                                 <Button
                                     variant="outline"
                                     size="sm"
+                                    v-if="hasPermission('b3_reports.export')"
                                     @click="exportCsv"
                                 >
                                     <DownloadIcon class="mr-2 size-4" />Ekspor
@@ -345,148 +390,42 @@ function handleCreateSuccess(): void {
                                 >
                             </div>
 
-                            <div class="flex flex-wrap gap-3">
-                                <div
-                                    class="wm-chip px-3 py-1.5 text-xs font-medium"
+                            <div
+                                class="flex flex-wrap items-center gap-2 text-xs"
+                                aria-label="Ringkasan catatan"
+                            >
+                                <span class="wm-chip px-3 py-1.5"
+                                    >Total: {{ recordSummary.total }}</span
                                 >
-                                    Total data: {{ recordSummary.total }}
-                                </div>
-                                <div
-                                    class="wm-chip-amber px-3 py-1.5 text-xs font-medium"
+                                <span class="wm-chip px-3 py-1.5"
+                                    >Draf: {{ totalDraftRecords }}</span
                                 >
-                                    Draft: {{ totalDraftRecords }}
-                                </div>
-                                <div
-                                    class="wm-chip-rose px-3 py-1.5 text-xs font-medium"
+                                <span class="wm-chip-amber px-3 py-1.5"
+                                    >Menunggu ditinjau:
+                                    {{ totalPendingRecords }}</span
                                 >
-                                    Risiko simpan:
-                                    {{
-                                        totalExpiredRecords +
-                                        totalExpiringSoonRecords
-                                    }}
-                                </div>
-                            </div>
-
-                            <div class="grid gap-3 md:grid-cols-3">
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-blue"
+                                <button
+                                    type="button"
+                                    class="wm-chip-rose px-3 py-1.5 underline underline-offset-4"
+                                    @click="changeAttention('expired')"
                                 >
-                                    <div
-                                        class="mb-2 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-lg bg-sky-600 p-2 text-white shadow-sm shadow-sky-500/20"
-                                        >
-                                            <Layers3 class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Live
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Total catatan
-                                    </p>
-                                    <p
-                                        class="mt-1 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ recordSummary.total }}
-                                    </p>
-                                    <p
-                                        class="mt-1 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        Catatan tercatat sampai
-                                        {{ filters.as_of }}.
-                                    </p>
-                                </div>
-
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-amber"
+                                    Melewati batas: {{ totalExpiredRecords }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="wm-chip-amber px-3 py-1.5 underline underline-offset-4"
+                                    @click="changeAttention('expiring_soon')"
                                 >
-                                    <div
-                                        class="mb-2 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-lg bg-amber-600 p-2 text-white shadow-sm shadow-amber-500/20"
-                                        >
-                                            <Clock3 class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Queue
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Menunggu ditinjau
-                                    </p>
-                                    <p
-                                        class="mt-1 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ totalPendingRecords }}
-                                    </p>
-                                    <p
-                                        class="mt-1 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        {{ totalPendingRecords }} catatan sudah
-                                        diajukan dan menunggu tinjauan. Draf
-                                        ditampilkan terpisah.
-                                    </p>
-                                </div>
-
-                                <div
-                                    class="wm-hero-record-card wm-hero-record-card-rose"
+                                    Mendekati batas (7 hari):
+                                    {{ totalExpiringSoonRecords }}
+                                </button>
+                                <span class="text-muted-foreground"
+                                    >Posisi {{ filters.as_of }}</span
                                 >
-                                    <div
-                                        class="mb-2 flex items-start justify-between gap-3"
-                                    >
-                                        <div
-                                            class="rounded-lg bg-rose-600 p-2 text-white shadow-sm shadow-rose-500/20"
-                                        >
-                                            <AlertTriangle class="size-4.5" />
-                                        </div>
-                                        <span
-                                            class="wm-chip px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] uppercase"
-                                        >
-                                            Risk
-                                        </span>
-                                    </div>
-                                    <p
-                                        class="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100"
-                                    >
-                                        Melewati batas simpan
-                                    </p>
-                                    <p
-                                        class="mt-1 text-3xl font-black tracking-tight text-slate-950 dark:text-slate-100"
-                                    >
-                                        {{ totalExpiredRecords }}
-                                    </p>
-                                    <p
-                                        class="mt-1 text-[12px] leading-5 text-slate-600 dark:text-slate-300"
-                                    >
-                                        {{ totalExpiringSoonRecords }} catatan
-                                        mendekati batas simpan dalam 7 hari.
-                                    </p>
-                                    <button
-                                        v-if="totalExpiringSoonRecords > 0"
-                                        type="button"
-                                        class="mt-2 text-xs font-semibold text-amber-700 underline underline-offset-4 dark:text-amber-300"
-                                        @click="
-                                            changeAttention('expiring_soon')
-                                        "
-                                    >
-                                        Lihat yang mendekati batas
-                                    </button>
-                                    <p class="sr-only">
-                                        Gunakan filter masa simpan untuk
-                                        meninjau catatan
-                                    </p>
-                                </div>
+                                <p class="sr-only">
+                                    Gunakan filter masa simpan untuk meninjau
+                                    catatan
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -495,22 +434,16 @@ function handleCreateSuccess(): void {
                 <section class="space-y-4">
                     <div class="flex items-end justify-between gap-4">
                         <div>
-                            <p
-                                class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                            >
-                                Panel Filter
-                            </p>
                             <h3
-                                class="mt-2 flex items-center gap-3 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                class="flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                <span class="h-px w-8 bg-slate-300" />
                                 Cari dan saring catatan
                             </h3>
                         </div>
                     </div>
 
                     <div
-                        class="grid gap-3 rounded-[28px] border border-slate-200/80 bg-white/90 p-4 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.2)] md:grid-cols-2 xl:grid-cols-4 dark:bg-slate-950/85"
+                        class="grid gap-3 rounded-xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.2)] md:grid-cols-2 xl:grid-cols-4 dark:bg-slate-950/85"
                     >
                         <div class="relative xl:col-span-2">
                             <Search
@@ -599,15 +532,9 @@ function handleCreateSuccess(): void {
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <div>
-                            <p
-                                class="text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400"
-                            >
-                                Tabel Aktif
-                            </p>
                             <h3
-                                class="mt-2 flex items-center gap-3 text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                class="flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                <span class="h-px w-8 bg-slate-300" />
                                 Daftar catatan limbah
                             </h3>
                         </div>
@@ -773,6 +700,17 @@ function handleCreateSuccess(): void {
                                                           : 'Lihat detail'
                                                 }}</Link
                                             ></Button
+                                        >
+                                        <Button
+                                            v-if="row.can_delete"
+                                            type="button"
+                                            variant="ghost"
+                                            class="min-h-11 text-destructive"
+                                            :disabled="
+                                                deletingRecordId !== null
+                                            "
+                                            @click="deleteRecord(row)"
+                                            >Hapus</Button
                                         >
                                     </div>
                                 </div>
@@ -1069,6 +1007,18 @@ function handleCreateSuccess(): void {
                                                     }}
                                                 </Link>
                                             </Button>
+                                            <Button
+                                                v-if="record.can_delete"
+                                                variant="destructive"
+                                                size="sm"
+                                                :disabled="
+                                                    deletingRecordId !== null
+                                                "
+                                                @click="deleteRecord(record)"
+                                            >
+                                                <Trash2 class="mr-1 h-4 w-4" />
+                                                Hapus
+                                            </Button>
                                         </TableCell>
                                     </TableRow>
                                 </TableBody>
@@ -1080,6 +1030,16 @@ function handleCreateSuccess(): void {
                 <div
                     class="flex flex-col gap-3 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between"
                 >
+                    <p
+                        v-if="flash?.error"
+                        role="alert"
+                        class="text-destructive"
+                    >
+                        {{ flash.error }}
+                    </p>
+                    <p v-else-if="flash?.success" role="status">
+                        {{ flash.success }}
+                    </p>
                     <p>{{ pageRangeLabel }}</p>
                     <div class="flex items-center gap-2">
                         <Button

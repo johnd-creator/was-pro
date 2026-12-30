@@ -60,14 +60,15 @@ test('coordinator can propose an operator record but only a different supervisor
         ->and($this->record->getRemainingQuantity())->toBe(100.0);
 });
 
-test('coordinator cannot approve waste records or administer users roles organizations and master data', function () {
+test('coordinator manages local master data without user role or organization administration', function () {
     $this->actingAs($this->coordinator);
-    $this->post(route('waste-management.records.approve', $this->record))->assertForbidden();
     $this->get(route('admin.users.index'))->assertForbidden();
     $this->getJson(route('admin.roles.index'))->assertForbidden();
     $this->putJson(route('admin.roles.update', $this->coordinator->role), ['permissions' => []])->assertForbidden();
     $this->post(route('admin.users.store'), [])->assertForbidden();
-    $this->post(route('waste-management.master-data.types.store'), [])->assertForbidden();
+    $this->get(route('waste-management.master-data.types.index'))->assertOk();
+    $this->post(route('waste-management.master-data.types.store'), [])->assertSessionHasErrors('name');
+    $this->post(route('waste-management.master-data.sources.store'), ['name' => 'Area Koordinator', 'is_active' => true])->assertRedirect()->assertSessionHasNoErrors();
     expect($this->coordinator->isSuperAdmin())->toBeFalse()
         ->and($this->coordinator->hasPermission('organizations.manage'))->toBeFalse()
         ->and($this->coordinator->hasPermission('faba_approvals.approve'))->toBeFalse();
@@ -90,10 +91,46 @@ test('coordinator is isolated from foreign organization records and plans even w
         ->has('plans', 0)->has('records', 1)->where('records.0.id', $this->record->id));
     $this->get(route('waste-management.hauling-plans.show', ['wasteHaulingPlan' => $foreignPlan->id, 'organization_id' => $foreignOrganization->id]))->assertForbidden();
     $this->get(route('waste-management.hauling-plans.show', $foreignPlan))->assertNotFound();
+    foreach (['approve', 'reject'] as $action) {
+        $this->post(route('waste-management.records.'.$action, ['wasteRecord' => $foreignRecord->id, 'organization_id' => $foreignOrganization->id]), ['rejection_reason' => 'Data perlu diperbaiki'])->assertForbidden();
+        $this->post(route('waste-management.records.'.$action, $foreignRecord), ['rejection_reason' => 'Data perlu diperbaiki'])->assertNotFound();
+    }
     $this->post(route('waste-management.hauling-plans.store'), [
         'waste_record_id' => $foreignRecord->id, 'planned_date' => now()->toDateString(), 'quantity' => 10,
     ])->assertSessionHasErrors('waste_record_id');
     $this->tenants->switchToSchema($this->organization->schema_name);
     expect(WasteHaulingPlan::count())->toBe(0)
         ->and($this->coordinator->canAccessOrganization($foreignOrganization->id))->toBeFalse();
+});
+
+test('coordinator and supervisor review operator records independently with actor attribution', function (string $role, string $action) {
+    $record = WasteRecord::factory()->pendingReview()->create(['created_by' => $this->operator->id, 'submitted_by' => $this->operator->id]);
+    $reviewer = $this->{$role};
+    $this->actingAs($reviewer)->get(route('waste-management.records.show', $record))->assertOk();
+    $this->post(route('waste-management.records.'.$action, $record), ['rejection_reason' => 'Data perlu diperbaiki', 'approval_notes' => 'Sesuai'])->assertSessionHas('success');
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($record->fresh()->status)->toBe($action === 'approve' ? 'approved' : 'rejected')
+        ->and($record->fresh()->approved_by)->toBe($reviewer->id);
+    expect(\App\Models\OperationalAuditLog::where('reference_id', $record->id)->where('actor_id', $reviewer->id)->exists())->toBeTrue();
+})->with(['coordinator', 'supervisor'])->with(['approve', 'reject']);
+test('operator cannot review records and coordinator cannot approve their own submission', function (string $action) {
+    $record = WasteRecord::factory()->pendingReview()->create(['created_by' => $this->coordinator->id, 'submitted_by' => $this->coordinator->id]);
+    $this->actingAs($this->operator)->post(route('waste-management.records.'.$action, $record), ['rejection_reason' => 'Data perlu diperbaiki'])->assertForbidden();
+    if ($action === 'approve') {
+        $this->actingAs($this->coordinator)->post(route('waste-management.records.approve', $record));
+    }
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect($record->fresh()->status)->toBe('pending_review')->and($record->fresh()->approved_by)->toBeNull();
+})->with(['approve', 'reject']);
+
+test('coordinator receives submissions and operator receives decision', function () {
+    config(['operational-inbox.enabled' => true]);
+    $record = WasteRecord::factory()->draft()->create(['created_by' => $this->operator->id, 'quantity' => 100, 'unit' => 'kg']);
+    $this->actingAs($this->operator)->post(route('waste-management.records.submit', $record))->assertSessionHas('success');
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect(\App\Models\OperationalNotification::where('resource_id', $record->id)->where('recipient_id', $this->coordinator->id)->where('event', 'submitted')->exists())->toBeTrue();
+    $this->actingAs($this->coordinator)->get(route('waste-management.notifications.index'))->assertOk();
+    $this->post(route('waste-management.records.approve', $record))->assertSessionHas('success');
+    $this->tenants->switchToSchema($this->organization->schema_name);
+    expect(\App\Models\OperationalNotification::where('resource_id', $record->id)->where('recipient_id', $this->operator->id)->where('event', 'approved')->exists())->toBeTrue();
 });

@@ -278,20 +278,28 @@ const occupancyOption = computed(() =>
                     kapasitas {{ number(latest.remaining_capacity) }} ton ·
                     Kelebihan {{ number(latest.excess_quantity) }} ton
                 </p>
-                <p class="wm-text-secondary">
-                    Peringatan kapasitas: {{ capacityWarnings }} dari
-                    {{ availableRows.length }} bulan dalam cakupan (mencapai
-                    ambang peringatan/kritis). Integritas data seluruh material:
-                    {{ integrityWarnings }} bulan.
+                <p
+                    v-if="capacityWarnings > 0 || integrityWarnings > 0"
+                    class="font-medium text-amber-700 dark:text-amber-300"
+                >
+                    Peringatan kapasitas: {{ capacityWarnings }} bulan.
+                    Integritas data: {{ integrityWarnings }} bulan.
                 </p>
-                <p class="wm-text-secondary">
-                    Kapasitas dan ambang mengikuti konfigurasi TPS saat ini;
-                    saldo mengikuti posisi akhir periode. Nol pada
-                    produksi/pemanfaatan berarti tidak ada volume transaksi
-                    disetujui. Bulan setelah
-                    {{ latestRow?.label }} belum ditampilkan nilainya, bukan
-                    nol.
-                </p>
+                <details>
+                    <summary
+                        class="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
+                    >
+                        Tentang grafik
+                    </summary>
+                    <p class="wm-text-secondary mt-2">
+                        Kapasitas dan ambang mengikuti konfigurasi TPS saat ini;
+                        saldo mengikuti posisi akhir periode. Nol pada
+                        produksi/pemanfaatan berarti tidak ada volume transaksi
+                        disetujui. Bulan setelah
+                        {{ latestRow?.label }} belum ditampilkan nilainya, bukan
+                        nol.
+                    </p>
+                </details>
             </div>
             <p
                 v-if="
@@ -324,7 +332,7 @@ const occupancyOption = computed(() =>
                         >
                             <BaseEChart
                                 :option="flowOption"
-                                height-class="h-[280px] xl:h-[540px]"
+                                height-class="h-[280px]"
                             />
                         </div>
                     </div>
@@ -353,23 +361,30 @@ const occupancyOption = computed(() =>
                                 />
                             </div>
                         </div>
-                        <div
-                            class="overflow-x-auto"
-                            tabindex="0"
-                            role="region"
-                            aria-label="Grafik bulanan FABA, geser untuk melihat semua bulan"
-                        >
-                            <div
-                                :style="{
-                                    minWidth: `${Math.max(420, rows.length * 66)}px`,
-                                }"
+                        <details class="text-sm">
+                            <summary
+                                class="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
                             >
-                                <BaseEChart
-                                    :option="occupancyOption"
-                                    height-class="h-[260px]"
-                                />
+                                Riwayat okupansi &amp; ambang kapasitas
+                            </summary>
+                            <div
+                                class="overflow-x-auto"
+                                tabindex="0"
+                                role="region"
+                                aria-label="Grafik bulanan FABA, geser untuk melihat semua bulan"
+                            >
+                                <div
+                                    :style="{
+                                        minWidth: `${Math.max(420, rows.length * 66)}px`,
+                                    }"
+                                >
+                                    <BaseEChart
+                                        :option="occupancyOption"
+                                        height-class="h-[260px]"
+                                    />
+                                </div>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 </section>
             </div>

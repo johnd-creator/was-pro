@@ -194,7 +194,7 @@ test('b3 reports reject invalid dates and years', function () {
 test('b3 own-only role cannot export colleagues records', function () {
     $this->tenantService->switchToPublic();
     $role = Role::factory()->create();
-    $role->permissions()->attach(Permission::query()->where('slug', 'waste_records.view_own')->value('id'));
+    $role->permissions()->attach(Permission::query()->whereIn('slug', ['waste_records.view_own', 'b3_reports.view', 'b3_reports.export'])->pluck('id'));
     $operator = User::factory()->create(['organization_id' => $this->organization->id, 'role_id' => $role->id, 'is_super_admin' => false, 'email_verified_at' => now()]);
     $this->tenantService->switchToSchema($this->organization->schema_name);
     WasteRecord::factory()->approved()->create(['created_by' => $this->admin->id, 'date' => '2026-10-01', 'quantity' => 999]);
@@ -212,17 +212,26 @@ test('b3 report uses PLN branding only for explicitly configured organization id
     expect($service->context($this->admin, $this->filters)['pln_branding'])->toBeTrue();
 });
 
-test('operator can export storage reports and cannot switch tenant', function () {
+test('standard operator cannot export reports and cannot switch tenant', function () {
     $this->tenantService->switchToPublic();
     $operator = User::factory()->create([
         'organization_id' => $this->organization->id,
         'role_id' => Role::query()->where('slug', 'operator')->value('id'),
         'is_super_admin' => false, 'email_verified_at' => now(),
     ]);
+    $supervisor = User::factory()->create([
+        'organization_id' => $this->organization->id,
+        'role_id' => Role::query()->where('slug', 'supervisor')->value('id'),
+        'is_super_admin' => false, 'email_verified_at' => now(),
+    ]);
     $other = Organization::factory()->create();
     $this->tenantService->switchToSchema($this->organization->schema_name);
     WasteRecord::factory()->approved()->count(45)->create(['waste_type_id' => \App\Models\WasteType::factory()->create()->id, 'created_by' => $operator->id, 'date' => '2026-10-01']);
     $this->actingAs($operator);
+    $this->get(b3ReportUrl())->assertForbidden();
+    $this->get(b3ReportUrl('storage.xlsx'))->assertForbidden();
+    $this->get(b3ReportUrl('storage.pdf'))->assertForbidden();
+    $this->actingAs($supervisor);
     $this->get(b3ReportUrl('storage.xlsx'))->assertOk();
     $this->get(b3ReportUrl('storage.pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     foreach (['storage.xlsx', 'storage.pdf', 'balance.xlsx', 'balance.pdf'] as $name) {
@@ -267,18 +276,39 @@ test('storage PDF preserves empty and exact chunk boundary reports', function (i
     }
     $response = $this->get(b3ReportUrl('storage.pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $pages = assertB3PdfRows($response->getContent(), $rows);
+    foreach ($pages as $page) {
+        expect($page)->toContain(mb_convert_encoding('LEMBAR KEGIATAN PENYIMPANAN LIMBAH B3', 'UTF-16BE'));
+    }
+    if ($rows > 0) {
+        expect($pages[array_key_last($pages)])->toContain(mb_convert_encoding(sprintf('SRC%04d', $rows), 'UTF-16BE'));
+    }
     if ($rows === 0) {
         expect(implode('\n', $pages))->toContain(mb_convert_encoding('Tidak ada catatan', 'UTF-16BE'));
     }
-})->with([0, 20, 21]);
+})->with([0, 8, 9, 21]);
 
-test('annual PDF retains its separate memory guard', function () {
-    $this->partialMock(WasteReportService::class, function ($mock): void {
-        $mock->shouldReceive('annualReport')->once()->andReturn(['annual_rows' => array_fill(0, 51, [])]);
+test('annual PDF exports complete groups beyond 150 rows', function (int $groups) {
+    $row = [
+        'code' => 'B105D', 'waste_type' => 'Jenis uji', 'unit' => 'ton',
+        'opening' => 1, 'incoming' => 2, 'outgoing' => 1, 'closing' => 2,
+        'accounted' => 3, 'available' => 3, 'balance_percent' => 100,
+        'anomaly_count' => 0, 'months' => array_fill(0, 12, ['incoming' => 2, 'outgoing' => 1]),
+    ];
+    $service = app(WasteReportService::class);
+    $report = $service->annualReport($this->admin, $this->filters);
+    $report['annual_rows'] = array_map(fn ($index) => [...$row, 'sources' => sprintf('SRC%04d', $index)], range(1, max(1, $groups)));
+    if ($groups === 0) {
+        $report['annual_rows'] = [];
+    }
+    $this->partialMock(WasteReportService::class, function ($mock) use ($report): void {
+        $mock->shouldReceive('annualReport')->once()->andReturn($report);
     });
-    $this->from(b3ReportUrl())->get(b3ReportUrl('balance.pdf'))->assertRedirect(b3ReportUrl())->assertSessionHasErrors('export');
-});
-
+    $response = $this->get(b3ReportUrl('balance.pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    assertB3PdfRows($response->getContent(), $groups);
+    if (getenv('WASPRO_REPORT_VISUAL_QA') === 'true') {
+        file_put_contents(sys_get_temp_dir().'/waspro-annual-'.$groups.'.pdf', $response->getContent());
+    }
+})->with([0, 6, 7, 51]);
 test('storage PDF still renders 150 rows under 128 megabytes', function () {
     if (runB3ReportMemoryTestInFreshProcess('storage PDF still renders 150 rows under 128 megabytes')) {
         return;

@@ -13,6 +13,9 @@ class PermissionsSeeder extends Seeder
     public function run(): void
     {
         $permissions = [
+            ['name' => 'Master FABA view', 'slug' => 'faba_master.view', 'module' => 'operational_tools', 'description' => 'Kelola referensi FABA organisasi'],
+            ['name' => 'Master FABA create', 'slug' => 'faba_master.create', 'module' => 'operational_tools', 'description' => 'Kelola referensi FABA organisasi'],
+            ['name' => 'Master FABA edit', 'slug' => 'faba_master.edit', 'module' => 'operational_tools', 'description' => 'Kelola referensi FABA organisasi'],
             // Organization permissions
             ['name' => 'View Organizations', 'slug' => 'organizations.view', 'module' => 'organizations', 'description' => 'View organization details'],
             ['name' => 'Create Organizations', 'slug' => 'organizations.create', 'module' => 'organizations', 'description' => 'Create new organizations'],
@@ -25,6 +28,10 @@ class PermissionsSeeder extends Seeder
             ['name' => 'Edit Users', 'slug' => 'users.edit', 'module' => 'users', 'description' => 'Edit user details'],
             ['name' => 'Delete Users', 'slug' => 'users.delete', 'module' => 'users', 'description' => 'Delete users'],
             ['name' => 'Manage Users', 'slug' => 'users.manage', 'module' => 'users', 'description' => 'Manage users in organization'],
+
+            // Team directory and assisted recovery (AK-03)
+            ['name' => 'View Team', 'slug' => 'team.view', 'module' => 'users', 'description' => 'View the local team directory'],
+            ['name' => 'Send Password Reset', 'slug' => 'users.send_password_reset', 'module' => 'users', 'description' => 'Send a password reset link to a teammate; the account owner sets the new password'],
 
             // Waste category permissions
             ['name' => 'View Waste Categories', 'slug' => 'waste_categories.view', 'module' => 'waste_categories', 'description' => 'View waste categories'],
@@ -43,6 +50,11 @@ class PermissionsSeeder extends Seeder
             ['name' => 'Create Waste Types', 'slug' => 'waste_types.create', 'module' => 'waste_types', 'description' => 'Create waste types'],
             ['name' => 'Edit Waste Types', 'slug' => 'waste_types.edit', 'module' => 'waste_types', 'description' => 'Edit waste types'],
             ['name' => 'Delete Waste Types', 'slug' => 'waste_types.delete', 'module' => 'waste_types', 'description' => 'Delete waste types'],
+
+            // Waste source permissions (MD-03: separate from waste_categories)
+            ['name' => 'View Waste Sources', 'slug' => 'waste_sources.view', 'module' => 'waste_sources', 'description' => 'View waste sources'],
+            ['name' => 'Create Waste Sources', 'slug' => 'waste_sources.create', 'module' => 'waste_sources', 'description' => 'Create waste sources'],
+            ['name' => 'Edit Waste Sources', 'slug' => 'waste_sources.edit', 'module' => 'waste_sources', 'description' => 'Edit waste sources'],
 
             // Vendor permissions
             ['name' => 'View Vendors', 'slug' => 'vendors.view', 'module' => 'vendors', 'description' => 'View vendors'],
@@ -72,6 +84,15 @@ class PermissionsSeeder extends Seeder
 
             // Dashboard permissions
             ['name' => 'View Dashboard', 'slug' => 'dashboard.view', 'module' => 'dashboard', 'description' => 'View dashboard and statistics'],
+
+            // B3 analytics permissions (AK-02)
+            ['name' => 'View B3 Dashboard', 'slug' => 'b3_dashboard.view', 'module' => 'b3_dashboard', 'description' => 'View the B3 analytics dashboard'],
+            ['name' => 'View B3 Reports', 'slug' => 'b3_reports.view', 'module' => 'b3_reports', 'description' => 'View B3 report pages'],
+            ['name' => 'Export B3 Reports', 'slug' => 'b3_reports.export', 'module' => 'b3_reports', 'description' => 'Export B3 records, balance and reports as CSV, XLSX or PDF'],
+            ['name' => 'View B3 Balance', 'slug' => 'b3_balance.view', 'module' => 'b3_balance', 'description' => 'View the B3 waste balance report'],
+
+            // Hauling plan management (AK-02)
+            ['name' => 'Manage Hauling Plans', 'slug' => 'hauling_plans.manage', 'module' => 'waste_hauling', 'description' => 'Create and manage hauling plans separate from realizing them'],
 
             // FABA permissions
             ['name' => 'View FABA Dashboard', 'slug' => 'faba_dashboard.view', 'module' => 'faba_dashboard', 'description' => 'View FABA dashboard'],

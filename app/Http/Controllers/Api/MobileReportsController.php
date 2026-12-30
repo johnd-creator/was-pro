@@ -30,7 +30,7 @@ class MobileReportsController extends ApiController
     public function attachment(Request $request, string $utilization): Response
     {
         abort_unless($request->user()->hasPermission('faba_utilization.view'), 403);
-        $movement = FabaMovement::query()
+        $movement = FabaMovement::query()->visibleInDailyWork($request->user())
             ->whereIn('movement_type', FabaMovement::utilizationTypeOptions())
             ->findOrFail($utilization);
         abort_unless($movement->attachment_path && Storage::disk(config('filesystems.default'))->exists($movement->attachment_path), 404);

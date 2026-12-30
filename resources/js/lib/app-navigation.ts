@@ -36,19 +36,13 @@ export const appNavigationItems: NavItem[] = [
                 title: 'Dashboard Limbah B3',
                 href: '/waste-management/b3/dashboard',
                 icon: LayoutGrid,
-                permissions: [
-                    'waste_records.view_all',
-                    'waste_records.view_own',
-                ],
+                permission: 'b3_dashboard.view',
             },
             {
                 title: 'Laporan Limbah B3',
                 href: '/waste-management/reports',
                 icon: FileText,
-                permissions: [
-                    'waste_records.view_all',
-                    'waste_records.view_own',
-                ],
+                permission: 'b3_reports.view',
             },
             {
                 title: 'Catatan Limbah B3',
@@ -63,10 +57,7 @@ export const appNavigationItems: NavItem[] = [
                 title: 'Neraca Limbah B3',
                 href: wasteManagementRoutes.balance.index.url(),
                 icon: Database,
-                permissions: [
-                    'waste_records.view_all',
-                    'waste_records.view_own',
-                ],
+                permission: 'b3_balance.view',
             },
             {
                 title: 'Rencana Angkut',
@@ -158,6 +149,18 @@ export const appNavigationItems: NavItem[] = [
         labelOnly: true,
         items: [
             {
+                title: 'Kategori Limbah',
+                href: wasteManagementRoutes.masterData.categories.index.url(),
+                icon: Tag,
+                permission: 'waste_categories.view',
+            },
+            {
+                title: 'Karakteristik Limbah',
+                href: wasteManagementRoutes.masterData.characteristics.index.url(),
+                icon: ShieldCheck,
+                permission: 'waste_characteristics.view',
+            },
+            {
                 title: 'Jenis Limbah',
                 href: wasteManagementRoutes.masterData.types.index.url(),
                 icon: Package,
@@ -167,7 +170,7 @@ export const appNavigationItems: NavItem[] = [
                 title: 'Sumber Limbah',
                 href: sourcesIndex.url(),
                 icon: Tag,
-                permission: 'waste_categories.view',
+                permission: 'waste_sources.view',
             },
             {
                 title: 'Tujuan Internal FABA',
@@ -182,7 +185,7 @@ export const appNavigationItems: NavItem[] = [
                 permission: 'faba_master.view',
             },
             {
-                title: 'Vendors',
+                title: 'Vendor',
                 href: wasteManagementRoutes.masterData.vendors.index.url(),
                 icon: Building2,
                 permission: 'vendors.view',
@@ -190,7 +193,13 @@ export const appNavigationItems: NavItem[] = [
         ],
     },
     {
-        title: 'Administration',
+        title: 'Tim',
+        href: '/waste-management/team',
+        icon: Users,
+        permission: 'team.view',
+    },
+    {
+        title: 'Administrasi',
         icon: Settings,
         labelOnly: true,
         items: [

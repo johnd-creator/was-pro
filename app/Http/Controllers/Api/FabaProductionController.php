@@ -39,7 +39,7 @@ class FabaProductionController extends ApiController
             return $this->error('Anda tidak memiliki izin untuk melihat data produksi FABA.', 'FORBIDDEN', status: 403);
         }
 
-        $query = FabaMovement::query()
+        $query = FabaMovement::query()->visibleInDailyWork(auth()->user())
             ->whereIn('movement_type', self::MOVEMENT_TYPES)
             ->with(['createdByUser:id,name', 'updatedByUser:id,name', 'submittedByUser:id,name', 'approvedByUser:id,name', 'rejectedByUser:id,name'])
             ->orderByDesc('transaction_date')
@@ -265,7 +265,7 @@ class FabaProductionController extends ApiController
 
     protected function findMovementOrFail(string $id): FabaMovement
     {
-        return FabaMovement::query()
+        return FabaMovement::query()->visibleInDailyWork(auth()->user())
             ->whereIn('movement_type', self::MOVEMENT_TYPES)
             ->with(['createdByUser:id,name', 'updatedByUser:id,name', 'submittedByUser:id,name', 'approvedByUser:id,name', 'rejectedByUser:id,name'])
             ->findOrFail($id);

@@ -64,6 +64,7 @@ function mountList() {
         watch,
         router,
         usePage: () => page,
+        usePermissions: () => ({ hasPermission: () => false }),
         defineProps: () => props,
         useOrganizationContext: () => ({
             scopedUrl: (url) => `${url}&organization_id=org-a`,
@@ -264,4 +265,37 @@ test('OrganizationLink component scopes the first menu request and negotiates wi
     assert.match(source, /v-bind="\$attrs"/);
     assert.match(source, /:method="props.method"/);
     assert.match(source, /:headers="headers"/);
+});
+
+test('Vue navigation keeps explicit dates through search attention reset and history', async () => {
+    const ui = mountList();
+    try {
+        ui.page.url = '/records?start_date=2026-09-15&end_date=2026-10-12';
+        ui.props.filters = {
+            month: '2026-10',
+            attention: null,
+            start_date: '2026-09-15',
+            end_date: '2026-10-12',
+        };
+        await nextTick();
+        ui.searchQuery.value = 'Oli';
+        ui.scheduleSearch();
+        ui.flush();
+        ui.changeAttention('pending');
+        ui.resetFilters();
+        for (const visit of ui.visits) {
+            const query = new URL(visit.url, 'http://localhost').searchParams;
+            assert.equal(query.get('start_date'), '2026-09-15');
+            assert.equal(query.get('end_date'), '2026-10-12');
+            assert.equal(query.get('month'), null);
+        }
+        ui.page.url = '/records?month=2026-11';
+        ui.props.filters = { month: '2026-11', attention: null };
+        await nextTick();
+        ui.listeners.get('navigate')();
+        ui.navigate();
+        assert.doesNotMatch(ui.visits.at(-1).url, /start_date|end_date/);
+    } finally {
+        ui.dispose();
+    }
 });

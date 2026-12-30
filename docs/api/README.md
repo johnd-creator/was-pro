@@ -1,5 +1,15 @@
 # Kontrak API: catatan implementasi saat ini
 
+## Perubahan akses v1.6.0
+
+- Operator hanya menerima transaksi harian sendiri. Detail produksi atau pemanfaatan FABA milik pengguna lain mengembalikan HTTP 404. Daftar dan pagination memakai cakupan yang sama.
+- Respons dashboard hanya menyertakan bagian `faba` jika pengguna memiliki `faba_dashboard.view`. Jangan menafsirkan bagian yang tidak dikirim sebagai saldo nol.
+- Gunakan `GET /api/v1/lookups` untuk pilihan aktif pada formulir. Halaman dan endpoint pengelolaan master memiliki izin tersendiri. Sumber limbah tersedia melalui `waste_sources` bila tabelnya siap.
+- CSV B3 dan FABA memerlukan izin ekspor serta izin baca terkait. Pembuatan rencana memerlukan `hauling_plans.manage`. Hormati HTTP 403 dan jangan mencoba ulang tindakan terlarang secara otomatis.
+- Lihat [aktivasi dan perubahan izin](../rencana-organisasi/README.md) untuk instalasi lama.
+
+## Inventaris terdahulu
+
 Dokumentasi ini berdasarkan `main` pada commit
 `e65c837060beafac9340fc9641e2db8c9cd0b24d` (BE03). Ini inventaris sumber,
 bukan pembekuan kontrak, spesifikasi OpenAPI lengkap, atau bukti pengujian

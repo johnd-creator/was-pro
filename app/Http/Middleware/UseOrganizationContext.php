@@ -30,6 +30,11 @@ class UseOrganizationContext
         $selectsContext = $operational || $guide || $request->routeIs('profile.edit');
         $organization = $user->isSuperAdmin() ? null : $user->organization;
 
+        // A deactivated organization never provides a working context.
+        if ($organization && ! $organization->is_active) {
+            $organization = null;
+        }
+
         if ($user->isSuperAdmin()) {
             if ($operational && ! $request->isMethodSafe() && ! $request->query->has('organization_id')) {
                 abort(409, 'Konteks organisasi tidak ada pada permintaan. Muat ulang halaman lalu coba lagi.');

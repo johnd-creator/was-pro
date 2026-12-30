@@ -1,4 +1,9 @@
-export type GuideRole = 'operator' | 'supervisor' | 'admin' | 'super_admin';
+export type GuideRole =
+    | 'operator'
+    | 'coordinator'
+    | 'supervisor'
+    | 'admin'
+    | 'super_admin';
 export type GuideAction =
     | 'masterTypes'
     | 'fabaMasters'
@@ -34,6 +39,7 @@ export interface GuideCase {
 }
 const everyone: GuideRole[] = [
     'operator',
+    'coordinator',
     'supervisor',
     'admin',
     'super_admin',
@@ -45,13 +51,19 @@ export const guideRoles: { slug: GuideRole; name: string; summary: string }[] =
             slug: 'operator',
             name: 'Operator',
             summary:
-                'Template: melihat seluruh catatan B3, membuat serta mengubah/mengajukan catatan sendiri; pengangkutan dan rencana milik sendiri. Menginput FABA, melihat rekap dan mengajukan closing. Tidak menyetujui pengajuan.',
+                'Mencatat dan memperbaiki transaksi sendiri, mengajukan catatan B3, menjalankan jadwal angkut yang disetujui serta mengisi produksi dan pemanfaatan FABA.',
+        },
+        {
+            slug: 'coordinator',
+            name: 'Koordinator',
+            summary:
+                'Mengelola data master organisasi, menyusun rencana angkut dan mengajukan rekap FABA. Dapat mengirim tautan reset untuk Operator melalui Tim. Peninjauan catatan B3 mengikuti hak akses dan tidak boleh dilakukan oleh pengaju sendiri.',
         },
         {
             slug: 'supervisor',
             name: 'Supervisor',
             summary:
-                'Template: meninjau catatan B3 dan pengangkutan, mengelola master dasar, input dan review FABA, saldo awal, kapasitas TPS serta closing. Edit catatan B3 tetap milik sendiri. Persetujuan harus oleh orang lain.',
+                'Meninjau B3, pengangkutan dan FABA, mengelola data master dan penutupan bulan. Melalui Tim, kirim tautan reset untuk Operator atau Koordinator di organisasi sendiri.',
         },
         {
             slug: 'admin',
@@ -71,7 +83,7 @@ export const guideCases: GuideCase[] = [
         id: 'master-b3',
         title: 'Menyiapkan kategori, karakteristik dan jenis limbah',
         category: 'Data master',
-        roles: reviewers,
+        roles: ['coordinator', ...reviewers],
         summary:
             'Siapkan referensi dasar sebelum operator mencatat limbah masuk.',
         prerequisites: [
@@ -182,7 +194,7 @@ export const guideCases: GuideCase[] = [
         id: 'review-b3',
         title: 'Meninjau dan menolak catatan B3',
         category: 'Limbah B3',
-        roles: reviewers,
+        roles: ['coordinator', ...reviewers],
         summary:
             'Periksa sumber, kuantitas dan satuan sebelum memberi keputusan.',
         prerequisites: [
@@ -491,7 +503,7 @@ export const guideCases: GuideCase[] = [
         steps: [
             'Buka Pengguna, pastikan orang dan organisasi yang akan dikelola benar.',
             'Pilih role yang sesuai kebutuhan. Tinjau permission aktual melalui Hak Akses jika Anda berwenang. Hanya akun bertanda Super Admin dapat mengubah permission role global, yang berdampak lintas organisasi.',
-            'Hak master FABA dan audit operasional bersifat tambahan/opt-in. Nama role dalam Panduan hanyalah profil standar, bukan daftar hak aktual.',
+            'Hak audit operasional diberikan secara terpisah. Nama role dalam Panduan hanyalah profil standar, bukan daftar hak aktual.',
             'Minta pengguna memuat ulang halaman setelah perubahan dan periksa menu yang tersedia.',
         ],
         outcome:
@@ -601,7 +613,8 @@ export function canOpenGuideAction(
         ['records', 'balance', 'plans', 'haulings', 'vendors'].includes(action)
     ) {
         if (!access.modules.waste) return false;
-        if (action === 'records' || action === 'balance')
+        if (action === 'balance') return can('b3_balance.view');
+        if (action === 'records')
             return can('waste_records.view_all', 'waste_records.view_own');
         if (action === 'plans')
             return (
