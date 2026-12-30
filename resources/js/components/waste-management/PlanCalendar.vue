@@ -6,6 +6,7 @@ import { computed, ref, reactive, unref } from 'vue';
 import { create } from '@/actions/App/Http/Controllers/WasteManagement/WasteHaulingsController';
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
+import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { formatLocalDate } from '@/lib/date';
 import { calendarDays, statusFor, totals } from '@/lib/schedule';
@@ -18,20 +19,12 @@ const props = defineProps<{
     today: string;
 }>();
 const { scopedUrl } = useOrganizationContext();
-const userId = usePage().props.auth.user?.id;
+
 const moving = ref<HaulingPlan>();
 const change = useForm({ decision: 'request', requested_date: '', reason: '' });
 const confirmMove = ref<HTMLDialogElement>();
 function movable(p: HaulingPlan) {
-    return (
-        !!props.scheduleEnabled &&
-        props.canCreate &&
-        p.status === 'approved' &&
-        p.schedule_decision !== 'pending' &&
-        p.pending_actual_quantity === 0 &&
-        p.remaining_plan_quantity > 0 &&
-        p.created_by?.id === userId
-    );
+    return !!props.scheduleEnabled && !!p.abilities.can_request_schedule;
 }
 function requestMove(p: HaulingPlan, day: string) {
     if (!movable(p)) return;
@@ -141,6 +134,7 @@ function select(day: string) {
     state.selectedDay = day;
     if (day) state.day = day;
 }
+defineExpose({ select });
 function color(p: HaulingPlan) {
     if (waiting(p)) return 'bg-amber-100 text-amber-900';
     if (status(p) === 'Melewati jadwal' || p.status === 'rejected')
@@ -236,7 +230,7 @@ const groups = computed(() => {
                     }"
                     >{{ m.rows.length }}
                     <small class="text-xs font-normal text-muted-foreground"
-                        >batch</small
+                        >catatan</small
                     ></span
                 >
                 <span class="block text-xs text-muted-foreground">{{
@@ -313,7 +307,7 @@ const groups = computed(() => {
                         label(day) +
                         ' · ' +
                         (byDay.get(day)?.length ?? 0) +
-                        ' batch'
+                        ' catatan'
                     "
                     :aria-pressed="day === state.selectedDay"
                     class="flex min-h-14 min-w-0 flex-col gap-1 border-t border-r p-1 text-left hover:bg-muted sm:min-h-20 sm:p-2"
@@ -455,18 +449,21 @@ const groups = computed(() => {
                         >
                         <Link
                             class="inline-flex min-h-11 min-w-0 items-center font-medium wrap-anywhere underline"
+                            :aria-label="
+                                'Buka jadwal ' +
+                                p.record_number +
+                                ', ' +
+                                (p.source || 'sumber belum tercatat') +
+                                ', ' +
+                                p.id.slice(-12)
+                            "
                             :href="show.url(p.id)"
-                            >{{ p.record_number }}</Link
+                        >
+                            <PlanIdentity :plan="p" /></Link
                         ><span
                             class="rounded px-2 py-1 text-xs"
                             :class="color(p)"
                             >{{ status(p) }}</span
-                        ><span
-                            >{{ p.quantity }} {{ p.unit }}
-                            <span v-if="p.status === 'approved'"
-                                >· Sisa {{ p.remaining_plan_quantity }}
-                                {{ p.unit }}</span
-                            ></span
                         >
                         <Button
                             v-if="p.abilities.can_realize"

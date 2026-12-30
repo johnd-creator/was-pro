@@ -185,7 +185,7 @@ test('version two shared coordinator plans keep private sources and other actual
         'hauling_number' => 'PRIVATE-ACTUAL', 'hauling_date' => today()->toDateString(), 'quantity' => 30, 'unit' => 'kg', 'status' => 'approved', 'created_by' => $coordinator->id, 'submitted_by' => $coordinator->id, 'submitted_at' => now()]);
     $this->actingAs($operator);
     backlogResponse($this)->assertOk()->assertJsonCount(1, 'props.records')
-        ->assertJsonPath('props.records.0.source', null)->assertJsonPath('props.records.0.requires_plan', true)
+        ->assertJsonPath('props.records.0.source', null)->assertJsonPath('props.approvedPlans.0.source', null)->assertJsonPath('props.records.0.requires_plan', true)
         ->assertJsonPath('props.records.0.remaining_quantity', 70)->assertJsonPath('props.records.0.available_quantity', 0)
         ->assertJsonCount(0, 'props.records.0.hauling_history')->assertJsonCount(0, 'props.approvedPlans.0.actuals')
         ->assertJsonPath('props.approvedPlans.0.abilities.can_realize', true);

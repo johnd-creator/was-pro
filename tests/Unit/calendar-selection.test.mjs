@@ -42,6 +42,7 @@ function calendar(width) {
             url: '/plans',
             props: { auth: { user: { id: 1 } } },
         }),
+        defineExpose: ({ select }) => assert.equal(typeof select, 'function'),
         defineEmits:
             () =>
             (...event) =>
@@ -49,6 +50,7 @@ function calendar(width) {
         window: { innerWidth: width },
         defineProps: () => ({
             canCreate: true,
+            scheduleEnabled: true,
             today: '2026-12-18',
             plans: [
                 {
@@ -74,7 +76,7 @@ function calendar(width) {
     };
     const instance = new Function(
         ...Object.keys(dependencies),
-        output + ';return {groups,state,filter,move,select,monthLabel};',
+        output + ';return {groups,state,filter,move,select,monthLabel,movable};',
     )(...Object.values(dependencies));
     return { ...instance, events };
 }
@@ -125,4 +127,11 @@ test('type and batch searches resolve stable ids; remaining capacity is decimal-
     assert.deepEqual(matchingPlanTypes(types, records, 'unknown'), []);
     assert.equal(remainingAfterPlan(0.3, '0.1'), 0.2);
     assert.equal(remainingAfterPlan(12.35, 12.35), 0);
+});
+
+test('calendar changes require the specific schedule permission on the plan', () => {
+    const c = calendar(768);
+    assert.equal(c.movable({ abilities: { can_realize: true } }), false);
+    assert.equal(c.movable({ abilities: { can_approve_schedule: true } }), false);
+    assert.equal(c.movable({ abilities: { can_request_schedule: true } }), true);
 });

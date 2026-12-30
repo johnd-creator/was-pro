@@ -202,6 +202,7 @@ function submitForApproval(): void {
         {
             preserveScroll: true,
             onSuccess: () => {
+                if (flash.value?.error) return;
                 statusMessage.value =
                     'Catatan berhasil diajukan untuk ditinjau.';
             },
@@ -215,6 +216,19 @@ function submitForApproval(): void {
 }
 
 function approveRecord(): void {
+    if (
+        !window.confirm(
+            'Setujui ' +
+                'catatan ' +
+                props.wasteRecord.record_number +
+                ' · ' +
+                props.wasteRecord.quantity +
+                ' ' +
+                props.wasteRecord.unit +
+                '?',
+        )
+    )
+        return;
     resetMessages();
     reviewForm.clearErrors('rejection_reason');
     reviewForm.post(
@@ -222,6 +236,7 @@ function approveRecord(): void {
         {
             preserveScroll: true,
             onSuccess: () => {
+                if (flash.value?.error) return;
                 statusMessage.value = 'Catatan berhasil disetujui.';
             },
             onError: () => {
@@ -233,6 +248,19 @@ function approveRecord(): void {
 }
 
 function rejectRecord(): void {
+    if (
+        !window.confirm(
+            'Tolak ' +
+                'catatan ' +
+                props.wasteRecord.record_number +
+                ' · ' +
+                props.wasteRecord.quantity +
+                ' ' +
+                props.wasteRecord.unit +
+                '?',
+        )
+    )
+        return;
     resetMessages();
     reviewForm.clearErrors('approval_notes');
     reviewForm.post(
@@ -240,6 +268,7 @@ function rejectRecord(): void {
         {
             preserveScroll: true,
             onSuccess: () => {
+                if (flash.value?.error) return;
                 statusMessage.value =
                     'Catatan berhasil ditolak dan alasan penolakan telah disimpan.';
             },
@@ -260,6 +289,7 @@ function returnToDraft(): void {
         {
             preserveScroll: true,
             onSuccess: () => {
+                if (flash.value?.error) return;
                 statusMessage.value =
                     'Catatan berhasil dikembalikan ke draf untuk diperbaiki.';
             },
@@ -293,8 +323,35 @@ function deleteRecord(): void {
         title="Detail Catatan Limbah"
     >
         <Head
-            :title="`${wasteRecord.record_number} - Catatan Limbah`" /><FieldBar /><WastePassport
-            :record="wasteRecord" /><BatchProgress :record="wasteRecord" />
+            :title="`${wasteRecord.record_number} - Catatan Limbah`" /><FieldBar />
+        <section
+            v-if="
+                wasteRecord.status === 'draft' ||
+                wasteRecord.status === 'pending_review'
+            "
+            class="mx-4 my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
+            role="status"
+        >
+            <template v-if="wasteRecord.status === 'draft'"
+                ><strong
+                    >Draf {{ wasteRecord.record_number }} tersimpan. Belum
+                    diajukan.</strong
+                >
+                <Button
+                    v-if="canSubmit && !locationMissing"
+                    class="min-h-11"
+                    :disabled="submitForm.processing"
+                    @click="submitForApproval"
+                    >Ajukan untuk diperiksa</Button
+                ></template
+            >
+            <strong v-else
+                >Menunggu pemeriksaan · {{ wasteRecord.record_number }} ·
+                {{ formatDate(wasteRecord.submitted_at) }}</strong
+            >
+        </section>
+        <WastePassport :record="wasteRecord" /><BatchProgress
+            :record="wasteRecord" />
         <section
             v-if="activePlans?.length"
             class="mx-4 mb-4 rounded-xl border bg-card p-4"
@@ -429,7 +486,11 @@ function deleteRecord(): void {
                                     </Link>
                                 </Button>
                                 <Button
-                                    v-if="canSubmit && !locationMissing"
+                                    v-if="
+                                        canSubmit &&
+                                        !locationMissing &&
+                                        wasteRecord.status !== 'draft'
+                                    "
                                     :disabled="submitForm.processing"
                                     @click="submitForApproval"
                                 >
@@ -847,7 +908,7 @@ function deleteRecord(): void {
                         >
                             <div class="space-y-1">
                                 <h3 class="font-medium text-foreground">
-                                    Tolak catatan
+                                    Tolak dan minta perbaikan
                                 </h3>
                             </div>
 
@@ -888,7 +949,7 @@ function deleteRecord(): void {
                                     v-if="reviewForm.processing"
                                     class="mr-2 h-4 w-4 animate-spin"
                                 />
-                                Tolak catatan
+                                Tolak dan minta perbaikan
                             </Button>
                         </div>
                     </CardContent>

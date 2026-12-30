@@ -38,6 +38,18 @@ class HandleInertiaRequests extends Middleware
             $response->setVary('X-Waspro-Backlog-Contract', false);
         }
 
+        if ($response->isRedirect() && $request->session()->has('success') && $request->routeIs('waste-management.*.approve', 'waste-management.*.reject', 'waste-management.hauling-plans.schedule')) {
+            parse_str((string) parse_url($request->headers->get('referer', ''), PHP_URL_QUERY), $from);
+            if (in_array($from['review'] ?? null, ['all', 'b3', 'hauling', 'faba'], true)) {
+                $context = ['review' => $from['review'], 'review_page' => max(1, (int) ($from['review_page'] ?? 1))];
+                if (is_string($from['report'] ?? null) && preg_match('/^\d{4}-(0[1-9]|1[012])$/D', $from['report'])) {
+                    $context['month'] = $from['report'];
+                }
+                $request->session()->flash('reviewed', true);
+                $response->headers->set('Location', route('dashboard', $context).'#decisions');
+            }
+        }
+
         return $response;
     }
 

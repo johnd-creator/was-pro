@@ -10,12 +10,31 @@ interface Props {
 }
 const props = defineProps<Props>();
 const open = ref(false);
+const refreshNeeded = ref(false);
+function refreshStatus() {
+    router.reload({
+        onSuccess: () => {
+            refreshNeeded.value = false;
+            form.clearErrors();
+            open.value = false;
+            form.reset();
+        },
+    });
+}
 const form = useForm({ action: '', recipient: '', reason: '', version: 0 });
 function send(action: string) {
+    if (form.processing || refreshNeeded.value) return;
+    if (!navigator.onLine) {
+        refreshNeeded.value = true;
+        return;
+    }
     form.action = action;
     form.version = props.claim?.version ?? 0;
     form.post(handover.url(props.plan), {
         preserveScroll: true,
+        onFinish: () => {
+            if (!navigator.onLine) refreshNeeded.value = true;
+        },
         errorBag: 'shift' + props.plan,
         onSuccess: () => {
             open.value = false;
@@ -35,6 +54,16 @@ function send(action: string) {
                       claim.at
                     : 'Belum diambil'
             }}
+        </p>
+        <p v-if="refreshNeeded" role="alert">
+            Koneksi terputus. Periksa status tugas sebelum mencoba lagi.
+            <button
+                type="button"
+                class="min-h-11 underline"
+                @click="refreshStatus"
+            >
+                Muat ulang status
+            </button>
         </p>
         <p v-if="claim?.recipient">Menunggu konfirmasi {{ claim.recipient }}</p>
         <p
@@ -117,7 +146,13 @@ function send(action: string) {
                     :disabled="form.processing"
                     class="min-h-11 rounded bg-primary px-3 text-primary-foreground"
                 >
-                    Konfirmasi
+                    {{
+                        panel.supervisor
+                            ? 'Tetapkan petugas'
+                            : claim?.recipient
+                              ? 'Batalkan penyerahan'
+                              : 'Serahkan tugas'
+                    }}
                 </button>
             </form></template
         >

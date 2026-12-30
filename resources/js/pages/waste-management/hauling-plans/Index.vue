@@ -20,7 +20,7 @@ import PlanCalendar from '@/components/waste-management/PlanCalendar.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
-import { formatLocalDate } from '@/lib/date';
+import { displayDay, formatLocalDate } from '@/lib/date';
 import {
     availablePlanRecords,
     availablePlanWasteTypes,
@@ -38,12 +38,14 @@ import type { HaulingPlan, HaulingPlanRecord } from '@/types/hauling-plan';
 
 const props = defineProps<{
     plansEnabled: boolean;
+    canCreatePlan: boolean;
     scheduleEnabled?: boolean;
     today: string;
     plans: HaulingPlan[];
     records: HaulingPlanRecord[];
 }>();
 const page = usePage();
+const calendarRef = ref<InstanceType<typeof PlanCalendar>>();
 const showingHistory = computed(
     () =>
         new URL(page.url, 'https://local.invalid').searchParams.get('view') ===
@@ -118,6 +120,7 @@ const form = useForm({
 });
 function clearSelection(): void {
     form.items = [];
+    capacity.value = '';
     form.clearErrors();
 }
 function guardTypeChange(event: Event, typeId: string): void {
@@ -127,7 +130,7 @@ function guardTypeChange(event: Event, typeId: string): void {
         !window.confirm(
             'Ganti jenis limbah? ' +
                 form.items.length +
-                ' batch terpilih dan jumlahnya akan dihapus dari rencana.',
+                ' catatan terpilih dan jumlahnya akan dihapus dari rencana.',
         )
     )
         event.preventDefault();
@@ -150,9 +153,9 @@ function applyDateRange(): void {
         removed &&
         !window.confirm(
             removed +
-                ' batch di luar rentang akan dilepas beserta jumlahnya. ' +
+                ' catatan di luar rentang akan dilepas beserta jumlahnya. ' +
                 retained.length +
-                ' batch tetap dipilih. Terapkan filter?',
+                ' catatan tetap dipilih. Terapkan filter?',
         )
     ) {
         resetFilters();
@@ -184,7 +187,11 @@ const capacity = ref<number | string>('');
 const preferred = computed(
     () =>
         periodRecords.value
-            .filter((r) => r.available_quantity > 0)
+            .filter(
+                (r) =>
+                    r.available_quantity > 0 &&
+                    r.waste_type_id === selectedWasteTypeId.value,
+            )
             .sort((a, b) =>
                 (a.expiry_date || '9999').localeCompare(
                     b.expiry_date || '9999',
@@ -230,6 +237,9 @@ const vehicleUnit = computed(
         filteredRecords.value[0]?.unit ||
         preferred.value?.unit,
 );
+const mixedUnits = computed(() =>
+    selectedItems.value.some((i) => i.record?.unit !== vehicleUnit.value),
+);
 const overload = computed(
     () =>
         capacity.value !== '' &&
@@ -271,6 +281,7 @@ const canSubmit = computed(
         !invalidDateRange.value &&
         !filtersChanged.value &&
         !overload.value &&
+        !mixedUnits.value &&
         form.items.length > 0 &&
         form.items.length <= 50 &&
         new Set(form.items.map((item) => item.waste_record_id)).size ===
@@ -320,6 +331,21 @@ function review(enabled: boolean): void {
     if (dialog.value) dialog.value.scrollTop = 0;
 }
 function openPlan(day: string) {
+    if (!props.canCreatePlan) return;
+    if (
+        form.planned_date !== day &&
+        (form.items.length || form.notes) &&
+        !window.confirm(
+            'Mulai baru pada tanggal ini? Pilih Batal untuk melanjutkan draf sebelumnya.',
+        )
+    ) {
+        dialog.value?.showModal();
+        return;
+    }
+    if (form.planned_date !== day) {
+        clearSelection();
+        form.notes = '';
+    }
     review(false);
     form.planned_date = day;
     dialog.value?.showModal();
@@ -346,7 +372,7 @@ function submit(): void {
         submissionKey = crypto.randomUUID();
         submissionFingerprint = fingerprint;
     }
-    form.post(scopedUrl(store.url()), {
+    form.post(scopedUrl(store.url({ query: { calendar: 1 } })), {
         preserveScroll: true,
         headers: { 'Idempotency-Key': submissionKey },
         onError: () => {
@@ -362,6 +388,7 @@ function submit(): void {
                 clearSelection();
                 form.notes = '';
                 search.value = '';
+                calendarRef.value?.select(form.planned_date);
                 dialog.value?.close();
             }
         },
@@ -371,12 +398,21 @@ function submit(): void {
 
 <template>
     <WasteManagementLayout
-        title="Rencana Angkut"
-        :breadcrumbs="[{ title: 'Rencana Angkut', href: index.url() }]"
+        :title="canCreatePlan ? 'Rencana Angkut' : 'Jadwal angkut'"
+        :breadcrumbs="[
+            {
+                title: canCreatePlan ? 'Rencana Angkut' : 'Jadwal angkut',
+                href: index.url(),
+            },
+        ]"
     >
         <Head
             :title="
-                showingHistory ? 'Riwayat Rencana Angkut' : 'Rencana Angkut'
+                showingHistory
+                    ? 'Riwayat Rencana Angkut'
+                    : canCreatePlan
+                      ? 'Rencana Angkut'
+                      : 'Jadwal angkut'
             "
         />
         <div class="min-w-0 space-y-4 p-4">
@@ -385,7 +421,9 @@ function submit(): void {
                     :title="
                         showingHistory
                             ? 'Riwayat rencana angkut'
-                            : 'Rencana angkut'
+                            : canCreatePlan
+                              ? 'Rencana angkut'
+                              : 'Jadwal angkut'
                     "
                 />
                 <Button
@@ -434,24 +472,27 @@ function submit(): void {
                 {{ flash.error }}
             </p>
             <p
-                v-if="preselectedRecordId && !preselectedRecord"
+                v-if="
+                    canCreatePlan && preselectedRecordId && !preselectedRecord
+                "
                 role="status"
                 class="rounded-lg border bg-muted/40 p-4 text-sm"
             >
-                Batch yang dipilih tidak tersedia untuk rencana baru. Periksa
+                Catatan yang dipilih tidak tersedia untuk rencana baru. Periksa
                 alokasi dan hak akses pada catatan.
             </p>
             <PlanCalendar
+                ref="calendarRef"
                 :schedule-enabled="scheduleEnabled"
                 v-if="!showingHistory && plansEnabled"
                 :plans="plans"
                 :today="today"
-                :can-create="hasPermission('waste_hauling.submit')"
+                :can-create="canCreatePlan"
                 @add="openPlan"
             />
             <dialog
                 ref="dialog"
-                v-if="plansEnabled && hasPermission('waste_hauling.submit')"
+                v-if="plansEnabled && canCreatePlan"
                 aria-label="Buat rencana angkut"
                 class="m-auto max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-xl bg-background text-foreground backdrop:bg-slate-950/50"
                 @cancel="form.processing && $event.preventDefault()"
@@ -493,7 +534,7 @@ function submit(): void {
                             >
                                 <p class="font-semibold">
                                     {{ planDateLabel }} ·
-                                    {{ form.items.length }} batch
+                                    {{ form.items.length }} catatan
                                 </p>
                                 <p class="mt-1 text-xl font-semibold">
                                     {{ totalLabel }}
@@ -517,8 +558,12 @@ function submit(): void {
                                     >
                                         <strong class="wrap-anywhere">{{
                                             record?.record_number ||
-                                            'Batch tidak tersedia'
+                                            'Catatan tidak tersedia'
                                         }}</strong
+                                        ><span>{{
+                                            record?.source ||
+                                            'Sumber belum tercatat'
+                                        }}</span
                                         ><b
                                             >{{
                                                 quantity(Number(item.quantity))
@@ -567,7 +612,7 @@ function submit(): void {
                                                     ? 'Jadwal melewati batas simpan'
                                                     : 'Batas simpan'
                                             }}
-                                            {{ record.expiry_date }}
+                                            {{ displayDay(record.expiry_date) }}
                                         </p>
                                     </template>
                                 </li>
@@ -601,68 +646,6 @@ function submit(): void {
                             class="grid gap-5 md:grid-cols-2"
                             @submit.prevent="canSubmit && review(true)"
                         >
-                            <section
-                                v-if="preferred"
-                                aria-label="Saran pengangkutan"
-                                class="space-y-3 rounded-xl border border-teal-600/30 bg-teal-50 p-4 text-sm md:col-span-2 dark:bg-teal-950"
-                            >
-                                <strong
-                                    >Prioritas batas simpan ·
-                                    {{ preferred.record_number }}</strong
-                                >
-                                <p>
-                                    {{ preferred.waste_type?.name }} ·
-                                    {{ preferred.available_quantity }}
-                                    {{ preferred.unit }} ·
-                                    {{
-                                        preferred.expiry_date?.slice(0, 10) ||
-                                        'Tanpa batas'
-                                    }}
-                                </p>
-                                <button
-                                    type="button"
-                                    class="min-h-11 underline"
-                                    @click="form.planned_date = suggested"
-                                >
-                                    Pakai tanggal saran · {{ suggested }}
-                                </button>
-                                <p
-                                    v-if="collisions"
-                                    class="font-medium text-amber-800 dark:text-amber-300"
-                                >
-                                    Ada {{ collisions }} rencana pada tanggal
-                                    ini. Pastikan kendaraan tersedia.
-                                </p>
-                                <label class="block"
-                                    >Kapasitas kendaraan ({{ vehicleUnit }},
-                                    opsional)<input
-                                        v-model="capacity"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        placeholder="Tanpa batas kapasitas"
-                                        class="mt-1 block h-11 w-full rounded-md border bg-background px-3"
-                                /></label>
-                                <Button
-                                    type="button"
-                                    :disabled="filtersChanged"
-                                    @click="recommend"
-                                    >Pilih otomatis berdasarkan batas
-                                    simpan</Button
-                                >
-                                <p class="text-xs">
-                                    Maksimal 50 catatan sejenis dengan satuan
-                                    sama. Pilihan bisa diubah.
-                                </p>
-                                <p
-                                    v-if="overload"
-                                    role="alert"
-                                    class="text-destructive"
-                                >
-                                    Sesuaikan jumlah dan satuan dengan kapasitas
-                                    kendaraan.
-                                </p>
-                            </section>
                             <p
                                 v-if="flash?.error"
                                 class="text-destructive md:col-span-2"
@@ -671,8 +654,7 @@ function submit(): void {
                                 {{ flash.error }}
                             </p>
                             <div class="space-y-2 md:col-span-2">
-                                <Label for="planned-date"
-                                    >Tanggal rencana angkut</Label
+                                <Label for="planned-date">Tanggal angkut</Label
                                 ><Input
                                     id="planned-date"
                                     v-model="form.planned_date"
@@ -694,7 +676,7 @@ function submit(): void {
                                 <summary
                                     class="min-h-11 cursor-pointer py-2 text-sm font-medium"
                                 >
-                                    Filter tanggal masuk
+                                    Filter tanggal limbah masuk
                                 </summary>
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     <div class="space-y-2">
@@ -763,6 +745,9 @@ function submit(): void {
                                     </div>
                                 </div>
                             </details>
+                            <h3 class="font-semibold md:col-span-2">
+                                1. Pilih catatan
+                            </h3>
                             <div class="min-w-0 space-y-2">
                                 <p
                                     v-if="search && !visibleTypes.length"
@@ -770,7 +755,7 @@ function submit(): void {
                                     role="status"
                                 >
                                     Tidak ada hasil. Ubah nama, kode, atau nomor
-                                    batch.
+                                    catatan.
                                 </p>
                                 <Label for="plan-waste-type"
                                     >Jenis limbah</Label
@@ -781,7 +766,7 @@ function submit(): void {
                                     :disabled="
                                         form.processing || !wasteTypes.length
                                     "
-                                    placeholder="Cari nama, kode, atau nomor batch"
+                                    placeholder="Cari nama, kode, atau nomor catatan"
                                     class="h-11"
                                 />
                                 <div
@@ -823,8 +808,8 @@ function submit(): void {
                                 >
                                     {{
                                         selectableRecords.length
-                                            ? 'Tidak ada batch tersedia pada rentang tanggal ini. Kosongkan atau ubah rentang tanggal.'
-                                            : 'Belum ada batch yang dapat Anda ajukan: catatan harus disetujui dan masih memiliki saldo untuk alokasi baru.'
+                                            ? 'Tidak ada catatan tersedia pada rentang tanggal ini. Kosongkan atau ubah rentang tanggal.'
+                                            : 'Belum ada catatan yang dapat Anda ajukan: catatan harus disetujui dan masih memiliki saldo untuk alokasi baru.'
                                     }}
                                 </p>
                             </div>
@@ -833,11 +818,11 @@ function submit(): void {
                                 :disabled="form.processing"
                             >
                                 <legend class="text-sm font-medium">
-                                    Batch catatan limbah
+                                    Catatan limbah
                                 </legend>
                                 <p class="text-sm text-muted-foreground">
-                                    Maks. 50 batch sejenis. Persetujuan dan
-                                    realisasi per batch.
+                                    Maks. 50 catatan sejenis. Persetujuan dan
+                                    realisasi per catatan.
                                 </p>
                                 <p
                                     v-if="!selectedWasteTypeId"
@@ -889,11 +874,20 @@ function submit(): void {
                                             @change="toggleRecord(record.id)"
                                         />
                                         <span class="text-sm"
-                                            >{{ record.record_number }} &bull;
-                                            masuk {{ record.date || '-' }}
+                                            >{{ record.record_number }} ·
+                                            {{
+                                                record.source ||
+                                                'Sumber belum tercatat'
+                                            }}
+                                            · masuk
+                                            {{ displayDay(record.date) }}
                                             <span v-if="record.expiry_date"
                                                 >· Batas
-                                                {{ record.expiry_date }}</span
+                                                {{
+                                                    displayDay(
+                                                        record.expiry_date,
+                                                    )
+                                                }}</span
                                             >
                                             &bull; tersedia
                                             {{
@@ -905,12 +899,80 @@ function submit(): void {
                                         >
                                     </label>
                                 </div>
+                                <h3 class="font-semibold md:col-span-2">
+                                    2. Tentukan jumlah
+                                </h3>
+                                <details
+                                    v-if="selectedWasteTypeId && preferred"
+                                    class="rounded-lg border p-3 text-sm md:col-span-2"
+                                >
+                                    <summary
+                                        class="min-h-11 cursor-pointer font-semibold"
+                                    >
+                                        Pilihan lanjutan · Kapasitas dan
+                                        pemilihan otomatis
+                                    </summary>
+                                    <strong
+                                        >Prioritas batas simpan ·
+                                        {{ preferred.record_number }}</strong
+                                    >
+                                    <p>
+                                        {{ preferred.waste_type?.name }} ·
+                                        {{ preferred.available_quantity }}
+                                        {{ preferred.unit }} ·
+                                        {{
+                                            displayDay(preferred.expiry_date) ||
+                                            'Tanpa batas'
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="
+                                            suggested &&
+                                            suggested !== form.planned_date
+                                        "
+                                    >
+                                        Saran berdasarkan batas simpan dan
+                                        ketersediaan jadwal.
+                                        <button
+                                            type="button"
+                                            class="min-h-11 underline"
+                                            @click="
+                                                form.planned_date = suggested
+                                            "
+                                        >
+                                            Pakai tanggal saran ·
+                                            {{ displayDay(suggested) }}
+                                        </button>
+                                    </p>
+                                    <label class="block"
+                                        >Kapasitas kendaraan ({{ vehicleUnit }},
+                                        opsional)<input
+                                            v-model="capacity"
+                                            type="number"
+                                            min="0.01"
+                                            step="0.01"
+                                            placeholder="Tanpa batas kapasitas"
+                                            class="mt-1 block h-11 w-full rounded-md border bg-background px-3"
+                                    /></label>
+                                    <Button
+                                        type="button"
+                                        :disabled="filtersChanged"
+                                        @click="recommend"
+                                        >Pilih otomatis berdasarkan batas
+                                        simpan</Button
+                                    >
+                                    <p class="text-xs">
+                                        Maksimal 50 catatan sejenis dengan
+                                        satuan sama. Pilihan bisa diubah.
+                                    </p>
+                                </details>
+
                                 <InputError :message="form.errors.items" />
                                 <p
                                     class="text-sm text-muted-foreground"
                                     role="status"
                                 >
-                                    {{ form.items.length }} batch dipilih.
+                                    {{ form.items.length }} catatan dipilih.
                                     {{ totalLabel }}
                                 </p>
                             </fieldset>
@@ -926,7 +988,7 @@ function submit(): void {
                                     >Jumlah rencana
                                     {{
                                         record?.record_number ||
-                                        'batch tidak tersedia'
+                                        'catatan tidak tersedia'
                                     }}
                                     {{
                                         record ? `(${record.unit})` : ''
@@ -1018,19 +1080,62 @@ function submit(): void {
                                     rows="3"
                                 /><InputError :message="form.errors.notes" />
                             </div>
+                            <p
+                                v-if="collisions"
+                                class="font-medium text-amber-800 dark:text-amber-300"
+                            >
+                                Ada {{ collisions }} rencana pada tanggal ini.
+                                Pastikan kendaraan tersedia.
+                            </p>
+                            <p
+                                v-if="overload"
+                                role="alert"
+                                class="text-destructive"
+                            >
+                                Sesuaikan jumlah dan satuan dengan kapasitas
+                                kendaraan.
+                            </p>
+
                             <div
                                 class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-card py-3 md:col-span-2"
                             >
                                 <strong class="text-sm"
-                                    >{{ form.items.length }} batch ·
+                                    >{{ form.items.length }} catatan ·
                                     {{ totalLabel || 'Belum dipilih' }}</strong
                                 >
                                 <Button
                                     class="min-h-11"
                                     type="submit"
                                     :disabled="!canSubmit"
-                                    >Tinjau rencana</Button
+                                    >3. Tinjau rencana</Button
                                 >
+                                <p
+                                    v-if="mixedUnits"
+                                    role="alert"
+                                    class="w-full text-sm text-destructive"
+                                >
+                                    Pilih catatan dengan satuan yang sama. Buat
+                                    rencana terpisah untuk satuan lain.
+                                </p>
+                                <p
+                                    v-else-if="
+                                        !canSubmit &&
+                                        !filtersChanged &&
+                                        selectableRecords.length &&
+                                        !form.processing
+                                    "
+                                    class="w-full text-sm"
+                                >
+                                    {{
+                                        !form.planned_date
+                                            ? 'Pilih tanggal angkut.'
+                                            : !form.items.length
+                                              ? 'Pilih jenis dan catatan limbah.'
+                                              : overload
+                                                ? 'Periksa kapasitas kendaraan.'
+                                                : 'Periksa jumlah setiap catatan.'
+                                    }}
+                                </p>
                                 <p
                                     v-if="filtersChanged"
                                     class="w-full text-sm text-muted-foreground"
@@ -1120,7 +1225,7 @@ function submit(): void {
                                     >
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    {{ plan.planned_date }}
+                                    {{ displayDay(plan.planned_date) }}
                                     <span
                                         v-if="plan.claim"
                                         class="block text-xs"

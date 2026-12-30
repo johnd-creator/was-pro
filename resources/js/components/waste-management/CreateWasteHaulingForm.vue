@@ -20,7 +20,9 @@ import VendorLicenseNotice from '@/components/VendorLicenseNotice.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import HaulingMetadataFields from '@/components/waste-management/HaulingMetadataFields.vue';
+import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { displayDay } from '@/lib/date';
 import { formatLocalDate } from '@/lib/date';
 import type { GeoInput } from '@/lib/geo';
 import { actualQuantityLimit, initialActualDate } from '@/lib/hauling-plan';
@@ -153,17 +155,18 @@ const { scopedUrl } = useOrganizationContext();
                         ><input
                             type="radio"
                             v-model="form.waste_hauling_plan_id"
-                            :value="plan.id"
-                        />{{ plan.planned_date }} · {{ plan.group_number }} ·
-                        Sisa {{ formatNumber(plan.remaining_plan_quantity) }}
-                        {{ plan.unit }}</label
-                    >
+                            :value="plan.id" /><PlanIdentity :plan="plan"
+                    /></label>
                 </fieldset>
                 <InputError :message="form.errors.waste_hauling_plan_id" />
             </div>
+            <p v-if="form.waste_hauling_plan_id && !selectedPlan" role="alert">
+                Rencana tidak tersedia atau saldonya sudah habis. Pilih rencana
+                lain. Isian lainnya tetap tersimpan di formulir.
+            </p>
             <p v-if="selectedPlan">
-                Tanggal rencana: {{ selectedPlan.planned_date }}. Isi tanggal
-                aktual dan jumlah yang benar-benar keluar di bawah.
+                Tanggal rencana: {{ displayDay(selectedPlan.planned_date) }}.
+                Isi tanggal aktual dan jumlah yang benar-benar keluar di bawah.
             </p>
         </div>
         <p class="text-sm leading-6 text-muted-foreground">

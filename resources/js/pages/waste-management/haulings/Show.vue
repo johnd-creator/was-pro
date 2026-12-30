@@ -124,6 +124,19 @@ function formatDate(value: string | null): string {
 }
 
 function approve(): void {
+    if (
+        !window.confirm(
+            'Setujui ' +
+                'realisasi ' +
+                props.hauling.hauling_number +
+                ' · ' +
+                props.hauling.quantity +
+                ' ' +
+                props.hauling.unit +
+                '?',
+        )
+    )
+        return;
     resetMessages();
     approveForm.post(
         scopedUrl(WasteHaulingsController.approve(props.hauling.id).url),
@@ -148,6 +161,19 @@ function approve(): void {
 }
 
 function reject(): void {
+    if (
+        !window.confirm(
+            'Tolak ' +
+                'realisasi ' +
+                props.hauling.hauling_number +
+                ' · ' +
+                props.hauling.quantity +
+                ' ' +
+                props.hauling.unit +
+                '?',
+        )
+    )
+        return;
     resetMessages();
     rejectForm.post(
         scopedUrl(WasteHaulingsController.reject(props.hauling.id).url),
@@ -504,7 +530,7 @@ const { scopedUrl } = useOrganizationContext();
                             :disabled="rejectForm.processing"
                             variant="destructive"
                             @click="reject"
-                            >Tolak</Button
+                            >Tolak dan minta perbaikan</Button
                         >
                     </CardContent>
                 </Card>

@@ -43,8 +43,8 @@ function logic(source, name, bindings) {
     )(...Object.values(bindings));
 }
 test('dashboard tasks follow the workspace and critical B3 records retain an action', () => {
-    assert.match(main, /<TaskListPanel\s+section="b3"/);
-    assert.match(main, /<TaskListPanel\s+section="faba"/);
+    assert.match(main, /<TaskListPanel\s+v-if="!decisions"\s+section="b3"/);
+    assert.match(main, /<TaskListPanel\s+v-if="!decisions"\s+section="faba"/);
     assert.match(main, /criticalActionHref\s*\?\?\s*notificationHref/);
     assert.match(main, /Tinjau catatan kritis/);
     const panel = read('components/dashboard/TaskListPanel');
@@ -169,4 +169,21 @@ test('workday reports, handover and readiness compile, and material links retain
  assert.match(list,/props\.initialMaterial/);
  assert.match(faba,/material_type: e\.name/);
  assert.match(main,/plan\.claim\?\.mine/);
+});
+
+test('role workstations prioritize actions, preserve review filters and share plan identity', () => {
+    assert.ok(main.indexOf('Input produksi FABA') < main.lastIndexOf('data-work-queue'));
+    assert.ok(main.indexOf('id="decisions"') < main.indexOf('Belum diambil'));
+    assert.match(main, /review_page/);
+    assert.match(main, /decisions\.counts\.all/);
+    assert.match(main, /Tinjau berikutnya/);
+    assert.match(main, /workQueue\.items\.slice\(0, 1\)/);
+    for (const view of [main,read('components/waste-management/PlanCalendar'),read('components/waste-management/CreateWasteHaulingForm'),read('components/waste-management/ActionCenter')]) {
+        assert.match(view, /<PlanIdentity/);
+    }
+    const plans = read('pages/waste-management/hauling-plans/Index');
+    assert.match(plans, /:can-create="canCreatePlan"/);
+    assert.match(plans, /!mixedUnits\.value/);
+    assert.match(plans, /<details\s+v-if="selectedWasteTypeId && preferred"/);
+    assert.match(read('pages/waste-management/records/Show'),/Belum\s+diajukan/);
 });

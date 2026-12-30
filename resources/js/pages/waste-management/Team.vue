@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import {
-    CircleAlert,
-    CircleCheck,
-    KeyRound,
-    Search,
-    Users,
-} from 'lucide-vue-next';
+import { CircleAlert, CircleCheck, KeyRound, Search } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -112,6 +106,19 @@ function go(pageNumber: number) {
         { preserveScroll: true, preserveState: true, replace: true },
     );
 }
+watch(
+    () =>
+        [props.organizationName, page.props.auth?.user?.organization_id].join(
+            '|',
+        ),
+    () => {
+        search.value = '';
+        roleFilter.value = 'all';
+        statusFilter.value = 'all';
+        confirmTarget.value = null;
+        confirmOpen.value = false;
+    },
+);
 watch([search, roleFilter, statusFilter], (_, __, cleanup) => {
     const timer = setTimeout(() => go(1), 300);
     cleanup(() => clearTimeout(timer));
@@ -182,57 +189,6 @@ function submitReset(): void {
                 <AlertDescription>{{ flash.error }}</AlertDescription>
             </Alert>
 
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div
-                    class="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <p
-                        class="text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        Total anggota
-                    </p>
-                    <p
-                        class="mt-1.5 flex items-center gap-2.5 text-2xl font-semibold text-slate-950 tabular-nums dark:text-white"
-                    >
-                        <Users
-                            class="size-5 text-slate-400"
-                            aria-hidden="true"
-                        />
-                        {{ directory?.total ?? members.length }}
-                    </p>
-                </div>
-                <div
-                    class="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <p
-                        class="text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        Aktif
-                    </p>
-                    <p
-                        class="mt-1.5 flex items-center gap-2.5 text-2xl font-semibold text-emerald-700 tabular-nums dark:text-emerald-400"
-                    >
-                        <CircleCheck class="size-5" aria-hidden="true" />
-                        {{ activeCount }}
-                    </p>
-                </div>
-                <div
-                    class="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <p
-                        class="text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        Dapat dikirim reset
-                    </p>
-                    <p
-                        class="mt-1.5 flex items-center gap-2.5 text-2xl font-semibold text-blue-700 tabular-nums dark:text-blue-400"
-                    >
-                        <KeyRound class="size-5" aria-hidden="true" />
-                        {{ resettableCount }}
-                    </p>
-                </div>
-            </div>
-
             <div
                 class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
@@ -280,6 +236,12 @@ function submitReset(): void {
                     </SelectContent>
                 </Select>
             </div>
+            <p class="text-sm text-muted-foreground" role="status">
+                {{ directory?.total ?? members.length }} anggota ·
+                {{ activeCount }} aktif · Bisa dibantu reset kata sandi ({{
+                    resettableCount
+                }})
+            </p>
 
             <div
                 class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"

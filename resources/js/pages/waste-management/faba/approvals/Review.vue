@@ -91,6 +91,17 @@ const rejectForm = useForm({ rejection_note: '' });
 const reopenForm = useForm({ reopen_note: '' });
 
 function approve(): void {
+    if (
+        !window.confirm(
+            'Setujui ' +
+                'periode FABA ' +
+                props.approval.month +
+                '/' +
+                props.approval.year +
+                '?',
+        )
+    )
+        return;
     approveForm.post(
         scopedUrl(
             wasteManagementRoutes.faba.approvals.approve([
@@ -106,6 +117,17 @@ function reject(): void {
         rejectForm.setError('rejection_note', 'Alasan penolakan wajib diisi.');
         return;
     }
+    if (
+        !window.confirm(
+            'Tolak ' +
+                'periode FABA ' +
+                props.approval.month +
+                '/' +
+                props.approval.year +
+                '?',
+        )
+    )
+        return;
     rejectForm.post(
         scopedUrl(
             wasteManagementRoutes.faba.approvals.reject([

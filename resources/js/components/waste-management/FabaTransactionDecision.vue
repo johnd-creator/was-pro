@@ -13,6 +13,11 @@ import routes from '@/routes/waste-management';
 interface Props {
     entry: {
         id: string;
+        document_number?: string | null;
+        quantity?: number | string;
+        unit?: string;
+        material_type?: string;
+        transaction_date?: string;
         can_approve?: boolean;
         can_reject?: boolean;
         can_edit?: boolean;
@@ -28,6 +33,19 @@ const processing = computed(() => approval.processing || rejection.processing);
 
 function approve(): void {
     if (processing.value || !props.entry.can_approve) return;
+    if (
+        !window.confirm(
+            'Setujui ' +
+                'transaksi ' +
+                (props.entry.document_number || props.entry.id.slice(-12)) +
+                ' · ' +
+                props.entry.quantity +
+                ' ' +
+                props.entry.unit +
+                '?',
+        )
+    )
+        return;
     approval.post(scopedUrl(routes.faba.movements.approve(props.entry.id)));
 }
 
@@ -37,6 +55,19 @@ function reject(): void {
         rejection.setError('rejection_note', 'Alasan penolakan wajib diisi.');
         return;
     }
+    if (
+        !window.confirm(
+            'Tolak ' +
+                'transaksi ' +
+                (props.entry.document_number || props.entry.id.slice(-12)) +
+                ' · ' +
+                props.entry.quantity +
+                ' ' +
+                props.entry.unit +
+                '?',
+        )
+    )
+        return;
     rejection.post(scopedUrl(routes.faba.movements.reject(props.entry.id)));
 }
 </script>
@@ -100,7 +131,11 @@ function reject(): void {
                     type="submit"
                     :disabled="processing"
                 >
-                    {{ rejection.processing ? 'Menolak…' : 'Tolak transaksi' }}
+                    {{
+                        rejection.processing
+                            ? 'Menolak…'
+                            : 'Tolak dan minta perbaikan'
+                    }}
                 </Button>
             </form>
         </CardContent>

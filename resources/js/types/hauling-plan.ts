@@ -12,6 +12,7 @@ export interface Claim {
     at: string;
 }
 export interface HaulingPlanRecord {
+    source?: string | null;
     expiry_date?: string | null;
     waste_type_id: string;
     waste_type: { name: string | null; code: string | null } | null;
@@ -24,6 +25,8 @@ export interface HaulingPlanRecord {
     available_quantity: number;
 }
 export interface HaulingPlan {
+    waste_type?: string | null;
+    source?: string | null;
     claim?: Claim | null;
     claim_required?: boolean;
     group_number?: string | null;
@@ -53,6 +56,9 @@ export interface HaulingPlan {
         can_approve: boolean;
         can_reject: boolean;
         can_close: boolean;
+        can_request_schedule?: boolean;
+        can_approve_schedule?: boolean;
+        can_reject_schedule?: boolean;
         can_realize: boolean;
     };
     actuals: {

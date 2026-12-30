@@ -19,14 +19,15 @@ class DashboardAnalysis
             return [];
         }
         $day = $service->actualDateLimit();
+        $viewAll = $user->hasPermission('waste_hauling.view_all');
 
         $rows = WasteHaulingPlan::query()->where('status', 'approved')->whereDate('planned_date', '<=', $day)
-            ->when(! $user->hasPermission('waste_hauling.view_all'), fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
+            ->when(! $viewAll, fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhereIn('id', $service->operatorPlans()->select('id'))))
             ->with(['wasteRecord.wasteType:id,name'])
             ->withSum(['haulings as pending' => fn ($q) => $q->where('status', 'pending_approval')], 'quantity')
             ->withSum(['haulings as used' => fn ($q) => $q->whereIn('status', ['approved', 'pending_approval'])], 'quantity')
             ->orderBy('planned_date')->get()->filter(fn ($plan) => $plan->schedule_decision !== 'pending' && (float) $plan->used < (float) $plan->quantity)
-            ->map(fn ($plan) => ['record_number' => $plan->wasteRecord?->record_number, 'waste_type' => $plan->wasteRecord?->wasteType?->name, 'source' => $plan->wasteRecord?->source, 'pending' => (float) $plan->pending, 'approved' => round((float) $plan->used - (float) $plan->pending, 2), 'id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
+            ->map(fn ($plan) => ['record_number' => $plan->wasteRecord?->record_number, 'quantity' => (float) $plan->quantity, 'group_number' => $plan->group_number, 'waste_type' => $plan->wasteRecord?->wasteType?->name, 'source' => $viewAll || $plan->wasteRecord?->created_by === $user->id ? $plan->wasteRecord?->source : null, 'pending' => (float) $plan->pending, 'approved' => round((float) $plan->used - (float) $plan->pending, 2), 'id' => $plan->id, 'waste_record_id' => $plan->waste_record_id, 'date' => $plan->planned_date->toDateString(), 'late' => $plan->planned_date->toDateString() < $day, 'balance' => round((float) $plan->quantity - (float) $plan->used, 2), 'unit' => $plan->unit])->values()->all();
         $states = app(PlanHandover::class)->states($user, array_column($rows, 'id'));
 
         return array_map(fn ($row) => [...$row, 'claim' => $states[$row['id']] ?? null], $rows);

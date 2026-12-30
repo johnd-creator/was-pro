@@ -115,7 +115,7 @@ class TenantReadinessService
             $reference('waste_sources', 'sumber limbah'),
         ]));
         $technical = 'Tabel belum lengkap. Hubungi Admin.';
-        $production = isset($columns['faba_movements'],$columns['faba_monthly_approvals']) ? (! empty($flags['locked']) ? 'Periode bulan ini terkunci.' : null) : $technical;
+        $production = isset($columns['faba_movements'],$columns['faba_monthly_approvals']) ? (! empty($flags['locked']) ? 'Periode '.\Carbon\CarbonImmutable::parse($day)->locale('id')->translatedFormat('F Y').' terkunci.' : null) : $technical;
         $vendor = $reference('vendors', 'vendor');
         $processes = [
             'B3 · Pencatatan' => isset($columns['waste_records']) ? ($issues ? implode(' ', $issues).' Sumber bersifat opsional.' : null) : $technical,

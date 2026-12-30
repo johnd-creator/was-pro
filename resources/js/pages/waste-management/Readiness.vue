@@ -15,40 +15,53 @@ interface Props {
 }
 defineProps<Props>();
 const { hasPermission } = usePermissions();
-const links = [
-    [
-        'Kategori',
-        'waste_categories.view',
-        routes.masterData.categories.index.url(),
-        'B3',
-    ],
-    [
-        'Jenis limbah',
-        'waste_types.view',
-        routes.masterData.types.index.url(),
-        'B3',
-    ],
-    ['Sumber', 'waste_sources.view', sources.url(), 'B3'],
-    [
-        'Vendor dan perjanjian',
-        'vendors.view',
-        routes.masterData.vendors.index.url(),
-        'Mitra',
-    ],
-    [
-        'Tujuan internal',
-        'faba_master.view',
-        faba.url('destinations'),
-        'internal',
-    ],
-    ['Peruntukan', 'faba_master.view', faba.url('purposes'), 'opsional'],
-    [
-        'Vendor',
-        'vendors.view',
-        routes.masterData.vendors.index.url(),
-        'eksternal',
-    ],
-];
+function remedy(issue: string) {
+    const options = [
+        [
+            /terkunci/i,
+            'Tinjau periode',
+            'faba_approvals.view',
+            routes.faba.approvals.index.url(),
+        ],
+        [
+            /kategori limbah/i,
+            'Kategori',
+            'waste_categories.view',
+            routes.masterData.categories.index.url(),
+        ],
+        [
+            /jenis/i,
+            'Jenis limbah',
+            'waste_types.view',
+            routes.masterData.types.index.url(),
+        ],
+        [/sumber limbah/i, 'Sumber', 'waste_sources.view', sources.url()],
+        [
+            /vendor|perjanjian/i,
+            'Vendor dan perjanjian',
+            'vendors.view',
+            routes.masterData.vendors.index.url(),
+        ],
+        [
+            /tujuan internal/i,
+            'Tujuan internal',
+            'faba_master.view',
+            faba.url('destinations'),
+        ],
+        [/peruntukan/i, 'Peruntukan', 'faba_master.view', faba.url('purposes')],
+    ] as const;
+    return options.find(
+        ([match, , permission]) =>
+            match.test(issue) && hasPermission(permission),
+    );
+}
+function problems(label: string, issue: string) {
+    return label.startsWith('B3') && !issue.includes('Admin')
+        ? issue
+              .split(/(?<=\.) /)
+              .filter((text) => !text.includes('bersifat opsional'))
+        : [issue];
+}
 </script>
 <template>
     <WasteManagementLayout
@@ -82,26 +95,30 @@ const links = [
                 >
                     <h2 class="font-semibold">{{ label }}</h2>
                     <p
-                        class="mt-2 text-sm"
-                        :class="
-                            issue
-                                ? 'text-amber-800 dark:text-amber-300'
-                                : 'text-emerald-700 dark:text-emerald-300'
-                        "
+                        v-if="!issue"
+                        class="text-emerald-700 dark:text-emerald-300"
                     >
-                        {{ issue ?? 'Siap' }}
+                        Siap
                     </p>
-                    <div class="flex flex-wrap gap-x-4">
+                    <div
+                        v-else
+                        v-for="problem in problems(String(label), issue)"
+                        :key="problem"
+                        class="mt-2 text-sm"
+                    >
+                        <b class="text-amber-800 dark:text-amber-300">{{
+                            problem.includes('Admin')
+                                ? 'Hubungi admin'
+                                : /sumber limbah|peruntukan/i.test(problem)
+                                  ? 'Opsional'
+                                  : 'Menghambat transaksi'
+                        }}</b>
+                        <p>{{ problem }}</p>
                         <Link
-                            v-for="link in links.filter(
-                                (l) =>
-                                    String(label).includes(l[3]) &&
-                                    hasPermission(l[1]),
-                            )"
-                            :key="link[0]"
-                            class="inline-flex min-h-11 items-center text-sm underline"
-                            :href="link[2]"
-                            >{{ link[0] }}</Link
+                            v-if="remedy(problem)"
+                            :href="remedy(problem)![3]"
+                            class="inline-flex min-h-11 items-center underline"
+                            >{{ remedy(problem)![1] }}</Link
                         >
                     </div>
                 </section>

@@ -17,6 +17,8 @@ class DashboardFilterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'review' => ['sometimes', 'string', 'in:all,b3,hauling,faba'],
+            'review_page' => ['sometimes', 'integer', 'min:1'],
             'queue' => ['sometimes', 'string', 'in:revision,waiting,help'],
             'queue_page' => ['sometimes', 'integer', 'min:1'],
             'month' => ['nullable', 'date_format:Y-m'],

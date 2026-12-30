@@ -512,11 +512,11 @@ class WasteRecordsController extends Controller
 
         if (! $success) {
             return Redirect::back()
-                ->with('error', 'Failed to submit record for approval.');
+                ->with('error', 'Catatan belum diajukan. Periksa status terkini.');
         }
 
         return Redirect::route('waste-management.records.show', $wasteRecord)
-            ->with('success', 'Waste record submitted for approval.');
+            ->with('success', 'Catatan diajukan untuk diperiksa.');
     }
 
     /**
@@ -539,11 +539,11 @@ class WasteRecordsController extends Controller
 
         if (! $success) {
             return Redirect::back()
-                ->with('error', 'Failed to approve this record. It may not be in pending review status.');
+                ->with('error', 'Catatan tidak lagi menunggu pemeriksaan. Periksa status terkini.');
         }
 
         return Redirect::route('waste-management.records.pending-approval')
-            ->with('success', 'Waste record approved successfully.');
+            ->with('success', 'Catatan disetujui.');
     }
 
     /**
@@ -566,11 +566,11 @@ class WasteRecordsController extends Controller
 
         if (! $success) {
             return Redirect::back()
-                ->with('error', 'Failed to reject this record. It may not be in pending review status.');
+                ->with('error', 'Catatan tidak lagi menunggu pemeriksaan. Periksa status terkini.');
         }
 
         return Redirect::route('waste-management.records.pending-approval')
-            ->with('success', 'Waste record rejected successfully.');
+            ->with('success', 'Catatan dikembalikan untuk diperbaiki.');
     }
 
     /**
@@ -599,7 +599,7 @@ class WasteRecordsController extends Controller
         }
 
         return Redirect::route('waste-management.records.edit', $wasteRecord)
-            ->with('success', 'Record returned to draft. You can now edit and resubmit.');
+            ->with('success', 'Catatan kembali menjadi draf. Silakan perbaiki dan ajukan ulang.');
     }
 
     /**
@@ -751,7 +751,7 @@ class WasteRecordsController extends Controller
         if (app(\App\Services\HaulingPlans::class)->enabled()) {
             foreach (['waste_hauling.view_all', 'waste_hauling.view_own', 'waste_hauling.approve', 'waste_hauling.reject'] as $permission) {
                 if ($user->hasPermission($permission)) {
-                    return [...$actions, 'plan' => true, 'can_plan' => $user->hasPermission('hauling_plans.manage'), 'all' => $user->hasPermission('waste_hauling.view_all')];
+                    return [...$actions, 'plan' => true, 'can_plan' => app(\App\Services\HaulingPlans::class)->canManage($user), 'all' => $user->hasPermission('waste_hauling.view_all')];
                 }
             }
 

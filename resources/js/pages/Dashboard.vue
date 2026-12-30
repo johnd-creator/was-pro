@@ -16,6 +16,7 @@ import Link from '@/components/OrganizationLink.vue';
 // UI components
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import ActionCenter from '@/components/waste-management/ActionCenter.vue';
+import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -97,6 +98,25 @@ const groups: Record<WorkGroup, string> = {
     help: 'Perlu bantuan',
 };
 interface Props {
+    canCreatePlan?: boolean;
+    reviewed?: boolean;
+    decisions?: {
+        counts: Record<ReviewGroup, number>;
+        group: ReviewGroup;
+        page: number;
+        pages: number;
+        preview: boolean;
+        items: {
+            id: string;
+            kind: string;
+            title: string;
+            author: string | null;
+            quantity: number | null;
+            unit: string | null;
+            age: string | null;
+            href: string;
+        }[];
+    } | null;
     handover?: ShiftPanel | null;
     focusQueue?: boolean;
     workQueue?: {
@@ -200,15 +220,32 @@ const homeTitle = computed(() =>
               : 'Pekerjaan tim'
           : 'Dashboard',
 );
-const nextActions = computed(() =>
-    [...props.wasteTasks, ...props.haulingAttentionTasks, ...props.fabaTasks]
-        .filter(
-            (task) =>
-                task.href &&
-                (!hasRole('supervisor') || task.task_group === 'approval'),
-        )
-        .slice(0, 4),
-);
+type ReviewGroup = 'all' | 'b3' | 'hauling' | 'faba';
+const reviewGroups = {
+    all: 'Semua',
+    b3: 'B3',
+    hauling: 'Angkut',
+    faba: 'FABA',
+};
+const kinds: Record<string, string> = {
+    records: 'Catatan B3',
+    haulings: 'Realisasi angkut',
+    'hauling-plans': 'Rencana angkut',
+    schedule: 'Perubahan jadwal',
+    'faba.production': 'Produksi FABA',
+    'faba.utilization': 'Pemanfaatan FABA',
+    'faba.adjustments': 'Penyesuaian FABA',
+    period: 'Periode FABA',
+};
+function reviewUrl(review: ReviewGroup, review_page = 1) {
+    return (
+        dashboardRoute.url({
+            query: { review, review_page, month: props.filters.month },
+        }) + '#decisions'
+    );
+}
+const showPlans = ref(false);
+
 const { scopedUrl } = useOrganizationContext();
 const canViewRecords = computed(
     () =>
@@ -268,7 +305,15 @@ function changePeriod(): void {
     refreshError.value = false;
     router.get(
         scopedUrl(dashboardRoute.url()),
-        { month: selectedMonth.value },
+        {
+            month: selectedMonth.value,
+            ...(props.decisions && !props.decisions.preview
+                ? {
+                      review: props.decisions.group,
+                      review_page: props.decisions.page,
+                  }
+                : {}),
+        },
         {
             preserveScroll: true,
             preserveState: true,
@@ -306,7 +351,11 @@ onMounted(() => {
         (queue?.querySelector<HTMLElement>('li a') ?? queue)?.focus();
     }
 });
-const canCreateHauling = computed(() => hasPermission('waste_hauling.create'));
+const canCreateHauling = computed(
+    () =>
+        hasPermission('waste_hauling.create') &&
+        hasPermission('waste_hauling.submit'),
+);
 const canCreateFabaProduction = computed(() =>
     hasPermission('faba_production.create'),
 );
@@ -314,13 +363,7 @@ const canCreateFabaUtilization = computed(() =>
     hasPermission('faba_utilization.create'),
 );
 const operatorPlans = computed(() => props.dailyPlans ?? []);
-function scheduleDate(date: string) {
-    return new Date(date + 'T00:00:00').toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
-}
+
 function queueUrl(queue: WorkGroup, queue_page = 1) {
     return dashboardRoute.url({ query: { queue, queue_page } });
 }
@@ -385,7 +428,30 @@ function refreshDashboard(): void {
                 >
                     + Catat limbah B3
                 </Link>
+                <Link
+                    v-if="canCreateFabaProduction"
+                    :href="wasteManagementRoutes.faba.production.create.url()"
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                    Input produksi FABA
+                </Link>
+                <Link
+                    v-if="canCreateFabaUtilization"
+                    :href="wasteManagementRoutes.faba.utilization.create.url()"
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                    Pemanfaatan FABA
+                </Link>
             </header>
+            <a
+                v-if="operatorPlans.length"
+                href="#jadwal"
+                class="flex min-h-11 items-center justify-between rounded-xl border px-3 text-sm font-semibold"
+                >Jadwal angkut ({{ operatorPlans.length }})<span
+                    >{{ operatorPlans.filter((p) => p.late).length }} terlambat
+                    ↓</span
+                ></a
+            >
 
             <section
                 data-work-queue
@@ -400,7 +466,10 @@ function refreshDashboard(): void {
                     </button>
                 </p>
                 <template v-else>
-                    <nav class="flex flex-wrap gap-2" aria-label="Status tugas">
+                    <nav
+                        class="grid grid-cols-3 gap-2"
+                        aria-label="Status tugas"
+                    >
                         <Link
                             v-for="(label, key) in groups"
                             :key="key"
@@ -408,13 +477,16 @@ function refreshDashboard(): void {
                             :aria-current="
                                 key === workQueue.group ? 'page' : undefined
                             "
-                            class="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium"
+                            class="flex min-h-11 flex-col items-center justify-center rounded-lg p-1.5 text-center text-xs font-medium wrap-anywhere"
                             :class="
                                 key === workQueue.group
                                     ? 'bg-primary text-primary-foreground'
                                     : 'bg-muted'
                             "
-                            >{{ label }} ({{ workQueue.counts[key] }})</Link
+                            ><b class="text-base">{{
+                                workQueue.counts[key]
+                            }}</b>
+                            {{ label }}</Link
                         >
                     </nav>
                     <p v-if="workQueue.group === 'help'" class="mt-3 text-sm">
@@ -423,7 +495,9 @@ function refreshDashboard(): void {
                     </p>
                     <ul class="divide-y">
                         <li
-                            v-for="task in workQueue.items"
+                            v-for="task in workQueue.preview
+                                ? workQueue.items.slice(0, 1)
+                                : workQueue.items"
                             :key="task.kind + task.id"
                             class="flex flex-wrap items-center justify-between gap-3 py-3"
                         >
@@ -481,9 +555,12 @@ function refreshDashboard(): void {
                         }}
                     </p>
                     <Link
-                        v-if="workQueue.preview && workQueue.pages > 1"
+                        v-if="
+                            workQueue.preview &&
+                            workQueue.counts[workQueue.group] > 1
+                        "
                         :href="queueUrl(workQueue.group)"
-                        class="text-sm font-semibold underline"
+                        class="inline-flex min-h-11 items-center text-sm font-semibold underline"
                         >Lihat semua ({{
                             workQueue.counts[workQueue.group]
                         }})</Link
@@ -514,6 +591,7 @@ function refreshDashboard(): void {
             </section>
 
             <section
+                id="jadwal"
                 aria-labelledby="operator-schedule-heading"
                 class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
             >
@@ -532,7 +610,8 @@ function refreshDashboard(): void {
                 </div>
                 <Link
                     v-if="
-                        canCreateHauling &&
+                        (hasPermission('waste_hauling.view_all') ||
+                            hasPermission('waste_hauling.view_own')) &&
                         page.props.hauling_plans_available &&
                         page.props.hauling_plans_enabled
                     "
@@ -545,7 +624,9 @@ function refreshDashboard(): void {
                     class="mt-3 divide-y divide-slate-100 dark:divide-slate-800"
                 >
                     <li
-                        v-for="(plan, index) in operatorPlans"
+                        v-for="(plan, index) in showPlans
+                            ? operatorPlans
+                            : operatorPlans.slice(0, 1)"
                         :key="plan.id"
                         class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                     >
@@ -559,25 +640,7 @@ function refreshDashboard(): void {
                             >
                                 {{ plan.late ? 'Terlambat' : 'Hari ini' }}
                             </p>
-                            <p
-                                class="font-medium text-slate-950 dark:text-white"
-                            >
-                                {{ plan.record_number }} · {{ plan.waste_type }}
-                                <span class="block text-sm font-normal"
-                                    >{{
-                                        plan.source || 'Sumber belum tercatat'
-                                    }}
-                                    · {{ scheduleDate(plan.date) }}</span
-                                >
-                            </p>
-                            <p
-                                class="text-sm text-slate-600 tabular-nums dark:text-slate-300"
-                            >
-                                Sisa {{ plan.balance }} {{ plan.unit }} ·
-                                Disetujui {{ plan.approved ?? 0 }}
-                                {{ plan.unit }} · Menunggu
-                                {{ plan.pending ?? 0 }} {{ plan.unit }}
-                            </p>
+                            <PlanIdentity :plan="plan" />
                         </div>
                         <ShiftAction
                             v-if="handover"
@@ -588,6 +651,7 @@ function refreshDashboard(): void {
                         <Link
                             v-if="
                                 canCreateHauling &&
+                                plan.balance > 0 &&
                                 plan.waste_record_id &&
                                 (!handover || plan.claim?.mine)
                             "
@@ -609,41 +673,20 @@ function refreshDashboard(): void {
                     v-else
                     class="mt-2 text-sm text-slate-500 dark:text-slate-400"
                 >
-                    Tidak ada jadwal angkut hari ini.
+                    Belum ada jadwal yang bisa diangkut hari ini.
                 </p>
-            </section>
-
-            <section
-                v-if="canCreateFabaProduction || canCreateFabaUtilization"
-                aria-labelledby="operator-faba-heading"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-            >
-                <h2
-                    id="operator-faba-heading"
-                    class="text-base font-semibold text-slate-950 dark:text-white"
+                <button
+                    v-if="operatorPlans.length > 1"
+                    class="min-h-11 underline"
+                    :aria-expanded="showPlans"
+                    @click="showPlans = !showPlans"
                 >
-                    FABA
-                </h2>
-                <div class="flex flex-wrap gap-2">
-                    <Link
-                        v-if="canCreateFabaProduction"
-                        :href="
-                            wasteManagementRoutes.faba.production.create.url()
-                        "
-                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                        Input produksi
-                    </Link>
-                    <Link
-                        v-if="canCreateFabaUtilization"
-                        :href="
-                            wasteManagementRoutes.faba.utilization.create.url()
-                        "
-                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                        Pemanfaatan
-                    </Link>
-                </div>
+                    {{
+                        showPlans
+                            ? 'Ringkas'
+                            : 'Semua jadwal (' + operatorPlans.length + ')'
+                    }}
+                </button>
             </section>
         </div>
         <div
@@ -659,6 +702,166 @@ function refreshDashboard(): void {
                 Ringkasan belum dapat diperbarui. Data sebelumnya tetap
                 ditampilkan. Coba perbarui kembali.
             </p>
+            <section
+                v-if="teamHome"
+                class="space-y-3"
+                aria-labelledby="team-heading"
+            >
+                <h1 id="team-heading" class="text-xl font-semibold">
+                    {{ homeTitle }}
+                </h1>
+
+                <nav
+                    v-if="hasRole('coordinator')"
+                    class="flex flex-wrap gap-2 text-sm font-medium"
+                >
+                    <Link
+                        v-if="
+                            decisions &&
+                            (hasPermission('waste_records.approve') ||
+                                hasPermission('waste_records.reject'))
+                        "
+                        :href="reviewUrl('b3')"
+                        class="flex min-h-11 items-center rounded-lg bg-primary px-3 text-primary-foreground"
+                        >Periksa catatan B3</Link
+                    >
+                    <Link
+                        v-if="
+                            canCreatePlan &&
+                            (hasPermission('waste_hauling.view_all') ||
+                                hasPermission('waste_hauling.view_own'))
+                        "
+                        :href="calendar()"
+                        class="flex min-h-11 items-center rounded-lg border px-3"
+                        >Buka kalender</Link
+                    >
+                </nav>
+                <section
+                    id="decisions"
+                    v-if="decisions"
+                    tabindex="-1"
+                    class="scroll-mt-20 space-y-3 rounded-xl border bg-card p-4"
+                >
+                    <h2 class="font-semibold">
+                        Perlu keputusan ({{ decisions.counts.all }})
+                    </h2>
+                    <div v-if="reviewed" role="status">
+                        Keputusan tersimpan.
+                        <Link
+                            v-if="decisions.items.length"
+                            class="inline-flex min-h-11 items-center underline"
+                            :href="decisions.items[0].href"
+                            >Tinjau berikutnya</Link
+                        >
+                    </div>
+                    <nav
+                        class="flex flex-wrap gap-2"
+                        aria-label="Filter keputusan"
+                    >
+                        <Link
+                            v-for="(label, key) in reviewGroups"
+                            v-show="
+                                key === 'all' ||
+                                decisions.counts[key] ||
+                                key === decisions.group
+                            "
+                            :key="key"
+                            :aria-current="
+                                key === decisions.group ? 'page' : undefined
+                            "
+                            :href="reviewUrl(key)"
+                            class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm aria-current-page:bg-muted"
+                            >{{ label }} ({{ decisions.counts[key] }})</Link
+                        >
+                    </nav>
+                    <div class="grid gap-2 md:grid-cols-2">
+                        <Link
+                            v-for="task in decisions.items"
+                            :key="task.kind + task.id"
+                            :href="task.href"
+                            class="grid gap-1 rounded-lg border p-3 text-sm wrap-anywhere hover:bg-muted"
+                        >
+                            <strong
+                                >{{ kinds[task.kind] }} ·
+                                {{ task.title }}</strong
+                            >
+                            <span
+                                >{{ task.author || 'Pembuat belum tercatat' }}
+                                <b v-if="task.quantity !== null"
+                                    >·
+                                    {{ task.quantity.toLocaleString('id-ID') }}
+                                    {{ task.unit }}</b
+                                ></span
+                            >
+                            <span class="text-muted-foreground">{{
+                                task.age || 'Waktu pengajuan belum tercatat'
+                            }}</span>
+                            <span class="font-semibold underline"
+                                >Tinjau</span
+                            ></Link
+                        >
+                    </div>
+                    <p v-if="!decisions.items.length">
+                        {{
+                            decisions.counts.all
+                                ? 'Tidak ada hasil untuk filter ini.'
+                                : 'Tidak ada keputusan tertunda.'
+                        }}
+                    </p>
+                    <Link
+                        v-if="decisions.preview && decisions.pages > 1"
+                        :href="reviewUrl('all')"
+                        class="inline-flex min-h-11 items-center underline"
+                        >Lihat semua ({{ decisions.counts.all }})</Link
+                    >
+                    <nav
+                        v-else-if="decisions.pages > 1"
+                        class="flex items-center gap-4"
+                    >
+                        <Link
+                            v-if="decisions.page > 1"
+                            :href="
+                                reviewUrl(decisions.group, decisions.page - 1)
+                            "
+                            class="py-3 underline"
+                            >Sebelumnya</Link
+                        >
+                        {{ decisions.page }} / {{ decisions.pages }}
+                        <Link
+                            v-if="decisions.page < decisions.pages"
+                            :href="
+                                reviewUrl(decisions.group, decisions.page + 1)
+                            "
+                            class="py-3 underline"
+                            >Berikutnya</Link
+                        >
+                    </nav>
+                </section>
+            </section>
+            <details
+                v-if="handover?.supervisor && operatorPlans.length"
+                class="rounded-xl border p-4"
+            >
+                <summary class="min-h-11 cursor-pointer font-medium">
+                    Tugas aktif hari ini · Belum diambil ({{
+                        operatorPlans.filter((p) => !p.claim?.owner).length
+                    }}) · Menunggu serah terima ({{
+                        operatorPlans.filter((p) => p.claim?.recipient).length
+                    }})
+                </summary>
+                <div
+                    v-for="plan in operatorPlans"
+                    :key="plan.id"
+                    class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+                >
+                    <PlanIdentity :plan="plan" />
+                    <ShiftAction
+                        :panel="handover"
+                        :plan="plan.id"
+                        :claim="plan.claim"
+                    />
+                </div>
+            </details>
             <nav v-if="teamHome" class="flex flex-wrap gap-3 text-sm">
                 <Link
                     v-if="hasPermission('waste_types.view')"
@@ -676,58 +879,7 @@ function refreshDashboard(): void {
                     >Analisis pengangkutan</Link
                 >
             </nav>
-            <section
-                v-if="handover?.supervisor && operatorPlans.length"
-                class="rounded-xl border p-4"
-            >
-                <h2 class="font-semibold">
-                    Petugas angkut · Hari ini dan terlambat
-                </h2>
-                <div
-                    v-for="plan in operatorPlans"
-                    :key="plan.id"
-                    class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
-                >
-                    <p>
-                        {{ plan.record_number }} · {{ plan.waste_type }} ·
-                        {{ scheduleDate(plan.date) }} · Sisa {{ plan.balance }}
-                        {{ plan.unit }}
-                    </p>
-                    <ShiftAction
-                        :panel="handover"
-                        :plan="plan.id"
-                        :claim="plan.claim"
-                    />
-                </div>
-            </section>
-            <section
-                v-if="teamHome"
-                class="space-y-3"
-                aria-labelledby="team-heading"
-            >
-                <h1 id="team-heading" class="text-xl font-semibold">
-                    {{ homeTitle }}
-                </h1>
-                <div
-                    v-if="nextActions.length"
-                    class="grid gap-2 md:grid-cols-2"
-                >
-                    <Link
-                        v-for="task in nextActions"
-                        :key="task.type + task.id"
-                        :href="task.href"
-                        class="rounded-xl border bg-card p-3 hover:bg-muted"
-                    >
-                        <strong>{{ task.title }}</strong>
-                        <p class="text-sm text-muted-foreground">
-                            {{ task.subtitle }} · {{ task.age_label }}
-                        </p>
-                    </Link>
-                </div>
-                <p v-else class="text-sm text-muted-foreground">
-                    Tidak ada tugas dalam antrean ini.
-                </p>
-            </section>
+
             <p class="sr-only" role="status" aria-live="polite">
                 {{
                     isRefreshing
@@ -781,7 +933,15 @@ function refreshDashboard(): void {
                                 :key="month.value"
                                 :value="month.value"
                             >
-                                {{ month.label }}
+                                Laporan
+                                {{
+                                    new Date(
+                                        month.value + '-01T00:00:00',
+                                    ).toLocaleDateString('id-ID', {
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })
+                                }}
                             </option>
                         </select>
                     </div>
@@ -807,9 +967,10 @@ function refreshDashboard(): void {
                 :key="activePanel"
                 :section="activePanel"
                 :tasks="
-                    activePanel === 'b3'
+                    (activePanel === 'b3'
                         ? [...wasteTasks, ...haulingAttentionTasks]
                         : fabaTasks
+                    ).filter((t) => !decisions || t.task_group !== 'approval')
                 "
                 :plans="activePanel === 'b3' ? dailyPlans : []"
             />
@@ -912,6 +1073,7 @@ function refreshDashboard(): void {
                         :organization-id="filters.organization_id"
                     />
                     <TaskListPanel
+                        v-if="!decisions"
                         section="b3"
                         :waste-tasks="wasteTasks"
                         :faba-tasks="fabaTasks"
@@ -1017,6 +1179,7 @@ function refreshDashboard(): void {
                     }"
                 >
                     <FabaTrendChart :data="fabaChart" /><TaskListPanel
+                        v-if="!decisions"
                         section="faba"
                         :waste-tasks="wasteTasks"
                         :faba-tasks="fabaTasks"

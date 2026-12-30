@@ -5,3 +5,15 @@ export function formatLocalDate(date = new Date()): string {
 
     return `${year}-${month}-${day}`;
 }
+
+export function displayDay(value?: string | null): string {
+    if (!value) return '—';
+    const date = new Date(value.slice(0, 10) + 'T12:00:00');
+    return Number.isNaN(date.valueOf())
+        ? '—'
+        : date.toLocaleDateString('id-ID', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          });
+}

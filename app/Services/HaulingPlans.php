@@ -11,6 +11,16 @@ use Illuminate\Support\Facades\Schema;
 
 class HaulingPlans
 {
+    public function canManage(\App\Models\User $user): bool
+    {
+        if (! $user->hasPermission('hauling_plans.manage') || ! $this->enabled()) {
+            return false;
+        }
+        $organization = app(OperationalInbox::class)->organization();
+
+        return $organization && $user->canAccessOrganization($organization->id);
+    }
+
     public function installed(): bool
     {
         return Schema::hasTable('waste_hauling_plans') && Schema::hasColumn('waste_haulings', 'waste_hauling_plan_id');

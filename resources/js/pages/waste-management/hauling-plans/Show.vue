@@ -25,6 +25,7 @@ import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { activityTime } from '@/lib/activity';
+import { displayDay } from '@/lib/date';
 import { haulingActualStatus, haulingPlanStatus } from '@/lib/hauling-plan';
 import { schedule } from '@/routes/waste-management/hauling-plans';
 import {
@@ -62,10 +63,21 @@ const scheduleForm = useForm({
     decision: '',
     schedule_request_id: '',
 });
-const owner = computed(
-    () => props.plan.created_by?.id === page.props.auth.user.id,
-);
 function changeDate(decision: string) {
+    if (
+        decision !== 'request' &&
+        !window.confirm(
+            (decision === 'approve' ? 'Setujui' : 'Tolak') +
+                ' perubahan jadwal ' +
+                props.plan.record_number +
+                ' · ' +
+                props.plan.quantity +
+                ' ' +
+                props.plan.unit +
+                '?',
+        )
+    )
+        return;
     scheduleForm.decision = decision;
     scheduleForm.schedule_request_id =
         props.scheduleInfo.schedule_request_id ?? '';
@@ -84,11 +96,37 @@ const busy = computed(
 const quantity = (value: number) =>
     value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 function approvePlan(): void {
+    if (
+        !window.confirm(
+            'Setujui ' +
+                'rencana ' +
+                props.plan.record_number +
+                ' · ' +
+                props.plan.quantity +
+                ' ' +
+                props.plan.unit +
+                '?',
+        )
+    )
+        return;
     approveForm.post(scopedUrl(approve.url(props.plan.id)), {
         preserveScroll: true,
     });
 }
 function rejectPlan(): void {
+    if (
+        !window.confirm(
+            'Tolak ' +
+                'rencana ' +
+                props.plan.record_number +
+                ' · ' +
+                props.plan.quantity +
+                ' ' +
+                props.plan.unit +
+                '?',
+        )
+    )
+        return;
     rejectForm.post(scopedUrl(reject.url(props.plan.id)), {
         preserveScroll: true,
     });
@@ -140,7 +178,9 @@ function closePlan(): void {
                             >Rencana dan persetujuan</CardTitle
                         ></CardHeader
                     ><CardContent class="space-y-3 text-sm"
-                        ><p>Tanggal rencana: {{ plan.planned_date }}</p>
+                        ><p>
+                            Tanggal rencana: {{ displayDay(plan.planned_date) }}
+                        </p>
                         <p>
                             Jumlah rencana: {{ quantity(plan.quantity) }}
                             {{ plan.unit }}
@@ -364,7 +404,8 @@ function closePlan(): void {
                             {{ actual.hauling_number }}
                         </p>
                         <p class="mt-1">
-                            Tanggal aktual: {{ actual.hauling_date }} ·
+                            Tanggal aktual:
+                            {{ displayDay(actual.hauling_date) }} ·
                             {{ quantity(actual.quantity) }} {{ actual.unit }}
                         </p>
                     </div>
@@ -390,7 +431,8 @@ function closePlan(): void {
             </p>
             <template v-if="plan.schedule_decision === 'pending'">
                 <p>
-                    {{ plan.planned_date }} → {{ plan.requested_date }} ·
+                    {{ displayDay(plan.planned_date) }} →
+                    {{ displayDay(plan.requested_date) }} ·
                     {{ scheduleInfo.reschedule_reason }}
                 </p>
                 <p class="text-sm text-muted-foreground">
@@ -398,9 +440,8 @@ function closePlan(): void {
                 </p>
                 <div
                     v-if="
-                        !owner &&
-                        (hasPermission('waste_hauling.approve') ||
-                            hasPermission('waste_hauling.reject'))
+                        plan.abilities.can_approve_schedule ||
+                        plan.abilities.can_reject_schedule
                     "
                     class="flex flex-wrap gap-2"
                 >
@@ -412,13 +453,13 @@ function closePlan(): void {
                         ></textarea>
                     </label>
                     <Button
-                        v-if="hasPermission('waste_hauling.approve')"
+                        v-if="plan.abilities.can_approve_schedule"
                         :disabled="scheduleForm.processing"
                         @click="changeDate('approve')"
                         >Setujui jadwal baru</Button
                     >
                     <Button
-                        v-if="hasPermission('waste_hauling.reject')"
+                        v-if="plan.abilities.can_reject_schedule"
                         variant="outline"
                         :disabled="scheduleForm.processing"
                         @click="changeDate('reject')"
@@ -430,7 +471,7 @@ function closePlan(): void {
                 <p v-if="plan.schedule_decision === 'rejected'">
                     Perubahan ditolak · {{ scheduleInfo.schedule_note }}
                 </p>
-                <details v-if="owner && hasPermission('waste_hauling.submit')">
+                <details v-if="plan.abilities.can_request_schedule">
                     <summary class="cursor-pointer py-3">
                         Jadwalkan ulang
                     </summary>

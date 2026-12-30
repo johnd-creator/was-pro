@@ -137,7 +137,9 @@ function photo(e: Event) {
                         ? 'Mencari lokasi…'
                         : model?.method === 'gps'
                           ? 'Ambil ulang'
-                          : 'Ambil lokasi'
+                          : error
+                            ? 'Coba ambil lokasi lagi'
+                            : 'Ambil lokasi'
                 }}</Button
             >
             <Button

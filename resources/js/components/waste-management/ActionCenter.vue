@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
+import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { show } from '@/routes/waste-management/hauling-plans';
 interface Task {
     id: string;
@@ -27,7 +28,8 @@ const items = computed(() => {
     const rows = props.tasks
         .filter((t) => !!t.href)
         .map((t) => ({
-            id: t.id,
+            id: t.href + '-' + t.id,
+            plan: null as NonNullable<typeof props.plans>[number] | null,
             title: t.title,
             meta: [t.subtitle, t.age_label].filter(Boolean).join(' · '),
             href: t.href,
@@ -42,9 +44,10 @@ const items = computed(() => {
         }));
     for (const p of props.plans ?? [])
         rows.push({
-            id: p.id,
+            id: 'plan-' + p.id,
+            plan: p,
             title: p.late ? 'Jadwal angkut terlewat' : 'Pengangkutan hari ini',
-            meta: p.date + ' · Sisa ' + p.balance + ' ' + p.unit,
+            meta: '',
             href: show.url(p.id),
             rank: p.late ? 0 : 2,
             action: 'Lihat rencana',
@@ -64,7 +67,7 @@ const items = computed(() => {
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="font-bold">
-                    Prioritas {{ section.toUpperCase() }} · {{ items.length }}
+                    Perlu dipantau · {{ section.toUpperCase() }}
                 </h2>
                 <p class="text-xs text-muted-foreground">
                     Tugas aktif sesuai akses · Urgensi tertinggi di atas
@@ -76,7 +79,7 @@ const items = computed(() => {
                 class="min-h-11 font-medium underline"
                 @click="expanded = !expanded"
             >
-                {{ expanded ? 'Ringkas' : 'Lihat semua' }}
+                {{ expanded ? 'Ringkas' : 'Tampilkan cuplikan lainnya' }}
             </button>
         </div>
         <p v-if="!items.length" class="mt-3">Tidak ada tugas aktif.</p>
@@ -97,7 +100,8 @@ const items = computed(() => {
             ></span>
             <div class="min-w-0 flex-1 wrap-anywhere">
                 <strong>{{ t.title }}</strong>
-                <p class="text-xs text-muted-foreground">{{ t.meta }}</p>
+                <PlanIdentity v-if="t.plan" :plan="t.plan" />
+                <p v-else class="text-xs text-muted-foreground">{{ t.meta }}</p>
             </div>
             <span class="text-xs font-semibold text-teal-700 dark:text-teal-300"
                 >{{ t.action }} →</span

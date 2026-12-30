@@ -353,7 +353,7 @@ function toggleAppearance(): void {
             </div>
 
             <div
-                v-if="isDashboardPage && !isOperatorDashboard"
+                v-if="isDashboardPage && !isOperatorDashboard && isSuperAdmin"
                 class="order-3 flex w-full min-w-0 flex-wrap items-center gap-2 lg:order-2 lg:ml-2 lg:w-auto lg:justify-end"
             >
                 <DropdownMenu v-model:open="monthPickerOpen">

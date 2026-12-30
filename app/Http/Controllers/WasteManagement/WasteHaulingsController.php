@@ -96,7 +96,7 @@ class WasteHaulingsController extends Controller
         $records = $page->getCollection()->map(fn (WasteRecord $record): array => $this->serializeBacklogRecord($record, $summaries[$record->id], true))->all();
         $plans = $plansEnabled ? \App\Models\WasteHaulingPlan::query()->where('status', 'approved')
             ->whereIn('waste_record_id', $page->getCollection()->modelKeys())
-            ->with(['wasteRecord', 'createdBy', 'approvedByUser', 'closedByUser', 'haulings'])
+            ->with(['wasteRecord.wasteType:id,name', 'createdBy', 'approvedByUser', 'closedByUser', 'haulings'])
             ->when(! $viewAll, fn ($query) => $query->where(fn ($own) => $own->where('created_by', Auth::id())->orWhereIn('id', $plansService->operatorPlans()->select('id'))))->get() : collect();
         $metadataAvailable = app(\App\Services\HaulingMetadata::class)->available();
 
@@ -104,7 +104,7 @@ class WasteHaulingsController extends Controller
             'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'backlogContract' => 2,
             'backlogContracts' => [1, 2],
-            'approvedPlans' => $plans->map(fn ($plan) => app(WasteHaulingPlansController::class)->serialize($plan, true)),
+            'approvedPlans' => app(WasteHaulingPlansController::class)->choices($plans, true),
             'actualDateLimit' => $plansService->actualDateLimit(),
             'actualDateTimezone' => $plansService->timezone(),
             'plansEnabled' => $plansEnabled,
@@ -162,7 +162,7 @@ class WasteHaulingsController extends Controller
 
         $metadataAvailable = app(\App\Services\HaulingMetadata::class)->available();
 
-        $plans = app(\App\Services\HaulingPlans::class)->enabled() ? \App\Models\WasteHaulingPlan::query()->with(['wasteRecord', 'createdBy', 'approvedByUser', 'closedByUser', 'haulings'])->where('status', 'approved')->when(! $this->canViewAllHaulings(), fn ($query) => $query->where(fn ($own) => $own->where('created_by', Auth::id())->orWhereIn('id', app(\App\Services\HaulingPlans::class)->operatorPlans()->select('id'))))->get() : collect();
+        $plans = app(\App\Services\HaulingPlans::class)->enabled() ? \App\Models\WasteHaulingPlan::query()->with(['wasteRecord.wasteType:id,name', 'createdBy', 'approvedByUser', 'closedByUser', 'haulings'])->where('status', 'approved')->when(! $this->canViewAllHaulings(), fn ($query) => $query->where(fn ($own) => $own->where('created_by', Auth::id())->orWhereIn('id', app(\App\Services\HaulingPlans::class)->operatorPlans()->select('id'))))->get() : collect();
 
         return Inertia::render('waste-management/haulings/Index', [
             'geoConfig' => app(\App\Services\GeoService::class)->config(),
@@ -174,7 +174,7 @@ class WasteHaulingsController extends Controller
             ],
             'backlogContract' => 1,
             'backlogContracts' => [1, 2],
-            'approvedPlans' => $plans->map(fn ($plan) => app(WasteHaulingPlansController::class)->serialize($plan, true)),
+            'approvedPlans' => app(WasteHaulingPlansController::class)->choices($plans, true),
             'actualDateLimit' => app(\App\Services\HaulingPlans::class)->actualDateLimit(),
             'actualDateTimezone' => app(\App\Services\HaulingPlans::class)->timezone(),
             'plansEnabled' => app(\App\Services\HaulingPlans::class)->enabled(),
@@ -212,7 +212,7 @@ class WasteHaulingsController extends Controller
         return Inertia::render('waste-management/haulings/Create', [
             'geoConfig' => app(\App\Services\GeoService::class)->config(),
             'selectedPlanId' => $plans->contains('id', request()->query('waste_hauling_plan_id')) ? request()->query('waste_hauling_plan_id') : null,
-            'approvedPlans' => $plans->map(fn ($plan) => app(WasteHaulingPlansController::class)->serialize($plan)),
+            'approvedPlans' => app(WasteHaulingPlansController::class)->choices($plans),
             'actualDateLimit' => app(\App\Services\HaulingPlans::class)->actualDateLimit(),
             'actualDateTimezone' => app(\App\Services\HaulingPlans::class)->timezone(),
             'plansEnabled' => app(\App\Services\HaulingPlans::class)->enabled(),
