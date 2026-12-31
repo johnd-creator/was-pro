@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import GeoController from '@/actions/App/Http/Controllers/WasteManagement/GeoController';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 const { scopedUrl } = useOrganizationContext();
 const indicators = {
@@ -79,9 +80,11 @@ function duration(metric: Metric, unit: string): string {
         <div v-if="stats.timing" class="space-y-3 border-t pt-4">
             <h3 class="font-semibold">Waktu proses B3</h3>
             <p class="text-muted-foreground">
-                Catatan masuk pada periode terpilih, dipantau hingga hari ini.
-                Waktu tinjau dihitung dari pengajuan hingga keputusan. Umur
-                saldo aktif dihitung dari tanggal masuk.
+                <InfoHint label="waktu proses B3"
+                    >Catatan masuk pada periode terpilih, dipantau hingga hari
+                    ini. Waktu tinjau dihitung dari pengajuan hingga keputusan.
+                    Umur saldo aktif dihitung dari tanggal masuk.</InfoHint
+                >
             </p>
             <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div

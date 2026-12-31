@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -180,8 +181,11 @@ const { scopedUrl } = useOrganizationContext();
                             <div
                                 class="wm-surface-subtle rounded-[22px] p-4 text-sm leading-6 text-slate-600 dark:text-slate-300"
                             >
-                                Gunakan kategori untuk mengelompokkan jenis
-                                limbah pada level paling atas.
+                                Kategori limbah
+                                <InfoHint label="kategori limbah"
+                                    >Kategori mengelompokkan beberapa jenis
+                                    limbah.</InfoHint
+                                >
                             </div>
                         </div>
                     </div>

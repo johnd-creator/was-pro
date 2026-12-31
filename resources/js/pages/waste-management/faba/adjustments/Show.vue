@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import FabaTransactionDecision from '@/components/waste-management/FabaTransactionDecision.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import {
     formatFabaDate,
@@ -152,8 +153,12 @@ const breadcrumbItems: BreadcrumbItem[] = [
                         </p>
                         <p v-else>Transaksi asal tidak tersedia.</p>
                         <p>
-                            Tautan tidak mengubah perhitungan stok atau membalik
-                            transaksi asal secara otomatis.
+                            Transaksi asal tetap tercatat.
+                            <InfoHint label="dampak tautan"
+                                >Tautan tidak mengubah perhitungan stok atau
+                                membalik transaksi asal secara
+                                otomatis.</InfoHint
+                            >
                         </p>
                     </CardContent>
                 </Card>

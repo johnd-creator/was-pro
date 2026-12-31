@@ -17,6 +17,7 @@ import {
 import type { AnnualRow } from '@/components/waste/AnnualBalanceTable.vue';
 import AnnualBalanceTable from '@/components/waste/AnnualBalanceTable.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import balanceRoutes from '@/routes/waste-management/balance';
@@ -198,10 +199,14 @@ function exportCsv() {
                 <summary class="cursor-pointer">Tentang perhitungan</summary>
                 <p class="mt-2">{{ report.basis }}</p>
                 <p class="mt-2">
-                    Anomali adalah temuan data, bukan kategori limbah: saldo
-                    awal atau akhir negatif, tanggal pengangkutan sebelum
-                    tanggal catatan, atau satuan pengangkutan berbeda dari
-                    catatan. Satu catatan dapat memiliki lebih dari satu temuan.
+                    Apa yang dianggap anomali?
+                    <InfoHint label="anomali saldo"
+                        >Anomali adalah temuan data, bukan kategori limbah:
+                        saldo awal atau akhir negatif, tanggal pengangkutan
+                        sebelum tanggal catatan, atau satuan pengangkutan
+                        berbeda dari catatan. Satu catatan dapat memiliki lebih
+                        dari satu temuan.</InfoHint
+                    >
                 </p>
             </details>
             <template v-if="viewMode === 'range'">

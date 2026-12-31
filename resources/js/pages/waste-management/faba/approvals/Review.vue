@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -408,12 +409,15 @@ const { scopedUrl } = useOrganizationContext();
                                 </p>
                                 <template v-else>
                                     <p>
-                                        Arsip persetujuan tetap tersimpan
-                                        setelah periode dibuka kembali.
-                                        Ringkasan operasional menggunakan data
-                                        terkini. Arsip berisi data saat
-                                        persetujuan versi tersebut, bukan
-                                        perubahan setelahnya.
+                                        Arsip persetujuan tetap tersimpan.
+                                        <InfoHint label="arsip persetujuan"
+                                            >Arsip persetujuan tetap tersimpan
+                                            setelah periode dibuka kembali.
+                                            Ringkasan operasional menggunakan
+                                            data terkini. Arsip berisi data saat
+                                            persetujuan versi tersebut, bukan
+                                            perubahan setelahnya.</InfoHint
+                                        >
                                     </p>
                                     <p v-if="closing_versions.length === 0">
                                         Belum ada versi arsip.

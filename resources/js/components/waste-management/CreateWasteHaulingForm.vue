@@ -20,6 +20,7 @@ import VendorLicenseNotice from '@/components/VendorLicenseNotice.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import GeoCapture from '@/components/waste-management/GeoCapture.vue';
 import HaulingMetadataFields from '@/components/waste-management/HaulingMetadataFields.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { displayDay } from '@/lib/date';
@@ -383,8 +384,11 @@ const { scopedUrl } = useOrganizationContext();
             class="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-end"
         >
             <p class="mr-auto max-w-xl text-sm leading-6 text-muted-foreground">
-                Ajukan setelah limbah benar-benar keluar. Supervisor meninjau
-                realisasi sebelum saldo tercatat berkurang.
+                Ajukan setelah limbah keluar.
+                <InfoHint label="persetujuan realisasi"
+                    >Saldo berkurang setelah Supervisor menyetujui
+                    realisasi.</InfoHint
+                >
             </p>
             <Button
                 type="button"

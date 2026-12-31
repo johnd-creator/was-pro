@@ -15,6 +15,7 @@ import {
 import Link from '@/components/OrganizationLink.vue';
 import { Button } from '@/components/ui/button';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -202,9 +203,13 @@ function statusLabel(status: string | null): string {
                     </p>
                 </div>
                 <p class="text-sm text-muted-foreground">
-                    Notifikasi mencatat kejadian sebelumnya. Status saat ini
-                    dapat berubah setelah diproses petugas lain. Menandai dibaca
-                    tidak menyetujui atau menolak pengajuan.
+                    Menandai dibaca tidak mengubah status pengajuan.
+                    <InfoHint label="riwayat notifikasi"
+                        >Notifikasi mencatat kejadian sebelumnya. Status saat
+                        ini dapat berubah setelah diproses petugas lain.
+                        Menandai dibaca tidak menyetujui atau menolak
+                        pengajuan.</InfoHint
+                    >
                 </p>
                 <p
                     v-if="errorMessage"

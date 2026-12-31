@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -166,10 +167,13 @@ function closePlan(): void {
                 {{ flash.error }}
             </p>
             <p class="rounded-lg border bg-muted/40 p-4 text-sm leading-6">
-                Rencana disetujui tidak mengurangi saldo tercatat. Catat jumlah
-                dan tanggal aktual setelah limbah keluar. Satu batch dapat
-                diangkut beberapa kali sampai sisa alokasi habis; setiap
-                realisasi tetap memerlukan persetujuan supervisor.
+                Catat realisasi setelah limbah keluar.
+                <InfoHint label="saldo rencana angkut"
+                    >Persetujuan rencana belum mengurangi saldo. Satu catatan
+                    dapat diangkut beberapa kali hingga alokasinya habis. Isi
+                    jumlah dan tanggal aktual setiap kali limbah keluar.
+                    Supervisor memeriksa setiap realisasi.</InfoHint
+                >
             </p>
             <div class="grid gap-6 lg:grid-cols-2">
                 <Card
@@ -255,10 +259,13 @@ function closePlan(): void {
                             {{ record.unit }}
                         </p>
                         <p class="text-muted-foreground">
-                            Sisa alokasi sudah dikurangi realisasi yang
-                            disetujui dan yang menunggu persetujuan. Rencana
-                            ditutup melepaskan sisa alokasi tanpa menghapus
-                            realisasi sebelumnya.
+                            Cara menghitung sisa
+                            <InfoHint label="sisa alokasi"
+                                >Sisa alokasi sudah dikurangi realisasi yang
+                                disetujui dan yang menunggu persetujuan. Rencana
+                                ditutup melepaskan sisa alokasi tanpa menghapus
+                                realisasi sebelumnya.</InfoHint
+                            >
                         </p>
                         <ShiftAction
                             v-if="handover && plan.remaining_plan_quantity > 0"

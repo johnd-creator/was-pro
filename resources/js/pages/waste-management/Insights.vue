@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import routes, { insights } from '@/routes/waste-management';
 interface Props {
@@ -137,10 +138,13 @@ function apply() {
                 >
             </div>
             <p class="text-sm text-muted-foreground">
-                Tepat waktu jika seluruh jumlah disetujui dengan tanggal angkut
-                paling lambat pada jadwal terakhir. Penutupan parsial tetap
-                dihitung sebagai rencana jatuh tempo. Jumlah dalam pemeriksaan
-                mengurangi sisa yang bisa diangkut.
+                Cara menghitung ketepatan waktu
+                <InfoHint label="ketepatan waktu"
+                    >Tepat waktu jika seluruh jumlah disetujui dengan tanggal
+                    angkut paling lambat pada jadwal terakhir. Penutupan parsial
+                    tetap dihitung sebagai rencana jatuh tempo. Jumlah dalam
+                    pemeriksaan mengurangi sisa yang bisa diangkut.</InfoHint
+                >
             </p>
             <div class="flex flex-wrap justify-between gap-2 text-sm">
                 <Link

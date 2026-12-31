@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
@@ -355,10 +356,15 @@ const { scopedUrl } = useOrganizationContext();
                                                 <p
                                                     class="text-sm text-muted-foreground"
                                                 >
-                                                    Tautan ini menyimpan bukti
-                                                    transaksi asal, bukan
-                                                    menghitung pembalikan
-                                                    otomatis.
+                                                    Koreksi tidak otomatis.
+                                                    <InfoHint
+                                                        label="bukti transaksi asal"
+                                                        >Tautan ini menyimpan
+                                                        bukti transaksi asal,
+                                                        bukan menghitung
+                                                        pembalikan
+                                                        otomatis.</InfoHint
+                                                    >
                                                 </p>
                                                 <InputError
                                                     :message="

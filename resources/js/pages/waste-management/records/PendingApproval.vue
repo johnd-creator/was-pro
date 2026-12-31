@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -578,8 +579,12 @@ const { scopedUrl } = useOrganizationContext();
                                 placeholder="Jelaskan apa yang harus diperbaiki sebelum catatan diajukan kembali."
                             />
                             <p class="text-xs text-muted-foreground">
-                                Minimal 10 karakter dan sebaiknya menyebutkan
-                                bagian data yang perlu diperbaiki.
+                                Minimal 10 karakter.
+                                <InfoHint label="alasan perbaikan"
+                                    >Sebutkan bagian yang perlu diperbaiki agar
+                                    Operator tahu apa yang harus
+                                    diubah.</InfoHint
+                                >
                             </p>
                         </div>
                     </div>

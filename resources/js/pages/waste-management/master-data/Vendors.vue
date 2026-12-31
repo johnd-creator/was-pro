@@ -30,6 +30,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import VendorAgreements from '@/components/VendorAgreements.vue';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -261,8 +262,12 @@ const { scopedUrl } = useOrganizationContext();
                             <div
                                 class="wm-surface-subtle rounded-[22px] p-4 text-sm leading-6 text-slate-600 dark:text-slate-300"
                             >
-                                Audit vendor aktif dan status lisensi sebelum
-                                dipakai untuk pengangkutan.
+                                Kelayakan vendor
+                                <InfoHint label="kelayakan vendor"
+                                    >Periksa status aktif dan masa berlaku izin
+                                    vendor sebelum menjadwalkan
+                                    pengangkutan.</InfoHint
+                                >
                             </div>
                         </div>
                     </div>

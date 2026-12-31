@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import TransactionActions from '@/components/waste-management/TransactionActions.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -278,8 +279,8 @@ const { scopedUrl } = useOrganizationContext();
                                     class="w-full"
                                 />
                                 <p class="text-xs text-muted-foreground">
-                                    Gunakan tanggal saat limbah benar-benar
-                                    dicatat agar perhitungan masa simpan akurat.
+                                    Gunakan tanggal saat limbah dicatat atau
+                                    diterima.
                                 </p>
                                 <p
                                     v-if="form.errors.date"
@@ -411,8 +412,12 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="!props.wasteSources?.length"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    Master sumber belum tersedia. Pengelola
-                                    dapat menambahkannya di Master Data.
+                                    Sumber belum tersedia (opsional).
+                                    <InfoHint label="sumber limbah"
+                                        >Koordinator atau Supervisor dapat
+                                        menambahkan sumber di Data
+                                        Master.</InfoHint
+                                    >
                                 </p>
                                 <p
                                     v-if="form.errors.source_id"

@@ -187,3 +187,18 @@ test('role workstations prioritize actions, preserve review filters and share pl
     assert.match(plans, /<details\s+v-if="selectedWasteTypeId && preferred"/);
     assert.match(read('pages/waste-management/records/Show'),/Belum\s+diajukan/);
 });
+
+test('long help is available by pointer, keyboard and touch without submitting forms', () => {
+    const source = read('components/waste-management/InfoHint');
+    const { descriptor, errors } = parse(source);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(compileTemplate({source: descriptor.template.content, filename: 'InfoHint.vue', id: 'info-hint'}).errors, []);
+    for (const token of ['type="button"', ':aria-describedby="id"', 'role="tooltip"', '@pointerenter', '@focus', '@keydown.esc', '@click.prevent.stop']) {
+        assert.ok(source.includes(token), token);
+    }
+    const review = read('pages/waste-management/records/PendingApproval');
+    assert.match(review, /Minimal 10 karakter\.\s*<InfoHint/);
+    const plans = read('pages/waste-management/hauling-plans/Index');
+    assert.match(plans, /<InfoHint label="filter tanggal masuk"/);
+    assert.match(plans, /role="alert"[^>]*>\s*Pilih catatan dengan satuan yang sama/);
+});

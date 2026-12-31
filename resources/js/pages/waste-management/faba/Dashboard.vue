@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import FabaDashboardLink from '@/components/waste-management/FabaDashboardLink.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import StockProjection from '@/components/waste-management/StockProjection.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
@@ -480,8 +481,11 @@ const { scopedUrl } = useOrganizationContext();
                 >
                     <h2 class="font-semibold">Proyeksi stok FABA</h2>
                     <p class="text-xs text-muted-foreground">
-                        Arus bersih dihitung selama 30 hari terakhir. Saldo awal
-                        dan koreksi hanya memengaruhi saldo.
+                        Arus bersih 30 hari
+                        <InfoHint label="arus bersih FABA"
+                            >Arus bersih dihitung selama 30 hari terakhir. Saldo
+                            awal dan koreksi hanya memengaruhi saldo.</InfoHint
+                        >
                     </p>
                     <div class="grid gap-3 xl:grid-cols-2">
                         <StockProjection

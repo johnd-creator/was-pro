@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import FabaExportScope from '@/components/waste-management/FabaExportScope.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatFabaMaterial, getFabaDisplayWarnings } from '@/lib/faba';
@@ -649,12 +650,16 @@ function applyFilters(): void {
 
                             <div class="mt-5 space-y-2">
                                 <p class="text-sm">
-                                    Ringkasan di atas: Draf / Data Terkini. Draf
-                                    mengikuti data terkini dan bukan arsip
-                                    persetujuan. Arsip disetujui berisi data
-                                    saat persetujuan versi tersebut. Pilihan
-                                    sumber hanya mengubah ekspor, bukan
-                                    ringkasan di atas. Pilih sumber ekspor:
+                                    Draf mengikuti data terkini.
+                                    <InfoHint label="draf laporan"
+                                        >Ringkasan di atas: Draf / Data Terkini.
+                                        Draf mengikuti data terkini dan bukan
+                                        arsip persetujuan. Arsip disetujui
+                                        berisi data saat persetujuan versi
+                                        tersebut. Pilihan sumber hanya mengubah
+                                        ekspor, bukan ringkasan di atas. Pilih
+                                        sumber ekspor:</InfoHint
+                                    >
                                 </p>
                                 <Select
                                     v-if="archiveAvailable"
@@ -950,9 +955,12 @@ function applyFilters(): void {
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Baca kinerja pemanfaatan FABA per segmen
-                                        utama dengan target tahunan dan
-                                        realisasi kumulatif.
+                                        Target dan realisasi tahunan
+                                        <InfoHint label="kinerja pemanfaatan"
+                                            >Baca kinerja pemanfaatan FABA per
+                                            segmen utama dengan target tahunan
+                                            dan realisasi kumulatif.</InfoHint
+                                        >
                                     </p>
                                 </div>
                                 <div
@@ -1093,9 +1101,12 @@ function applyFilters(): void {
                                     <p
                                         class="text-sm leading-6 text-slate-600 dark:text-slate-300"
                                     >
-                                        Posisi saldo aktif dibanding kapasitas
-                                        TPS untuk tiap material dan total
-                                        periode.
+                                        Saldo dan kapasitas TPS
+                                        <InfoHint label="kapasitas TPS"
+                                            >Posisi saldo aktif dibanding
+                                            kapasitas TPS untuk tiap material
+                                            dan total periode.</InfoHint
+                                        >
                                     </p>
                                 </div>
                                 <div

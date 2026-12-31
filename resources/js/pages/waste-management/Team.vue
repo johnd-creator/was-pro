@@ -30,6 +30,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { index, sendPasswordReset } from '@/routes/waste-management/team';
 import type { BreadcrumbItem } from '@/types';
@@ -392,9 +393,12 @@ function submitReset(): void {
                 class="rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400"
                 role="note"
             >
-                Tautan reset dikirim ke alamat email akun. Pemilik akun yang
-                menentukan kata sandi baru. Untuk ubah profil, peran, atau hapus
-                akun, hubungi Admin organisasi.
+                Reset kata sandi melalui email
+                <InfoHint label="reset kata sandi"
+                    >Tautan reset dikirim ke alamat email akun. Pemilik akun
+                    yang menentukan kata sandi baru. Untuk ubah profil, peran,
+                    atau hapus akun, hubungi Admin organisasi.</InfoHint
+                >
             </p>
         </div>
 

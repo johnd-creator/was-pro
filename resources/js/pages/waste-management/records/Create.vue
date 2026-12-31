@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import FieldBar from '@/components/waste-management/FieldBar.vue';
 import GeoCapture from '@/components/waste-management/GeoCapture.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useFieldDraft } from '@/composables/useFieldDraft';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -279,7 +280,7 @@ const { scopedUrl } = useOrganizationContext();
                                 />
                                 <p class="text-xs text-muted-foreground">
                                     Gunakan tanggal saat limbah dicatat atau
-                                    diterima di area penyimpanan.
+                                    diterima.
                                 </p>
                                 <InputError :message="form.errors.date" />
                             </div>
@@ -517,8 +518,12 @@ const { scopedUrl } = useOrganizationContext();
                                     v-if="!props.wasteSources?.length"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    Master sumber belum tersedia. Pengelola
-                                    dapat menambahkannya di Master Data.
+                                    Sumber belum tersedia (opsional).
+                                    <InfoHint label="sumber limbah"
+                                        >Koordinator atau Supervisor dapat
+                                        menambahkan sumber di Data
+                                        Master.</InfoHint
+                                    >
                                 </p>
                                 <p
                                     v-if="form.errors.source_id"

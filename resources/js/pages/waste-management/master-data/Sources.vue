@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 type Source = { id: string; name: string; is_active: boolean };
@@ -42,8 +43,11 @@ function save() {
         <div class="space-y-4 p-4">
             <h1 class="text-xl font-semibold">Sumber Limbah</h1>
             <p class="text-sm text-muted-foreground">
-                Master sumber untuk organisasi aktif. Menonaktifkan sumber tidak
-                menghapus riwayat catatan.
+                Sumber organisasi aktif
+                <InfoHint label="sumber limbah"
+                    >Menonaktifkan sumber tidak menghapus riwayat
+                    catatan.</InfoHint
+                >
             </p>
             <p v-if="!available" role="status" class="rounded border p-3">
                 Master sumber belum diaktifkan untuk organisasi ini.

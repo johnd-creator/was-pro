@@ -2,6 +2,7 @@
 import InputError from '@/components/InputError.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 
 interface Metadata {
     vendor_id: string;
@@ -32,8 +33,10 @@ const textFields = [
 <template>
     <div class="space-y-4">
         <p class="text-sm text-muted-foreground">
-            Metadata operasional (opsional). Tidak mengubah status persetujuan
-            atau stok.
+            Data operasional (opsional)
+            <InfoHint label="data operasional"
+                >Data ini tidak mengubah persetujuan atau stok.</InfoHint
+            >
         </p>
         <div class="space-y-2">
             <Label for="vendor_id">Vendor pengangkut</Label>

@@ -19,6 +19,7 @@ import ActivityTimeline from '@/components/waste-management/ActivityTimeline.vue
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import GeoHistory from '@/components/waste-management/GeoHistory.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { show as showPlan } from '@/routes/waste-management/hauling-plans';
@@ -234,13 +235,19 @@ const { scopedUrl } = useOrganizationContext();
             <Heading title="Detail Pengangkutan" />
             <div class="space-y-2 rounded-lg border bg-muted/40 p-4 text-sm">
                 <p v-if="hauling.record_kind === 'legacy_actual'">
-                    Catatan tanpa tautan rencana (alur lama). Persetujuan
-                    historis dipertahankan untuk saldo tercatat; status ini
-                    sendiri bukan bukti verifikasi fisik.
+                    Catatan lama tanpa rencana angkut.
+                    <InfoHint label="catatan lama"
+                        >Catatan tanpa tautan rencana (alur lama). Persetujuan
+                        historis dipertahankan untuk saldo tercatat; status ini
+                        sendiri bukan bukti verifikasi fisik.</InfoHint
+                    >
                 </p>
                 <p v-else>
-                    Persetujuan realisasi terpisah dari persetujuan rencana dan
-                    mengurangi saldo tercatat.
+                    Saldo berkurang saat realisasi disetujui.
+                    <InfoHint label="persetujuan realisasi"
+                        >Persetujuan realisasi terpisah dari persetujuan rencana
+                        dan mengurangi saldo tercatat.</InfoHint
+                    >
                 </p>
                 <Link
                     v-if="
@@ -557,9 +564,11 @@ const { scopedUrl } = useOrganizationContext();
             <Card>
                 <CardHeader>
                     <CardTitle>Riwayat pengangkutan catatan ini</CardTitle>
-                    <CardDescription
-                        >Timeline ini menunjukkan setiap pengajuan pengangkutan
-                        pada catatan limbah yang sama.</CardDescription
+                    <CardDescription>
+                        <InfoHint label="riwayat pengangkutan"
+                            >Daftar ini mencakup semua pengajuan angkut untuk
+                            catatan limbah yang sama.</InfoHint
+                        ></CardDescription
                     >
                 </CardHeader>
                 <CardContent class="space-y-3">

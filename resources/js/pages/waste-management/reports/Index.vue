@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import balanceRoutes from '@/routes/waste-management/balance';
@@ -198,9 +199,11 @@ function quarter(value: number) {
                         Metadata dokumen dan penandatangan (opsional)
                     </summary>
                     <p class="mt-2 text-sm text-muted-foreground">
-                        Tidak menyalin nomor, tanggal, atau tanda tangan dari
-                        contoh. Kolom kosong akan ditandai belum diisi. Nama
-                        yang diisi bukan persetujuan digital.
+                        Nama yang diisi bukan persetujuan digital.
+                        <InfoHint label="isian dokumen"
+                            >Isi nomor dan tanggal sesuai dokumen asli. Kolom
+                            kosong akan ditandai belum diisi.</InfoHint
+                        >
                     </p>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div

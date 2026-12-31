@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import GeoStats from '@/components/waste-management/GeoStats.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import StockProjection from '@/components/waste-management/StockProjection.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
@@ -597,9 +598,12 @@ function urgencyLabel(item: Attention) {
                 </summary>
                 <div class="mt-2 space-y-2 leading-relaxed">
                     <p>
-                        Tanggal transaksi termasuk kedua batas periode. Saldo
-                        awal + masuk - keluar = saldo akhir. Tiap satuan
-                        dihitung terpisah.
+                        Saldo dihitung per satuan.
+                        <InfoHint label="perhitungan saldo"
+                            >Tanggal transaksi termasuk kedua batas periode.
+                            Saldo awal + masuk - keluar = saldo akhir. Tiap
+                            satuan dihitung terpisah.</InfoHint
+                        >
                     </p>
                     <p>
                         {{ report.basis }} Urgensi dihitung terhadap tanggal
@@ -616,9 +620,12 @@ function urgencyLabel(item: Attention) {
         >
             <h2 class="font-semibold">Kebutuhan pengangkutan B3</h2>
             <p class="text-sm text-muted-foreground">
-                Saldo terkini per satuan · Simulasi arus masuk dan angkut
-                disetujui selama 30 hari terakhir. Kapasitas hanya untuk
-                simulasi.
+                Simulasi saldo 30 hari
+                <InfoHint label="simulasi saldo"
+                    >Simulasi menggunakan transaksi masuk dan pengangkutan yang
+                    disetujui selama 30 hari terakhir. Kapasitas hanya digunakan
+                    untuk simulasi.</InfoHint
+                >
             </p>
             <StockProjection
                 v-for="r in analysis.logistics.stock"

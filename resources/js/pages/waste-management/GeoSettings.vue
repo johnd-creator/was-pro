@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import GeoController from '@/actions/App/Http/Controllers/WasteManagement/GeoController';
 import { Button } from '@/components/ui/button';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { labels } from '@/lib/geo';
@@ -131,8 +132,12 @@ const { scopedUrl } = useOrganizationContext();
             <section class="space-y-3 rounded-xl border bg-card p-5">
                 <h2 class="font-semibold">Akses koordinat dan foto</h2>
                 <p>
-                    Selain pengambil lokasi dan super admin, pilih peran yang
-                    boleh melihat bukti pada data yang dapat mereka akses.
+                    Pilih peran yang boleh melihat bukti.
+                    <InfoHint label="akses bukti lokasi"
+                        >Selain pengambil lokasi dan super admin, pilih peran
+                        yang boleh melihat bukti pada data yang dapat mereka
+                        akses.</InfoHint
+                    >
                 </p>
                 <div class="flex flex-wrap gap-4">
                     <label v-for="role in roles" :key="role.id"

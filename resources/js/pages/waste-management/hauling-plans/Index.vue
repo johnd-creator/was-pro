@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import PlanCalendar from '@/components/waste-management/PlanCalendar.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
@@ -716,9 +717,13 @@ function submit(): void {
                                         v-else
                                         class="text-sm text-muted-foreground md:col-span-2"
                                     >
-                                        Rentang tanggal menyaring catatan masuk
-                                        yang masih tersedia. Kosongkan untuk
-                                        melihat semua tanggal.
+                                        Semua tanggal jika kosong.
+                                        <InfoHint label="filter tanggal masuk"
+                                            >Rentang tanggal menyaring catatan
+                                            masuk yang masih tersedia. Kosongkan
+                                            untuk melihat semua
+                                            tanggal.</InfoHint
+                                        >
                                     </p>
                                     <div
                                         class="flex flex-wrap items-center gap-2 sm:col-span-2"
@@ -795,8 +800,12 @@ function submit(): void {
                                     "
                                     class="text-sm text-muted-foreground"
                                 >
-                                    Pengajuan memakai catatan Anda. Buka jadwal
-                                    yang disetujui untuk realisasi.
+                                    Pengajuan memakai catatan Anda.
+                                    <InfoHint label="pengajuan rencana"
+                                        >Pengajuan memakai catatan Anda. Buka
+                                        jadwal yang disetujui untuk
+                                        realisasi.</InfoHint
+                                    >
                                 </p>
                                 <p
                                     v-if="

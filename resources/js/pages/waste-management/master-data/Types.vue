@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
+import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
@@ -237,8 +238,11 @@ const { scopedUrl } = useOrganizationContext();
                             <div
                                 class="wm-surface-subtle rounded-[22px] p-4 text-sm leading-6 text-slate-600 dark:text-slate-300"
                             >
-                                Master ini mengikat kategori, storage period,
-                                dan biaya angkut standar.
+                                Pengaturan jenis limbah
+                                <InfoHint label="jenis limbah"
+                                    >Setiap jenis memiliki kategori, masa simpan
+                                    dan biaya angkut standar.</InfoHint
+                                >
                             </div>
                         </div>
                     </div>
