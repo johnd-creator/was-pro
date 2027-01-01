@@ -6,6 +6,7 @@ import { computed, ref, watch, onMounted } from 'vue';
 import { index as notificationIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalInboxController';
 import CompactStat from '@/components/dashboard/CompactStat.vue';
 import ComplianceHero from '@/components/dashboard/ComplianceHero.vue';
+import DecisionList from '@/components/dashboard/DecisionList.vue';
 import DistributionSummary from '@/components/dashboard/DistributionSummary.vue';
 import FabaTrendChart from '@/components/dashboard/FabaTrendChart.vue';
 import ShiftAction from '@/components/dashboard/ShiftAction.vue';
@@ -210,6 +211,9 @@ const props = defineProps<Props>();
 const { hasPermission, hasRole, isSuperAdmin } = usePermissions();
 const teamHome = computed(
     () => !isSuperAdmin() && (hasRole('supervisor') || hasRole('coordinator')),
+);
+const supervisorHome = computed(
+    () => teamHome.value && hasRole('supervisor') && !!props.decisions,
 );
 const homeTitle = computed(() =>
     isOperatorHome.value
@@ -707,7 +711,21 @@ function refreshDashboard(): void {
                 class="space-y-3"
                 aria-labelledby="team-heading"
             >
-                <h1 id="team-heading" class="text-xl font-semibold">
+                <div
+                    v-if="supervisorHome"
+                    class="flex flex-wrap items-baseline justify-between gap-1"
+                >
+                    <h1
+                        id="team-heading"
+                        class="text-2xl font-semibold tracking-tight"
+                    >
+                        Perlu keputusan
+                    </h1>
+                    <span class="text-sm text-muted-foreground"
+                        >Tugas aktif · Semua periode</span
+                    >
+                </div>
+                <h1 v-else id="team-heading" class="text-xl font-semibold">
                     {{ homeTitle }}
                 </h1>
 
@@ -740,12 +758,15 @@ function refreshDashboard(): void {
                     id="decisions"
                     v-if="decisions"
                     tabindex="-1"
-                    class="scroll-mt-20 space-y-3 rounded-xl border bg-card p-4"
+                    class="scroll-mt-20 rounded-xl border bg-card"
+                    :class="
+                        supervisorHome ? 'overflow-hidden' : 'space-y-3 p-4'
+                    "
                 >
-                    <h2 class="font-semibold">
+                    <h2 :class="supervisorHome ? 'sr-only' : 'font-semibold'">
                         Perlu keputusan ({{ decisions.counts.all }})
                     </h2>
-                    <div v-if="reviewed" role="status">
+                    <div v-if="reviewed" role="status" class="px-3">
                         Keputusan tersimpan.
                         <Link
                             v-if="decisions.items.length"
@@ -754,27 +775,54 @@ function refreshDashboard(): void {
                             >Tinjau berikutnya</Link
                         >
                     </div>
-                    <nav
-                        class="flex flex-wrap gap-2"
-                        aria-label="Filter keputusan"
+                    <div
+                        :class="
+                            supervisorHome
+                                ? 'flex flex-wrap items-center justify-between gap-1 p-3'
+                                : ''
+                        "
                     >
-                        <Link
-                            v-for="(label, key) in reviewGroups"
-                            v-show="
-                                key === 'all' ||
-                                decisions.counts[key] ||
-                                key === decisions.group
-                            "
-                            :key="key"
-                            :aria-current="
-                                key === decisions.group ? 'page' : undefined
-                            "
-                            :href="reviewUrl(key)"
-                            class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm aria-current-page:bg-muted"
-                            >{{ label }} ({{ decisions.counts[key] }})</Link
+                        <nav
+                            class="flex flex-wrap gap-2"
+                            aria-label="Filter keputusan"
                         >
-                    </nav>
-                    <div class="grid gap-2 md:grid-cols-2">
+                            <Link
+                                v-for="(label, key) in reviewGroups"
+                                v-show="
+                                    key === 'all' ||
+                                    decisions.counts[key] ||
+                                    key === decisions.group
+                                "
+                                :key="key"
+                                :aria-current="
+                                    key === decisions.group ? 'page' : undefined
+                                "
+                                :href="reviewUrl(key)"
+                                class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
+                                :class="
+                                    key === decisions.group
+                                        ? 'border-emerald-800 bg-emerald-800 text-white'
+                                        : 'hover:bg-muted'
+                                "
+                                >{{ label }} ({{ decisions.counts[key] }})</Link
+                            >
+                        </nav>
+                        <Link
+                            v-if="decisions.preview && decisions.pages > 1"
+                            :href="reviewUrl('all')"
+                            class="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline dark:text-emerald-300"
+                            >Lihat semua ({{ decisions.counts.all }})</Link
+                        >
+                    </div>
+                    <DecisionList
+                        v-if="supervisorHome && decisions.items.length"
+                        :items="decisions.items"
+                        :kinds="kinds"
+                    />
+                    <div
+                        v-else-if="!supervisorHome"
+                        class="grid gap-2 md:grid-cols-2"
+                    >
                         <Link
                             v-for="task in decisions.items"
                             :key="task.kind + task.id"
@@ -801,23 +849,21 @@ function refreshDashboard(): void {
                             ></Link
                         >
                     </div>
-                    <p v-if="!decisions.items.length">
+                    <p
+                        v-if="!decisions.items.length"
+                        class="p-4 text-sm text-muted-foreground"
+                    >
                         {{
                             decisions.counts.all
                                 ? 'Tidak ada hasil untuk filter ini.'
                                 : 'Tidak ada keputusan tertunda.'
                         }}
                     </p>
-                    <Link
-                        v-if="decisions.preview && decisions.pages > 1"
-                        :href="reviewUrl('all')"
-                        class="inline-flex min-h-11 items-center underline"
-                        >Lihat semua ({{ decisions.counts.all }})</Link
-                    >
                     <nav
-                        v-else-if="decisions.pages > 1"
-                        class="flex items-center gap-4"
+                        v-if="!decisions.preview && decisions.pages > 1"
+                        class="flex items-center justify-between gap-4 border-t p-3 text-sm"
                     >
+                        >
                         <Link
                             v-if="decisions.page > 1"
                             :href="
@@ -838,47 +884,6 @@ function refreshDashboard(): void {
                     </nav>
                 </section>
             </section>
-            <details
-                v-if="handover?.supervisor && operatorPlans.length"
-                class="rounded-xl border p-4"
-            >
-                <summary class="min-h-11 cursor-pointer font-medium">
-                    Tugas aktif hari ini · Belum diambil ({{
-                        operatorPlans.filter((p) => !p.claim?.owner).length
-                    }}) · Menunggu serah terima ({{
-                        operatorPlans.filter((p) => p.claim?.recipient).length
-                    }})
-                </summary>
-                <div
-                    v-for="plan in operatorPlans"
-                    :key="plan.id"
-                    class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
-                >
-                    <PlanIdentity :plan="plan" />
-                    <ShiftAction
-                        :panel="handover"
-                        :plan="plan.id"
-                        :claim="plan.claim"
-                    />
-                </div>
-            </details>
-            <nav v-if="teamHome" class="flex flex-wrap gap-3 text-sm">
-                <Link
-                    v-if="hasPermission('waste_types.view')"
-                    :href="readiness()"
-                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
-                    >Kesiapan data master</Link
-                >
-                <Link
-                    v-if="
-                        hasPermission('waste_hauling.view_all') &&
-                        hasPermission('waste_records.view_all')
-                    "
-                    :href="insights()"
-                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
-                    >Analisis pengangkutan</Link
-                >
-            </nav>
 
             <p class="sr-only" role="status" aria-live="polite">
                 {{
@@ -897,12 +902,16 @@ function refreshDashboard(): void {
                         type="button"
                         :aria-pressed="activePanel === panel.value"
                         :aria-controls="
-                            panel.value === 'b3' ? 'limbah' : 'faba'
+                            supervisorHome
+                                ? 'dashboard-analysis'
+                                : panel.value === 'b3'
+                                  ? 'limbah'
+                                  : 'faba'
                         "
                         class="min-h-11 rounded-lg px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
                         :class="
                             activePanel === panel.value
-                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200'
+                                ? 'border-b-2 border-emerald-700 font-semibold text-emerald-800 dark:text-emerald-300'
                                 : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-900'
                         "
                         @click="activePanel = panel.value as 'b3' | 'faba'"
@@ -963,6 +972,61 @@ function refreshDashboard(): void {
                     </button>
                 </div>
             </div>
+            <section
+                v-if="supervisorHome"
+                id="dashboard-analysis"
+                aria-label="Analisis laporan"
+                data-report
+            >
+                <WasteFlowChart
+                    v-if="activePanel === 'b3'"
+                    :data="wasteChart"
+                    :organization-id="filters.organization_id"
+                />
+                <FabaTrendChart v-else :data="fabaChart" />
+            </section>
+            <details
+                v-if="handover?.supervisor && operatorPlans.length"
+                class="rounded-xl border p-4"
+            >
+                <summary class="min-h-11 cursor-pointer font-medium">
+                    Tugas aktif hari ini · Belum diambil ({{
+                        operatorPlans.filter((p) => !p.claim?.owner).length
+                    }}) · Menunggu serah terima ({{
+                        operatorPlans.filter((p) => p.claim?.recipient).length
+                    }})
+                </summary>
+                <div
+                    v-for="plan in operatorPlans"
+                    :key="plan.id"
+                    class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+                >
+                    <PlanIdentity :plan="plan" />
+                    <ShiftAction
+                        :panel="handover"
+                        :plan="plan.id"
+                        :claim="plan.claim"
+                    />
+                </div>
+            </details>
+            <nav v-if="teamHome" class="flex flex-wrap gap-3 text-sm">
+                <Link
+                    v-if="hasPermission('waste_types.view')"
+                    :href="readiness()"
+                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
+                    >Kesiapan data master</Link
+                >
+                <Link
+                    v-if="
+                        hasPermission('waste_hauling.view_all') &&
+                        hasPermission('waste_records.view_all')
+                    "
+                    :href="insights()"
+                    class="inline-flex min-h-11 items-center rounded-lg border px-4"
+                    >Analisis pengangkutan</Link
+                >
+            </nav>
+
             <ActionCenter
                 :key="activePanel"
                 :section="activePanel"
@@ -1066,7 +1130,11 @@ function refreshDashboard(): void {
             >
                 <h2 id="limbah-title" class="sr-only">Limbah B3</h2>
                 <div
-                    class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"
+                    v-if="!supervisorHome"
+                    class="grid items-start gap-4"
+                    :class="{
+                        'xl:grid-cols-[minmax(0,1fr)_320px]': !decisions,
+                    }"
                 >
                     <WasteFlowChart
                         :data="wasteChart"
@@ -1173,9 +1241,10 @@ function refreshDashboard(): void {
             >
                 <h2 id="faba-title" class="sr-only">FABA</h2>
                 <div
+                    v-if="!supervisorHome"
                     :class="{
                         'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]':
-                            hasPermission('faba_approvals.view'),
+                            !decisions && hasPermission('faba_approvals.view'),
                     }"
                 >
                     <FabaTrendChart :data="fabaChart" /><TaskListPanel

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse, compileTemplate } from '@vue/compiler-sfc';
 import ts from 'typescript';
+import { computed, ref, watch } from 'vue';
 
 const read = (name) =>
     readFileSync(
@@ -201,4 +202,103 @@ test('long help is available by pointer, keyboard and touch without submitting f
     const plans = read('pages/waste-management/hauling-plans/Index');
     assert.match(plans, /<InfoHint label="filter tanggal masuk"/);
     assert.match(plans, /role="alert"[^>]*>\s*Pilih catatan dengan satuan yang sama/);
+});
+
+test('Supervisor puts decisions before reports with keyboard-accessible monthly values', () => {
+    const queue = read('components/dashboard/DecisionList');
+    const chart = read('components/dashboard/WasteFlowChart');
+    assert.ok(main.indexOf('<DecisionList') > 0);
+    assert.ok(main.indexOf('<DecisionList') < main.indexOf('data-report'));
+    assert.match(queue, /:href="task.href"/);
+    assert.match(queue, /scope="row"/);
+    assert.match(chart, /<details[^>]*data-monthly/);
+    assert.match(chart, /Lihat data per bulan/);
+    assert.match(chart, /<caption/);
+    for (const source of [queue, chart]) {
+        const { descriptor } = parse(source);
+        assert.deepEqual(
+            compileTemplate({
+                source: descriptor.template.content,
+                filename: 'view.vue',
+                id: 'view',
+            }).errors,
+            [],
+        );
+    }
+});
+
+test('B3 distinguishes stock from risks and never fills a missing unit with another unit', () => {
+    const source = parse(read('components/dashboard/WasteFlowChart')).descriptor
+        .scriptSetup.content;
+    const script = ts
+        .transpileModule(source, {
+            compilerOptions: {
+                module: ts.ModuleKind.ESNext,
+                target: ts.ScriptTarget.ES2022,
+            },
+        })
+        .outputText.replace(/^import[\s\S]*?from ['"][^'"]+['"];\s*/gm, '')
+        .replace(/export \{\};?/g, '');
+    const data = ref(
+        [12, 5, 7, 8, 20, 9].map((qty, i) => ({
+            month: i + 7,
+            year: 2026,
+            unit: 'ton',
+            approved_input_quantity: qty,
+            hauled_quantity: [3, 4, 8, 10, 9, 6][i],
+            closing_backlog_quantity: [9, 10, 9, 7, 18, 21][i],
+            expired_backlog_quantity: 0,
+            expiring_soon_backlog_quantity: i === 5 ? 2 : 0,
+            unit_series:
+                i === 5
+                    ? {
+                          L: {
+                              unit: 'L',
+                              month: 12,
+                              year: 2026,
+                              closing_backlog_quantity: 90,
+                          },
+                      }
+                    : {},
+        })),
+    ).value;
+    const deps = {
+        computed,
+        ref,
+        watch,
+        defineProps: () => ({ data }),
+        dashboardChartPalette: {},
+        dashboardChartPreset: {},
+    };
+    const view = new Function(
+        ...Object.keys(deps),
+        script +
+            ';return {wasteChartOption,totalInput,totalCompleted,latestBacklog,latestSoon,selectedUnit,complete,rows};',
+    )(...Object.values(deps));
+    assert.deepEqual(
+        view.wasteChartOption.value.series.map((series) => series.type),
+        ['bar', 'bar', 'line'],
+    );
+    assert.deepEqual(
+        [
+            view.totalInput.value,
+            view.totalCompleted.value,
+            view.latestBacklog.value,
+            view.latestSoon.value,
+        ],
+        [61, 40, 21, 2],
+    );
+    assert.equal(view.complete.value, true);
+    data[0].closing_backlog_quantity = 19;
+    data[5].expired_backlog_quantity = 3;
+    assert.equal(view.wasteChartOption.value.series[2].data[0], 19);
+    assert.equal(view.complete.value, true);
+    data[2].hauled_quantity = null;
+    assert.equal(view.complete.value, false);
+    view.selectedUnit.value = 'L';
+    assert.equal(view.complete.value, false);
+    assert.deepEqual(
+        view.rows.value.map((row) => row.unit),
+        ['L'],
+    );
 });
