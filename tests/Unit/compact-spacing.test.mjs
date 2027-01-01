@@ -267,3 +267,29 @@ test('record revisions, transaction decisions and wide tables have accessible co
     assert.match(navigation, /approvals.review.url/);
     assert.match(navigation, /reports.index.url\(\{ query \}\)/);
 });
+
+test('shared form controls preserve focus, validation, and touch targets in the workspace', () => {
+    const field = read('components/ui/field-control.ts');
+    for (const token of [
+        'focus-visible:ring-[3px]',
+        'aria-invalid:border-destructive',
+        'disabled:opacity-50',
+        'rounded-lg',
+    ]) {
+        assert.ok(field.includes(token));
+    }
+    for (const control of [
+        'input/Input',
+        'select/SelectTrigger',
+        'textarea/Textarea',
+    ]) {
+        assert.match(
+            read('components/ui/' + control + '.vue'),
+            /cn\(\s*fieldControl,/,
+        );
+    }
+    assert.match(read('css/design-tokens.css'), /--touch-target: 2.75rem/);
+    assert.match(read('../css/app.css'), /min-height: var\(--touch-target\)/);
+    assert.match(read('components/ui/badge/index.ts'), /warning:.*amber/);
+    assert.match(read('components/ui/badge/index.ts'), /success:.*emerald/);
+});

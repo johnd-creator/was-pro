@@ -2,8 +2,11 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { onMounted, onUnmounted } from 'vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
+import { appNavigationItems } from '@/lib/app-navigation';
+import { organizationDestination } from '@/lib/organization-context';
 import { dashboard } from '@/routes';
 
+defineProps<{ roleLabel: string }>();
 const page = usePage();
 const { context, scopedUrl } = useOrganizationContext();
 let removeListener: (() => void) | undefined;
@@ -19,61 +22,74 @@ onMounted(() => {
 onUnmounted(() => removeListener?.());
 
 function selectOrganization(event: Event): void {
-    const id = (event.target as HTMLSelectElement).value;
-    if (id) router.get(dashboard(), { organization_id: id });
+    const select = event.target as HTMLSelectElement;
+    const id = select.value;
+    const current = context.value;
+    select.value = current?.organization?.id ?? '';
+    if (
+        !current?.can_select ||
+        id === current.organization?.id ||
+        !current.choices.some((choice) => choice.id === id)
+    )
+        return;
+    const destinations = current.is_global
+        ? []
+        : appNavigationItems.flatMap(
+              (group) =>
+                  group.items?.flatMap((item) =>
+                      typeof item.href === 'string' ? [item.href] : [],
+                  ) ?? [],
+          );
+    router.get(
+        organizationDestination(page.url, destinations, dashboard.url(), id),
+        {},
+        { preserveState: false, preserveScroll: false, replace: true },
+    );
 }
 </script>
 
 <template>
-    <section
-        v-if="context"
-        aria-label="Konteks organisasi"
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900"
-    >
-        <div class="min-w-0">
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {{
-                    context.is_global
-                        ? 'Administrasi: di luar filter UBP operasional'
-                        : context.can_select
-                          ? 'Organisasi operasional aktif'
-                          : 'Organisasi akun Anda'
-                }}
+    <section aria-label="Konteks organisasi" class="contents">
+        <div
+            class="order-1 min-w-0 flex-1 text-sm leading-tight text-foreground"
+        >
+            <p v-if="context?.is_global" class="font-semibold">
+                Administrasi global
             </p>
             <p
-                v-if="context.organization"
-                class="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                v-else-if="context?.organization"
+                class="font-semibold wrap-anywhere"
             >
                 {{ context.organization.name }}
-                <span class="font-normal text-slate-500"
+                <span class="font-normal text-muted-foreground"
                     >({{ context.organization.code }})</span
                 >
             </p>
             <p
-                v-else
-                class="text-sm font-semibold text-amber-800 dark:text-amber-200"
+                v-else-if="context"
+                class="text-xs font-medium text-amber-800 dark:text-amber-200"
             >
                 {{
                     context.can_select
-                        ? 'Pilih organisasi sebelum membuka data operasional'
-                        : 'Organisasi belum ditetapkan pada akun'
+                        ? 'Pilih organisasi'
+                        : 'Organisasi belum ditetapkan'
                 }}
             </p>
-            <p
-                v-if="context.is_global && context.organization"
-                class="text-xs text-slate-500"
-            >
-                Pilihan di atas berlaku saat kembali ke Limbah / FABA.
+            <p class="text-xs text-muted-foreground">
+                {{ roleLabel === 'Coordinator' ? 'Koordinator' : roleLabel }}
             </p>
         </div>
         <label
-            v-if="context.can_select && page.component !== 'Dashboard'"
-            class="flex max-w-full flex-col gap-1 text-xs text-slate-600 dark:text-slate-300"
+            v-if="context?.can_select && page.component !== 'Dashboard'"
+            class="order-3 flex w-full min-w-0 items-center gap-2 sm:order-1 sm:w-auto sm:max-w-[42%]"
         >
-            Pilih organisasi operasional
+            <span class="shrink-0 text-xs font-medium text-muted-foreground">{{
+                context.is_global ? 'B3 dan FABA' : 'Ganti unit'
+            }}</span>
             <select
+                aria-label="Pilih organisasi operasional"
                 :value="context.organization?.id ?? ''"
-                class="min-h-11 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100"
+                class="min-h-11 w-full max-w-72 min-w-0 truncate rounded-lg border border-input bg-card px-1 text-base sm:px-2 sm:text-sm"
                 @change="selectOrganization"
             >
                 <option value="" disabled>Pilih organisasi</option>

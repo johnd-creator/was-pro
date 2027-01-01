@@ -380,8 +380,8 @@ function formatModuleName(module: string): string {
                                         <Badge
                                             :variant="
                                                 isDirty(role.id)
-                                                    ? 'default'
-                                                    : 'outline'
+                                                    ? 'warning'
+                                                    : 'success'
                                             "
                                         >
                                             {{

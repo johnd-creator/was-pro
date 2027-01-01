@@ -13,6 +13,7 @@ import ShiftAction from '@/components/dashboard/ShiftAction.vue';
 import TaskListPanel from '@/components/dashboard/TaskListPanel.vue';
 import WasteFlowChart from '@/components/dashboard/WasteFlowChart.vue';
 import Link from '@/components/OrganizationLink.vue';
+import { buttonVariants } from '@/components/ui/button';
 
 // UI components
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -411,11 +412,6 @@ function refreshDashboard(): void {
             </p>
             <header class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p
-                        class="text-xs font-medium text-slate-500 dark:text-slate-400"
-                    >
-                        {{ organizationName }} · Operator
-                    </p>
                     <h1
                         class="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white"
                     >
@@ -428,21 +424,25 @@ function refreshDashboard(): void {
                 <Link
                     v-if="canCreateRecord"
                     :href="wasteManagementRoutes.records.create.url()"
-                    class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                    :class="buttonVariants()"
                 >
                     + Catat limbah B3
                 </Link>
                 <Link
                     v-if="canCreateFabaProduction"
                     :href="wasteManagementRoutes.faba.production.create.url()"
-                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    :class="
+                        buttonVariants({ variant: 'outline', class: 'px-3' })
+                    "
                 >
                     Input produksi FABA
                 </Link>
                 <Link
                     v-if="canCreateFabaUtilization"
                     :href="wasteManagementRoutes.faba.utilization.create.url()"
-                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    :class="
+                        buttonVariants({ variant: 'outline', class: 'px-3' })
+                    "
                 >
                     Pemanfaatan FABA
                 </Link>
@@ -465,13 +465,16 @@ function refreshDashboard(): void {
             >
                 <p v-if="!workQueue" role="alert">
                     Antrean belum dapat dimuat.
-                    <button class="underline" @click="refreshDashboard">
+                    <button
+                        class="min-h-11 underline"
+                        @click="refreshDashboard"
+                    >
                         Coba lagi
                     </button>
                 </p>
                 <template v-else>
                     <nav
-                        class="grid grid-cols-3 gap-2"
+                        class="grid grid-cols-3 gap-1 sm:gap-2"
                         aria-label="Status tugas"
                     >
                         <Link
@@ -481,7 +484,7 @@ function refreshDashboard(): void {
                             :aria-current="
                                 key === workQueue.group ? 'page' : undefined
                             "
-                            class="flex min-h-11 flex-col items-center justify-center rounded-lg p-1.5 text-center text-xs font-medium wrap-anywhere"
+                            class="flex min-h-11 flex-col items-center justify-center rounded-lg px-0.5 py-1.5 text-center text-xs font-medium wrap-anywhere sm:px-1.5"
                             :class="
                                 key === workQueue.group
                                     ? 'bg-primary text-primary-foreground'
@@ -667,7 +670,12 @@ function refreshDashboard(): void {
                                     },
                                 })
                             "
-                            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            :class="
+                                buttonVariants({
+                                    variant: 'outline',
+                                    class: 'px-3',
+                                })
+                            "
                         >
                             Catat realisasi
                         </Link>
@@ -740,7 +748,7 @@ function refreshDashboard(): void {
                                 hasPermission('waste_records.reject'))
                         "
                         :href="reviewUrl('b3')"
-                        class="flex min-h-11 items-center rounded-lg bg-primary px-3 text-primary-foreground"
+                        :class="buttonVariants()"
                         >Periksa catatan B3</Link
                     >
                     <Link

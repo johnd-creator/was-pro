@@ -4,6 +4,14 @@
  */
 
 :root {
+    --waspro-green: #08754f;
+    --waspro-ink: #152338;
+    --waspro-secondary: #52647a;
+    --waspro-canvas: #f6f8fa;
+    --waspro-line: #dbe3ea;
+    --waspro-focus: #1d4ed8;
+    --touch-target: 2.75rem;
+
     /* ============================================
        SPACING SCALE (4/8px base)
        ============================================ */

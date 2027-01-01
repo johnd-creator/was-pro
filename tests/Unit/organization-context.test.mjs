@@ -5,7 +5,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@vue/compiler-sfc';
 import ts from 'typescript';
-import { scopeOrganizationUrl } from '../../resources/js/lib/organization-context.ts';
+import {
+    organizationDestination,
+    scopeOrganizationUrl,
+} from '../../resources/js/lib/organization-context.ts';
 
 const origin = 'https://waspro.example';
 const organization = 'synthetic-alpha';
@@ -120,4 +123,51 @@ test('all operational Inertia calls explicitly bind the displayed organization',
         `Expected broad operational request coverage, inspected ${count}`,
     );
     assert.deepEqual(unscoped, []);
+});
+
+test('switching organizations preserves only portable filters on known destinations', () => {
+    const list = '/waste-management/records';
+    const change = (path) =>
+        organizationDestination(path, [list], '/dashboard', 'beta');
+    assert.equal(
+        change(
+            list +
+                '?organization_id=alpha&month=2026-12&status=pending&source_id=secret&search=alpha&page=5#detail',
+        ),
+        list + '?organization_id=beta&month=2026-12&status=pending',
+    );
+    assert.equal(
+        change(list + '?month=13&status=uuid-12&year=2026'),
+        list + '?organization_id=beta&year=2026',
+    );
+    for (const path of [
+        list + '/old-id',
+        list + '/create',
+        '/admin/users',
+        'https://other.example' + list,
+    ]) {
+        assert.equal(change(path), '/dashboard?organization_id=beta');
+    }
+});
+
+test('workspace navigation retains accessible menu state and resets the page on tenant change', () => {
+    const component = (name) =>
+        readFileSync(
+            new URL(
+                '../../resources/js/components/' + name + '.vue',
+                import.meta.url,
+            ),
+            'utf8',
+        );
+    const nav = component('NavMain');
+    assert.match(nav, /:aria-current=/);
+    assert.match(nav, /:aria-expanded=/);
+    assert.match(nav, /isCurrentUrl\(item.href\) \? page.url : item.href/);
+    assert.match(
+        component('ui/sidebar/Sidebar'),
+        /close-auto-focus.prevent="restoreTrigger"/,
+    );
+    assert.match(component('ui/sidebar/SidebarTrigger'), /:aria-expanded=/);
+    assert.match(component('OrganizationContextBar'), /preserveState: false/);
+    assert.match(component('AppSidebarHeader'), /preserveState: !switching/);
 });
