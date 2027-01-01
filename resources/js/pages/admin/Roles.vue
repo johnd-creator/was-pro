@@ -280,52 +280,52 @@ function formatModuleName(module: string): string {
                         <div class="space-y-5">
                             <div class="space-y-3">
                                 <Heading title="Akses Peran" />
+                                <p class="text-sm text-muted-foreground">
+                                    Peran dan hak akses berlaku untuk seluruh
+                                    organisasi.
+                                </p>
+                                <a
+                                    v-if="can_manage && activity?.length"
+                                    href="#administrative-history"
+                                    class="inline-flex min-h-11 items-center text-sm font-semibold underline"
+                                    >Lihat riwayat administrasi</a
+                                >
                             </div>
 
-                            <div class="grid gap-3 sm:grid-cols-3">
-                                <div
-                                    class="wm-hero-stat-card wm-hero-stat-neutral"
-                                >
-                                    <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400"
-                                    >
+                            <dl
+                                class="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center sm:text-left"
+                            >
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
                                         Peran
-                                    </p>
-                                    <p
-                                        class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
                                     >
                                         {{ roles.length }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div
-                                    class="wm-hero-stat-card wm-hero-stat-blue"
-                                >
-                                    <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-blue-700/80 uppercase"
-                                    >
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
                                         Modul
-                                    </p>
-                                    <p
-                                        class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
                                     >
                                         {{ modules.length }}
-                                    </p>
+                                    </dd>
                                 </div>
-                                <div
-                                    class="wm-hero-stat-card wm-hero-stat-emerald"
-                                >
-                                    <p
-                                        class="text-[11px] font-semibold tracking-[0.14em] text-emerald-700/80 uppercase"
-                                    >
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
                                         Hak akses
-                                    </p>
-                                    <p
-                                        class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-100"
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
                                     >
                                         {{ permissions.length }}
-                                    </p>
+                                    </dd>
                                 </div>
-                            </div>
+                            </dl>
                         </div>
                     </div>
                 </section>
@@ -591,6 +591,7 @@ function formatModuleName(module: string): string {
             </div>
         </div>
         <section
+            id="administrative-history"
             v-if="can_manage && activity?.length"
             class="m-4 space-y-2 rounded-xl border bg-card p-4"
         >
