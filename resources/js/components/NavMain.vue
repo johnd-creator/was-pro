@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import Link from '@/components/OrganizationLink.vue';
 import {
+    useSidebar,
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
@@ -11,13 +12,16 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { toUrl } from '@/lib/utils';
 import type { NavItem, NavItemWithRequiredHref } from '@/types';
 
 const props = defineProps<{
     items: NavItem[];
 }>();
 
-const { isCurrentUrl } = useCurrentUrl();
+const { state, isMobile, setOpenMobile } = useSidebar();
+const compact = computed(() => !isMobile.value && state.value === 'collapsed');
+const { currentUrl, isCurrentUrl } = useCurrentUrl();
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 
@@ -45,25 +49,16 @@ const storeState = (state: Record<string, boolean>) => {
 
 const collapsedSections = ref<Record<string, boolean>>(getStoredState());
 
-// Smart default collapse states based on section importance
-const getDefaultCollapsed = (title: string): boolean => {
-    const stored = getStoredState();
-    if (stored[title] !== undefined) {
-        return stored[title];
-    }
-
-    // Smart defaults
-    const alwaysExpanded = ['Dashboard', 'Operasional Limbah'];
-    const alwaysCollapsed = ['Data Master', 'Administrasi'];
-
-    if (alwaysExpanded.includes(title)) return false;
-    if (alwaysCollapsed.includes(title)) return true;
-
-    return false; // Default to expanded
+const getDefaultCollapsed = (title: string) => {
+    const role = (user.value as { role_slug?: string } | undefined)?.role_slug;
+    return role !== 'operator' || title !== 'FABA';
 };
 
 const isSectionCollapsed = (title: string): boolean => {
-    return collapsedSections.value[title] ?? getDefaultCollapsed(title);
+    return (
+        !compact.value &&
+        (collapsedSections.value[title] ?? getDefaultCollapsed(title))
+    );
 };
 
 const toggleSection = (title: string) => {
@@ -73,15 +68,6 @@ const toggleSection = (title: string) => {
     };
     storeState(collapsedSections.value);
 };
-
-// Watch for changes and persist
-watch(
-    collapsedSections,
-    (newState) => {
-        storeState(newState);
-    },
-    { deep: true },
-);
 
 function canView(item: NavItem): boolean {
     if (
@@ -182,19 +168,72 @@ const directItems = computed(() => visibleItems.value.filter(isDirectItem));
 const sectionItems = computed<NavItem[]>(() =>
     visibleItems.value.filter((item) => item.items && item.items.length > 0),
 );
+const activeItem = computed(() => {
+    const items = visibleItems.value
+        .flatMap((item) => item.items ?? [item])
+        .filter(hasHref);
+    return items
+        .filter((item) => {
+            const path = toUrl(item.href).split('?')[0];
+            return (
+                isCurrentUrl(item.href) ||
+                currentUrl.value.startsWith(path + '/')
+            );
+        })
+        .sort((a, b) => toUrl(b.href).length - toUrl(a.href).length)[0];
+});
+
+watch(
+    activeItem,
+    (item) => {
+        if (!item) return;
+        const section = sectionItems.value.find((group) =>
+            group.items?.includes(item),
+        );
+        if (section) collapsedSections.value[section.title] = false;
+    },
+    { immediate: true },
+);
+
+function destination(item: NavItemWithRequiredHref) {
+    return isCurrentUrl(item.href) ? page.url : item.href;
+}
+
+function closeDrawer(event: MouseEvent) {
+    if (
+        isMobile.value &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.altKey
+    )
+        setOpenMobile(false);
+}
 </script>
 
 <template>
-    <div class="space-y-3 px-2 py-2">
+    <div class="space-y-2 px-2 py-2">
         <SidebarMenu v-if="directItems.length > 0" class="gap-1">
             <SidebarMenuItem v-for="item in directItems" :key="item.title">
                 <SidebarMenuButton
                     as-child
                     size="lg"
-                    :is-active="isCurrentUrl(item.href)"
-                    class="group/direct h-auto rounded-xl border border-transparent bg-transparent px-3 py-2.5 text-sidebar-foreground/88 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:border-sidebar-primary/20 data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-lg data-[active=true]:shadow-emerald-950/20"
+                    :tooltip="item.title"
+                    :is-active="activeItem === item"
+                    class="h-auto min-h-11 rounded-lg px-3 py-2 text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground"
                 >
-                    <Link :href="item.href">
+                    <Link
+                        :href="destination(item)"
+                        :aria-label="item.title"
+                        :aria-current="
+                            activeItem === item
+                                ? isCurrentUrl(item.href)
+                                    ? 'page'
+                                    : 'location'
+                                : undefined
+                        "
+                        @click="closeDrawer"
+                    >
                         <component :is="item.icon" class="size-4" />
                         <span
                             class="text-sm font-semibold text-current group-data-[collapsible=icon]:hidden"
@@ -211,10 +250,11 @@ const sectionItems = computed<NavItem[]>(() =>
             class="px-0 py-0"
         >
             <SidebarGroupLabel
+                v-if="!compact"
                 as="button"
                 type="button"
                 :aria-expanded="!isSectionCollapsed(section.title)"
-                class="flex min-h-11 w-full cursor-pointer items-center justify-between px-2 text-[11px] font-semibold tracking-[0.18em] text-sidebar-foreground/75 uppercase transition-colors select-none hover:text-sidebar-foreground/88"
+                class="flex min-h-11 w-full cursor-pointer items-center justify-between px-2 text-xs font-semibold tracking-wider text-sidebar-foreground/75 uppercase transition-colors select-none hover:text-sidebar-foreground/88"
                 @click="toggleSection(section.title)"
             >
                 <span>{{ section.title }}</span>
@@ -224,7 +264,7 @@ const sectionItems = computed<NavItem[]>(() =>
                             ? ChevronRight
                             : ChevronDown
                     "
-                    class="size-3 transition-transform duration-200"
+                    class="size-4"
                 />
             </SidebarGroupLabel>
             <SidebarMenu
@@ -238,10 +278,22 @@ const sectionItems = computed<NavItem[]>(() =>
                     <template v-if="hasHref(item)">
                         <SidebarMenuButton
                             as-child
-                            :is-active="isCurrentUrl(item.href)"
-                            class="group/item h-auto rounded-xl px-3 py-2 text-sidebar-foreground/78 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
+                            :tooltip="item.title"
+                            :is-active="activeItem === item"
+                            class="h-auto min-h-11 rounded-lg px-3 py-2 text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground"
                         >
-                            <Link :href="item.href">
+                            <Link
+                                :href="destination(item)"
+                                :aria-label="item.title"
+                                :aria-current="
+                                    activeItem === item
+                                        ? isCurrentUrl(item.href)
+                                            ? 'page'
+                                            : 'location'
+                                        : undefined
+                                "
+                                @click="closeDrawer"
+                            >
                                 <component :is="item.icon" class="size-4" />
                                 <span
                                     class="text-sm font-medium text-current group-data-[collapsible=icon]:hidden"

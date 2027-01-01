@@ -4,6 +4,7 @@ import { Bell, ChevronDown, Moon, Sun } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { index as notificationIndex } from '@/actions/App/Http/Controllers/WasteManagement/OperationalInboxController';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import OrganizationContextBar from '@/components/OrganizationContextBar.vue';
 import Link from '@/components/OrganizationLink.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -120,33 +121,12 @@ const isOperatorDashboard = computed(
     () => isDashboardPage.value && page.props?.taskContext === 'operator',
 );
 const isSuperAdmin = computed(() => user.value?.is_super_admin === true);
-const organizationContext = computed(
-    () =>
-        page.props?.organizationContext as
-            | {
-                  organization: {
-                      id: string;
-                      name: string;
-                      code: string;
-                  } | null;
-                  can_select: boolean;
-              }
-            | undefined,
-);
 const userRoleLabel = computed(
     () =>
         (user.value as { role_name?: string | null } | undefined)?.role_name ??
         header.value?.user?.role ??
-        'User',
+        'Pengguna',
 );
-const userContextLabel = computed(() => {
-    const orgName =
-        organizationContext.value?.organization?.name ??
-        header.value?.organization_name;
-    return orgName
-        ? `${orgName} · ${userRoleLabel.value}`
-        : userRoleLabel.value;
-});
 const isDarkAppearance = computed(() => resolvedAppearance.value === 'dark');
 const appearanceToggleLabel = computed(() =>
     isDarkAppearance.value ? 'Ubah ke mode terang' : 'Ubah ke mode gelap',
@@ -265,7 +245,7 @@ watch(
     { immediate: true },
 );
 
-function applyDashboardFilters(): void {
+function applyDashboardFilters(switching = false): void {
     const payload: Record<string, string> = {};
 
     if (snapshotForm.month) {
@@ -276,10 +256,23 @@ function applyDashboardFilters(): void {
         payload.organization_id = snapshotForm.organization_id;
     }
 
+    const params = new URL(page.url, window.location.origin).searchParams;
+    const group = params.get('review');
+    if (group && ['all', 'b3', 'hauling', 'faba'].includes(group)) {
+        payload.review = group;
+        const reviewPage = params.get('review_page');
+        if (!switching && reviewPage && /^[1-9]\d*$/.test(reviewPage))
+            payload.review_page = reviewPage;
+    }
     router.get(dashboardRoute(), payload, {
-        preserveState: true,
-        preserveScroll: true,
+        preserveState: !switching,
+        preserveScroll: !switching,
         replace: true,
+        onFinish: () => {
+            if (switching)
+                snapshotForm.organization_id =
+                    dashboardFilters.value?.organization_id ?? '';
+        },
     });
 }
 
@@ -290,8 +283,14 @@ function selectMonth(value: string): void {
 }
 
 function selectOrganization(value: unknown): void {
-    snapshotForm.organization_id = value == null ? '' : String(value);
-    applyDashboardFilters();
+    if (
+        !isSuperAdmin.value ||
+        !availableOrganizations.value.some((org) => org.id === value) ||
+        value === dashboardFilters.value?.organization_id
+    )
+        return;
+    snapshotForm.organization_id = String(value);
+    applyDashboardFilters(true);
 }
 
 function showPreviousYear(): void {
@@ -340,17 +339,11 @@ function toggleAppearance(): void {
 
 <template>
     <header
-        class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-sidebar-border/70 bg-white px-4 py-2 md:px-5 lg:gap-x-4 dark:bg-slate-950"
+        class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-border bg-card px-2 py-2 md:px-5 lg:gap-x-4 dark:bg-slate-950"
     >
         <div class="contents">
-            <div
-                class="order-1 flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-slate-500 dark:text-slate-300"
-            >
-                <SidebarTrigger class="-ml-1" />
-                <template v-if="breadcrumbs && breadcrumbs.length > 0">
-                    <Breadcrumbs :breadcrumbs="breadcrumbs" />
-                </template>
-            </div>
+            <SidebarTrigger class="order-1 -ml-1" />
+            <OrganizationContextBar :role-label="userRoleLabel" />
 
             <div
                 v-if="isDashboardPage && !isOperatorDashboard && isSuperAdmin"
@@ -436,7 +429,10 @@ function toggleAppearance(): void {
                     :model-value="snapshotForm.organization_id"
                     @update:model-value="selectOrganization"
                 >
-                    <SelectTrigger class="h-11 w-full min-w-0 sm:w-[220px]">
+                    <SelectTrigger
+                        aria-label="Pilih organisasi operasional"
+                        class="h-11 w-full min-w-0 sm:w-[220px]"
+                    >
                         <SelectValue placeholder="Pilih organisasi" />
                     </SelectTrigger>
                     <SelectContent>
@@ -515,20 +511,16 @@ function toggleAppearance(): void {
                 <DropdownMenuTrigger as-child>
                     <Button
                         variant="ghost"
-                        class="wm-trigger-ghost flex items-center gap-3 rounded-full px-2"
+                        :aria-label="'Menu akun ' + user.name"
+                        class="wm-trigger-ghost flex min-h-11 items-center gap-1 rounded-full px-1 sm:gap-3 sm:px-2"
                     >
                         <div
-                            class="hidden flex-col items-end text-left text-xs xl:flex"
+                            class="hidden max-w-36 flex-col items-end text-left text-xs xl:flex"
                         >
                             <span
-                                class="font-semibold text-slate-900 dark:text-slate-100"
+                                class="max-w-full truncate font-semibold text-slate-900 dark:text-slate-100"
                                 >{{ user.name }}</span
                             >
-                            <span
-                                class="text-[10px] text-slate-500 dark:text-slate-400"
-                            >
-                                {{ userContextLabel }}
-                            </span>
                         </div>
                         <Avatar
                             class="size-9 border border-blue-200 bg-blue-50 dark:border-blue-900/70 dark:bg-blue-950/60"
@@ -539,7 +531,9 @@ function toggleAppearance(): void {
                                 {{ getInitials(user.name) }}
                             </AvatarFallback>
                         </Avatar>
-                        <ChevronDown class="h-4 w-4 text-muted-foreground" />
+                        <ChevronDown
+                            class="hidden h-4 w-4 text-muted-foreground sm:block"
+                        />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -549,6 +543,12 @@ function toggleAppearance(): void {
                     <UserMenuContent :user="user" />
                 </DropdownMenuContent>
             </DropdownMenu>
+        </div>
+        <div
+            v-if="breadcrumbs && breadcrumbs.length > 1"
+            class="order-4 w-full min-w-0 overflow-x-auto px-2 text-sm"
+        >
+            <Breadcrumbs :breadcrumbs="breadcrumbs" />
         </div>
     </header>
 </template>

@@ -3,7 +3,6 @@ import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
-import OrganizationContextBar from '@/components/OrganizationContextBar.vue';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -19,11 +18,11 @@ withDefaults(defineProps<Props>(), {
     <AppShell variant="sidebar">
         <AppSidebar />
         <AppContent
+            data-workspace
             variant="sidebar"
             class="overflow-x-hidden [--card-gap:0.75rem] [--card-padding:1rem]"
         >
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
-            <OrganizationContextBar />
             <slot />
         </AppContent>
     </AppShell>

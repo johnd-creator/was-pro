@@ -9,7 +9,7 @@ const props = defineProps<{
   class?: HTMLAttributes["class"]
 }>()
 
-const { isMobile, state, toggleSidebar } = useSidebar()
+const { isMobile, state, openMobile, toggleSidebar } = useSidebar()
 </script>
 
 <template>
@@ -18,11 +18,11 @@ const { isMobile, state, toggleSidebar } = useSidebar()
     data-slot="sidebar-trigger"
     variant="ghost"
     size="icon"
-    :class="cn('h-7 w-7', props.class)"
-    @click="toggleSidebar"
+    :class="cn('size-11 shrink-0', props.class)"
+    type="button" :aria-expanded="isMobile ? openMobile : state === 'expanded'" @click="toggleSidebar"
   >
     <PanelLeftOpen v-if="isMobile || state === 'collapsed'" />
     <PanelLeftClose v-else />
-    <span class="sr-only">Toggle sidebar</span>
+    <span class="sr-only">{{ (isMobile ? openMobile : state === 'expanded') ? 'Ringkas menu utama' : 'Buka menu utama' }}</span>
   </Button>
 </template>

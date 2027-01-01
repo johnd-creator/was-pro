@@ -74,7 +74,7 @@
 */
 @layer base {
     :root {
-        --wm-bg-app: #f3f6fb;
+        --wm-bg-app: var(--waspro-canvas);
         --wm-bg-panel: rgba(255, 255, 255, 0.92);
         --wm-bg-panel-elevated: rgba(255, 255, 255, 0.98);
         --wm-bg-panel-critical: linear-gradient(
@@ -84,9 +84,9 @@
             rgba(254, 226, 226, 0.78)
         );
         --wm-bg-panel-work: rgba(248, 250, 252, 0.96);
-        --wm-text-primary: #0f172a;
+        --wm-text-primary: var(--waspro-ink);
         --wm-text-secondary: #334155;
-        --wm-text-muted: #64748b;
+        --wm-text-muted: var(--waspro-secondary);
         --wm-border-default: rgba(203, 213, 225, 0.9);
         --wm-border-strong: rgba(148, 163, 184, 0.9);
         --wm-border-danger: rgba(248, 113, 113, 0.55);
@@ -370,7 +370,7 @@
     --radius: 0.5rem;
     --sidebar-background: hsl(216 34% 13%);
     --sidebar-foreground: hsl(210 28% 94%);
-    --sidebar-primary: #08754f;
+    --sidebar-primary: var(--waspro-green);
     --sidebar-primary-foreground: hsl(0 0% 100%);
     --sidebar-accent: hsl(216 26% 18%);
     --sidebar-accent-foreground: hsl(210 20% 96%);
@@ -465,5 +465,58 @@
     /* Sky blue overlay for general panels */
     .wm-card-overlay-sky {
         @apply dark:before:pointer-events-none dark:before:absolute dark:before:inset-0 dark:before:bg-gradient-to-br dark:before:from-sky-500/3 dark:before:to-blue-500/3 dark:before:content-[''];
+    }
+}
+
+@layer base {
+    :root:not(.dark) [data-workspace] {
+        --primary: var(--waspro-green);
+        --primary-foreground: white;
+        --foreground: var(--waspro-ink);
+        --card-foreground: var(--waspro-ink);
+        --muted-foreground: var(--waspro-secondary);
+        --border: var(--waspro-line);
+        --input: #75849a;
+        --ring: var(--waspro-focus);
+        --background: var(--waspro-canvas);
+        color: var(--foreground);
+    }
+
+    [data-workspace] :is(h1, h2) {
+        text-wrap: pretty;
+    }
+    [data-workspace] :where(table) {
+        font-variant-numeric: tabular-nums;
+    }
+    [data-workspace] :where(input, select, textarea) {
+        scroll-margin-block: var(--spacing-xl);
+    }
+}
+
+:is([data-workspace], [data-sidebar='sidebar']) :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+[data-sidebar='sidebar'] :focus-visible {
+    outline-color: white;
+    outline-offset: -3px;
+}
+
+[data-mobile='true'][data-sidebar='sidebar'] {
+    animation: none;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+    [data-workspace]
+        :is(
+            [data-slot='button'],
+            [data-slot='input']:not([type='hidden']),
+            [data-slot='select-trigger']
+        ) {
+        min-height: var(--touch-target);
+    }
+    [data-workspace] [data-slot='button'] {
+        min-width: var(--touch-target);
     }
 }

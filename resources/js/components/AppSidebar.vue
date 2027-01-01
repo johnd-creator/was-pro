@@ -13,11 +13,13 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import {
     appFooterNavigationItems,
     appNavigationItems,
 } from '@/lib/app-navigation';
 import { dashboard as dashboardRoute } from '@/routes';
+const { context } = useOrganizationContext();
 </script>
 
 <template>
@@ -26,25 +28,39 @@ import { dashboard as dashboardRoute } from '@/routes';
         variant="inset"
         class="border-none bg-sidebar text-sidebar-foreground shadow-2xl shadow-slate-950/10"
     >
-        <SidebarHeader class="border-b border-sidebar-border/70 pb-3">
+        <SidebarHeader
+            class="border-b border-sidebar-border/70 pb-3 max-[769px]:pr-14"
+        >
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboardRoute()">
+                        <Link
+                            aria-label="Beranda WASPRO"
+                            :href="dashboardRoute()"
+                        >
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
             <p
-                class="mt-2 px-1 text-[10px] leading-tight font-semibold text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden"
+                class="mt-1 px-2 text-xs leading-tight font-semibold text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden min-[769px]:hidden"
             >
-                Waste Storage and Process Record Online
+                {{
+                    context?.is_global
+                        ? 'Administrasi global'
+                        : (context?.organization?.name ?? 'WASPRO')
+                }}
+                <span v-if="context?.organization && !context.is_global">
+                    · {{ context.organization.code }}</span
+                >
             </p>
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="appNavigationItems" />
+            <nav aria-label="Menu utama">
+                <NavMain :items="appNavigationItems" />
+            </nav>
         </SidebarContent>
 
         <SidebarFooter>
