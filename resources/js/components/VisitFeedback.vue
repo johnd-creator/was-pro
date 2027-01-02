@@ -91,7 +91,8 @@ function retry() {
     if (
         org &&
         !url.searchParams.has('organization_id') &&
-        url.pathname.startsWith('/waste-management/')
+        (url.pathname === '/dashboard' ||
+            url.pathname.startsWith('/waste-management/'))
     )
         url.searchParams.set('organization_id', org);
     router.get(
