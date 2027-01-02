@@ -1,16 +1,39 @@
 <script setup lang="ts">
 import type { PendingVisit } from '@inertiajs/core';
-import { router } from '@inertiajs/vue3';
-import { onUnmounted, ref } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { canRetryRead, failureMessage } from '@/lib/visit-feedback';
+import {
+    canRetryRead,
+    failureMessage,
+    sameReadContext,
+} from '@/lib/visit-feedback';
+import { login } from '@/routes';
 
+const page = usePage();
+const context = computed(() => {
+    const props = page.props as unknown as {
+        auth?: { user?: { id: string } };
+        organizationContext?: { organization?: { id: string } | null };
+    };
+    const user = props.auth?.user;
+    return user?.id
+        ? JSON.stringify([
+              user.id,
+              props.organizationContext?.organization?.id ?? null,
+          ])
+        : '';
+});
+const startedContext = new WeakMap<PendingVisit, string>();
+let retryContext = '';
+watch(context, clearNotice);
 const active = new Set<PendingVisit>();
 const loading = ref(false);
 const writing = ref(false);
 const message = ref('');
 const retryable = ref(false);
+const sessionExpired = ref(false);
 let retryVisit: PendingVisit | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -22,6 +45,7 @@ function dismiss() {
 }
 
 function clearNotice() {
+    sessionExpired.value = false;
     message.value = '';
     retryable.value = false;
     retryVisit = undefined;
@@ -35,6 +59,7 @@ function fail(status: number, requestUrl?: string) {
     );
     const visit = candidates.length === 1 ? candidates[0] : undefined;
     clearNotice();
+    sessionExpired.value = [401, 419].includes(status);
     message.value = failureMessage(
         status,
         candidates.some((v) => v.method !== 'get') || writing.value,
@@ -44,6 +69,7 @@ function fail(status: number, requestUrl?: string) {
         canRetryRead(visit.method, status, visit.url, location.origin)
     ) {
         retryVisit = visit;
+        retryContext = startedContext.get(visit) ?? '';
         retryable.value = true;
     }
 }
@@ -51,9 +77,25 @@ function fail(status: number, requestUrl?: string) {
 function retry() {
     const visit = retryVisit;
     if (!visit || active.size) return;
+    if (!sameReadContext(retryContext, context.value)) {
+        clearNotice();
+        return;
+    }
     clearNotice();
+    const url = new URL(visit.url);
+    const org = (
+        page.props.organizationContext as
+            | { organization?: { id: string } }
+            | undefined
+    )?.organization?.id;
+    if (
+        org &&
+        !url.searchParams.has('organization_id') &&
+        url.pathname.startsWith('/waste-management/')
+    )
+        url.searchParams.set('organization_id', org);
     router.get(
-        visit.url,
+        url,
         {},
         {
             preserveState: visit.preserveState,
@@ -86,6 +128,7 @@ const off = [
                 document.activeElement instanceof HTMLElement
                     ? document.activeElement
                     : undefined;
+        startedContext.set(visit, context.value);
         active.add(visit);
         writing.value = [...active].some((v) => v.method !== 'get');
         if (active.size === 1)
@@ -133,7 +176,7 @@ onUnmounted(() => {
 </script>
 <template>
     <div
-        class="pointer-events-none fixed inset-x-3 top-3 z-[100] mx-auto max-w-md"
+        class="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto max-w-md"
     >
         <div
             v-if="message"
@@ -142,6 +185,11 @@ onUnmounted(() => {
             class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-red-300 bg-card p-3 text-sm text-foreground shadow-lg dark:border-red-800"
         >
             <p class="min-w-40 flex-1">{{ message }}</p>
+            <Button v-if="sessionExpired" as-child
+                ><a :href="login().url" target="_blank" rel="noopener"
+                    >Masuk di tab baru</a
+                ></Button
+            >
             <Button
                 v-if="retryable"
                 type="button"

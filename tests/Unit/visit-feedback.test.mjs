@@ -5,6 +5,7 @@ import { displayQuantity } from '../../resources/js/lib/quantity.ts';
 import {
     failureMessage,
     canRetryRead,
+    sameReadContext,
 } from '../../resources/js/lib/visit-feedback.ts';
 
 test('missing measurements remain distinguishable from actual zero', () => {
@@ -34,4 +35,15 @@ test('retry is limited to transient same-origin reads, never mutations or denied
     assert.match(failureMessage(403, false), /Akses ditolak/);
     assert.match(failureMessage(0, true), /belum dapat dikonfirmasi/);
     assert.match(failureMessage(0, false), /Koneksi/);
+});
+
+test('retry rejects action and unknown GET endpoints and changed identity or tenant', () => {
+    for (const path of ['/logout','/user/two-factor-qr-code','/waste-management/records/export','/waste-management/records/create','/waste-management/faba/approve','/admin/users']) {
+        const url=new URL(path,'https://waspro.test');
+        assert.equal(canRetryRead('get',503,url,url.origin),false);
+    }
+    assert.equal(sameReadContext('user-a:org-a','user-a:org-b'),false);
+    assert.equal(sameReadContext('user-a:org-a','user-b:org-a'),false);
+    assert.equal(sameReadContext('',''),false);
+    assert.equal(sameReadContext('user-a:org-a','user-a:org-a'),true);
 });

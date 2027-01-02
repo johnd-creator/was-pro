@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue';
 import { computed, ref } from 'vue';
-import { canRetryRead, failureMessage } from '@/lib/visit-feedback';
+import { failureMessage } from '@/lib/visit-feedback';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
 export type UseTwoFactorAuthReturn = {
@@ -28,11 +28,10 @@ const fetchJson = async <T>(url: string): Promise<T> => {
 
     if (!response.ok) {
         if (
-            !canRetryRead(
-                'get',
-                response.status,
-                new URL(url, location.href),
-                location.origin,
+            !(
+                response.status === 408 ||
+                response.status === 429 ||
+                response.status >= 500
             )
         )
             retryAllowed.value = false;

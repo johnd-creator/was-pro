@@ -47,7 +47,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { failureMessage, canRetryRead } from '@/lib/visit-feedback';
+import { failureMessage } from '@/lib/visit-feedback';
 import type { BreadcrumbItem } from '@/types';
 
 interface OrganizationReadiness {
@@ -211,12 +211,11 @@ async function openPackage(org: Organization) {
     } catch {
         if (id === requestId) {
             previewFailed.value = failureMessage(status, false);
-            previewRetry.value = canRetryRead(
-                'get',
-                status,
-                url,
-                location.origin,
-            );
+            previewRetry.value =
+                status === 0 ||
+                status === 408 ||
+                status === 429 ||
+                status >= 500;
         }
     }
 }

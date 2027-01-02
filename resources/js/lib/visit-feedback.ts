@@ -21,6 +21,19 @@ export function canRetryRead(
     return (
         method === 'get' &&
         url.origin === origin &&
+        !url.username &&
+        !url.password &&
+        isSafeReadPath(url.pathname) &&
         (status === 0 || status === 408 || status === 429 || status >= 500)
     );
+}
+
+export function isSafeReadPath(path: string): boolean {
+    return /^\/(?:dashboard|waste-management\/(?:records|haulings|hauling-plans)(?:\/[0-9a-f-]{36})?|waste-management\/faba(?:\/(?:production|utilization|adjustments|approvals|recaps))?)$/.test(
+        path,
+    );
+}
+
+export function sameReadContext(before: string, current: string): boolean {
+    return before === current && before !== '';
 }
