@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Link from '@/components/OrganizationLink.vue';
+import { displayQuantity } from '@/lib/quantity';
 interface Props {
     items: {
         id: string;
@@ -50,16 +51,7 @@ defineProps<Props>();
                 <td
                     class="col-start-2 row-start-1 text-right font-medium tabular-nums md:p-2"
                 >
-                    {{
-                        task.quantity === null
-                            ? '—'
-                            : task.quantity.toLocaleString('id-ID', {
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 3,
-                              }) +
-                              ' ' +
-                              (task.unit ?? '')
-                    }}
+                    {{ displayQuantity(task.quantity, task.unit) }}
                 </td>
                 <td
                     class="col-start-1 row-start-3 text-xs text-muted-foreground md:p-2 md:text-sm"

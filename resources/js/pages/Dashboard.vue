@@ -22,6 +22,7 @@ import PlanIdentity from '@/components/waste-management/PlanIdentity.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { displayQuantity } from '@/lib/quantity';
 import { dashboard as dashboardRoute } from '@/routes';
 import { insights, readiness } from '@/routes/waste-management';
 import wasteManagementRoutes from '@/routes/waste-management';
@@ -380,6 +381,7 @@ const dashboardPanels = computed(() => [
 ]);
 
 function refreshDashboard(): void {
+    if (isRefreshing.value) return;
     refreshError.value = false;
     router.reload({
         onStart: () => {
@@ -502,8 +504,13 @@ function refreshDashboard(): void {
                         >
                             <div class="min-w-0 flex-1 basis-52 break-words">
                                 <p class="font-medium">
-                                    {{ task.title }} · {{ task.quantity }}
-                                    {{ task.unit }}
+                                    {{ task.title }} ·
+                                    {{
+                                        displayQuantity(
+                                            task.quantity,
+                                            task.unit,
+                                        )
+                                    }}
                                 </p>
                                 <p class="text-xs text-muted-foreground">
                                     Diperbarui

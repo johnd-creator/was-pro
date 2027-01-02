@@ -34,6 +34,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,
@@ -46,6 +47,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { failureMessage, canRetryRead } from '@/lib/visit-feedback';
 import type { BreadcrumbItem } from '@/types';
 
 interface OrganizationReadiness {
@@ -178,7 +180,8 @@ interface PackagePreview {
 const packageOpen = ref(false);
 const packageOrg = ref<Organization>();
 const preview = ref<PackagePreview>();
-const previewFailed = ref(false);
+const previewFailed = ref('');
+const previewRetry = ref(false);
 const install = useForm({ confirm_code: '' });
 let requestId = 0;
 
@@ -187,19 +190,34 @@ async function openPackage(org: Organization) {
     packageOrg.value = org;
     packageOpen.value = true;
     preview.value = undefined;
-    previewFailed.value = false;
+    previewFailed.value = '';
+    previewRetry.value = false;
+    let status = 0;
+    const url = new URL(
+        OrganizationsController.previewStarterPackage.url(org.id),
+        location.href,
+    );
     install.reset();
     install.clearErrors();
     try {
-        const response = await fetch(
-            OrganizationsController.previewStarterPackage.url(org.id),
-            { headers: { Accept: 'application/json' }, cache: 'no-store' },
-        );
+        const response = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+        });
+        status = response.status;
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (id === requestId) preview.value = data.preview;
     } catch {
-        if (id === requestId) previewFailed.value = true;
+        if (id === requestId) {
+            previewFailed.value = failureMessage(status, false);
+            previewRetry.value = canRetryRead(
+                'get',
+                status,
+                url,
+                location.origin,
+            );
+        }
     }
 }
 
@@ -828,12 +846,19 @@ function executeDelete() {
                     >
                 </DialogHeader>
                 <p v-if="previewFailed" role="alert">
-                    Pratinjau gagal dimuat. Periksa kesiapan organisasi dan coba
-                    lagi.
+                    {{ previewFailed }}
+                    <Button
+                        v-if="previewRetry && packageOrg"
+                        type="button"
+                        variant="outline"
+                        @click="openPackage(packageOrg)"
+                        >Coba lagi</Button
+                    >
                 </p>
-                <p v-else-if="!preview" role="status">
+                <div v-else-if="!preview" role="status">
                     Memeriksa data organisasi…
-                </p>
+                    <Skeleton aria-hidden="true" class="mt-2 h-3 w-3/4" />
+                </div>
                 <form v-else class="space-y-4" @submit.prevent="installPackage">
                     <p class="text-sm font-medium">
                         {{ preview.summary.baru }} baru ·

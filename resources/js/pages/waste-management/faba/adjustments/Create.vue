@@ -21,6 +21,7 @@ import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatLocalDate } from '@/lib/date';
 import { formatFabaMaterial, formatFabaMovementType } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -316,14 +317,19 @@ const { scopedUrl } = useOrganizationContext();
                                                                 10,
                                                             )
                                                         }}
-                                                        Â·
+                                                        ·
                                                         {{
                                                             formatFabaMovementType(
                                                                 source.movement_type,
                                                             )
                                                         }}
-                                                        Â· {{ source.quantity }}
-                                                        {{ source.unit }} Â·
+                                                        ·
+                                                        {{
+                                                            displayQuantity(
+                                                                source.quantity,
+                                                            )
+                                                        }}
+                                                        {{ source.unit }} ·
                                                         {{ source.id }}
                                                     </option>
                                                 </select>

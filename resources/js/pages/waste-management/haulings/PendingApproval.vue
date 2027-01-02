@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/table';
 import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayDay } from '@/lib/date';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -148,7 +150,7 @@ function formatDate(value: string | null): string {
                                         {{ hauling.hauling_number }}
                                     </div>
                                     <div class="text-sm text-muted-foreground">
-                                        {{ hauling.hauling_date }}
+                                        {{ displayDay(hauling.hauling_date) }}
                                     </div>
                                 </TableCell>
                                 <TableCell>
@@ -162,10 +164,12 @@ function formatDate(value: string | null): string {
                                         }}
                                     </div>
                                 </TableCell>
-                                <TableCell
-                                    >{{ hauling.quantity }}
-                                    {{ hauling.unit }}</TableCell
-                                >
+                                <TableCell>{{
+                                    displayQuantity(
+                                        hauling.quantity,
+                                        hauling.unit,
+                                    )
+                                }}</TableCell>
                                 <TableCell>{{
                                     hauling.created_by?.name || '-'
                                 }}</TableCell>

@@ -20,6 +20,7 @@ import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayQuantity } from '@/lib/quantity';
 import balanceRoutes from '@/routes/waste-management/balance';
 import { show } from '@/routes/waste-management/records';
 import type { BreadcrumbItem } from '@/types';
@@ -105,11 +106,7 @@ const anomalies = computed(() =>
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Neraca Limbah B3', href: balanceRoutes.index.url() },
 ];
-const format = (value: number) =>
-    value.toLocaleString('id-ID', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
+const format = (value: number) => displayQuantity(value);
 function apply() {
     router.get(
         scopedUrl(balanceRoutes.index.url()),
@@ -147,7 +144,7 @@ function exportCsv() {
                 <Button
                     :variant="viewMode === 'annual' ? 'default' : 'outline'"
                     @click="showMode('annual')"
-                    >Tahunan Jan�Des</Button
+                    >Tahunan Jan–Des</Button
                 >
                 <Button
                     :variant="viewMode === 'range' ? 'default' : 'outline'"

@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ExpiryBadge from '@/components/waste-management/ExpiryBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -386,7 +387,11 @@ const { scopedUrl } = useOrganizationContext();
                                                     {{
                                                         record.waste_type?.name
                                                     }}
-                                                    ({{ record.quantity }}
+                                                    ({{
+                                                        displayQuantity(
+                                                            record.quantity,
+                                                        )
+                                                    }}
                                                     {{ record.unit }})
                                                 </p>
                                                 <p
@@ -626,7 +631,7 @@ const { scopedUrl } = useOrganizationContext();
                             v-if="wasteByCategory.length === 0"
                             class="py-8 text-center text-muted-foreground"
                         >
-                            No data available
+                            Belum ada data.
                         </div>
                         <div v-else class="space-y-3">
                             <div
@@ -650,8 +655,12 @@ const { scopedUrl } = useOrganizationContext();
                                     </div>
                                 </div>
                                 <p class="ml-4 text-sm font-medium">
-                                    {{ item.quantity.toFixed(1) }}
-                                    {{ item.unit }}
+                                    {{
+                                        displayQuantity(
+                                            item.quantity,
+                                            item.unit,
+                                        )
+                                    }}
                                 </p>
                             </div>
                         </div>

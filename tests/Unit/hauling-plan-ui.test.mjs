@@ -634,7 +634,7 @@ test('hauling detail timeline uses an encoding-safe separator without mojibake',
     );
     assert.match(
         source,
-        /\{\{ history\.hauling_date \}\}\s*&bull;\s*\{\{ history\.quantity \}\}/,
+        /\{\{\s*displayDay\(history\.hauling_date\)\s*\}\}\s*&bull;\s*\{\{\s*displayQuantity\(\s*history\.quantity,\s*history\.unit,?\s*\)\s*\}\}/,
     );
     assert.doesNotMatch(source, /[\u00c2\u00c3\ufffd]/);
 });

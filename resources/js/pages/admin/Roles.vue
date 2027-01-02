@@ -200,7 +200,7 @@ function clearModule(roleId: string, module: string): void {
 }
 
 function saveRole(role: Role): void {
-    if (!props.can_manage) return;
+    if (!props.can_manage || savingRoleId.value) return;
     statusMessage.value = null;
     errorMessage.value = null;
     savingRoleId.value = role.id;

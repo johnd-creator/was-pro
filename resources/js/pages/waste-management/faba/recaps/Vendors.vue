@@ -24,6 +24,7 @@ import Heading from '@/components/waste-management/CompactPageHeading.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { formatFabaDate, formatFabaMaterial } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type { FabaVendor } from '@/types/faba';
@@ -373,7 +374,13 @@ const { scopedUrl } = useOrganizationContext();
                                                 item.material_type,
                                             )
                                         }}
-                                        • {{ item.quantity }} {{ item.unit }}
+                                        •
+                                        {{
+                                            displayQuantity(
+                                                item.quantity,
+                                                item.unit,
+                                            )
+                                        }}
                                     </div>
                                 </div>
                             </article>
