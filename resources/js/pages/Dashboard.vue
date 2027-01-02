@@ -216,6 +216,7 @@ const teamHome = computed(
 const supervisorHome = computed(
     () => teamHome.value && hasRole('supervisor') && !!props.decisions,
 );
+const decisionTable = computed(() => teamHome.value && !!props.decisions);
 const homeTitle = computed(() =>
     isOperatorHome.value
         ? 'Hari ini'
@@ -447,22 +448,13 @@ function refreshDashboard(): void {
                     Pemanfaatan FABA
                 </Link>
             </header>
-            <a
-                v-if="operatorPlans.length"
-                href="#jadwal"
-                class="flex min-h-11 items-center justify-between rounded-xl border px-3 text-sm font-semibold"
-                >Jadwal angkut ({{ operatorPlans.length }})<span
-                    >{{ operatorPlans.filter((p) => p.late).length }} terlambat
-                    ↓</span
-                ></a
-            >
-
             <section
                 data-work-queue
                 tabindex="-1"
                 aria-label="Pekerjaan saya"
                 class="rounded-2xl border bg-card p-4"
             >
+                <h2 class="mb-3 text-base font-semibold">Tugas saya</h2>
                 <p v-if="!workQueue" role="alert">
                     Antrean belum dapat dimuat.
                     <button
@@ -596,6 +588,21 @@ function refreshDashboard(): void {
                     </nav>
                 </template>
             </section>
+
+            <a
+                v-if="operatorPlans.length"
+                href="#jadwal"
+                class="flex min-h-11 items-center justify-between gap-2 rounded-xl border bg-card px-3 text-sm font-semibold"
+                >Jadwal angkut ({{ operatorPlans.length }})<span
+                    :class="
+                        operatorPlans.some((p) => p.late)
+                            ? 'text-amber-800 dark:text-amber-200'
+                            : 'text-muted-foreground'
+                    "
+                    >{{ operatorPlans.filter((p) => p.late).length }} terlambat
+                    ↓</span
+                ></a
+            >
 
             <section
                 id="jadwal"
@@ -767,11 +774,15 @@ function refreshDashboard(): void {
                     v-if="decisions"
                     tabindex="-1"
                     class="scroll-mt-20 rounded-xl border bg-card"
-                    :class="
-                        supervisorHome ? 'overflow-hidden' : 'space-y-3 p-4'
-                    "
+                    :class="decisionTable ? 'overflow-hidden' : 'space-y-3 p-4'"
                 >
-                    <h2 :class="supervisorHome ? 'sr-only' : 'font-semibold'">
+                    <h2
+                        :class="
+                            supervisorHome
+                                ? 'sr-only'
+                                : 'px-3 pt-3 font-semibold'
+                        "
+                    >
                         Perlu keputusan ({{ decisions.counts.all }})
                     </h2>
                     <div v-if="reviewed" role="status" class="px-3">
@@ -785,7 +796,7 @@ function refreshDashboard(): void {
                     </div>
                     <div
                         :class="
-                            supervisorHome
+                            decisionTable
                                 ? 'flex flex-wrap items-center justify-between gap-1 p-3'
                                 : ''
                         "
@@ -823,12 +834,12 @@ function refreshDashboard(): void {
                         >
                     </div>
                     <DecisionList
-                        v-if="supervisorHome && decisions.items.length"
+                        v-if="decisionTable && decisions.items.length"
                         :items="decisions.items"
                         :kinds="kinds"
                     />
                     <div
-                        v-else-if="!supervisorHome"
+                        v-else-if="!decisionTable"
                         class="grid gap-2 md:grid-cols-2"
                     >
                         <Link

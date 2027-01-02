@@ -302,3 +302,18 @@ test('B3 distinguishes stock from risks and never fills a missing unit with anot
         ['L'],
     );
 });
+
+test('role workstations reuse decision rows and put corrections before hauling shortcuts', () => {
+    assert.match(main, /v-if="decisionTable && decisions.items.length"/);
+    assert.ok(main.indexOf('data-work-queue') < main.indexOf('>Jadwal angkut ('));
+    assert.match(main, /task.reason/);
+    assert.match(main, /v-if="!workQueue"/);
+    assert.match(main, /v-if="!workQueue.items.length"/);
+    const roles = read('pages/admin/Roles');
+    assert.match(roles, /<dl\s+class="grid grid-cols-3/);
+    assert.match(roles, /roles.length/);
+    for(const source of [main,roles]) {
+        const {descriptor}=parse(source);
+        assert.deepEqual(compileTemplate({source:descriptor.template.content,filename:'role.vue',id:'role'}).errors,[]);
+    }
+});
