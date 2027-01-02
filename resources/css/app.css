@@ -520,3 +520,19 @@
         min-width: var(--touch-target);
     }
 }
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    [data-workspace] [data-slot='button']:enabled:active:not(:focus-visible) {
+        transform: scale(0.97);
+        transition: transform 100ms ease-out;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-workspace] *,
+    [data-sidebar='sidebar'] *,
+    [data-slot='skeleton'] {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}

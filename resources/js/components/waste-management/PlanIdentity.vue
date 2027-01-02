@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { displayDay } from '@/lib/date';
+import { displayQuantity } from '@/lib/quantity';
 interface Props {
     plan: {
         id: string;
@@ -21,12 +22,8 @@ interface Props {
     };
 }
 const props = defineProps<Props>();
-function amount(value = 0) {
-    return (
-        value.toLocaleString('id-ID', { maximumFractionDigits: 3 }) +
-        ' ' +
-        props.plan.unit
-    );
+function amount(value?: number) {
+    return displayQuantity(value, props.plan.unit);
 }
 </script>
 <template>

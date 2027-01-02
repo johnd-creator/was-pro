@@ -25,6 +25,7 @@ import {
     formatFabaStatus,
     matchesFabaTransaction,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type { FabaUtilizationMovement, FabaVendor } from '@/types/faba';
@@ -315,10 +316,12 @@ const externalCount = computed(
                                         entry.internal_destination?.name ||
                                         '-'
                                     }}</TableCell>
-                                    <TableCell
-                                        >{{ entry.quantity }}
-                                        {{ entry.unit }}</TableCell
-                                    >
+                                    <TableCell>{{
+                                        displayQuantity(
+                                            entry.quantity,
+                                            entry.unit,
+                                        )
+                                    }}</TableCell>
                                     <TableCell>
                                         <Badge
                                             variant="secondary"

@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InfoHint from '@/components/waste-management/InfoHint.vue';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayQuantity } from '@/lib/quantity';
 import routes, { insights } from '@/routes/waste-management';
 interface Props {
     filters: {
@@ -176,8 +177,8 @@ function apply() {
                         <Link
                             class="font-semibold underline"
                             :href="routes.haulingPlans.show(row.id)"
-                            >{{ row.number }} · {{ row.quantity }}
-                            {{ row.unit }}</Link
+                            >{{ row.number }} ·
+                            {{ displayQuantity(row.quantity, row.unit) }}</Link
                         >
                         <p>
                             Jadwal {{ row.date }} · Angkut terakhir

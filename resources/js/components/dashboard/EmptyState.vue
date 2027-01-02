@@ -25,7 +25,7 @@ const defaultConfig = computed(() => {
         case 'no-results':
             return {
                 icon: Search,
-                title: props.title || 'Tidak ada hasil ditemukan',
+                title: props.title || 'Tidak ada hasil yang cocok',
                 description:
                     props.description ||
                     'Coba ubah kata kunci atau filter pencarian Anda.',
@@ -35,8 +35,7 @@ const defaultConfig = computed(() => {
                 icon: AlertCircle,
                 title: props.title || 'Terjadi kesalahan',
                 description:
-                    props.description ||
-                    'Terjadi masalah saat memuat data. Silakan coba lagi.',
+                    props.description || 'Data gagal dimuat. Coba lagi.',
             };
         case 'coming-soon':
             return {
@@ -51,8 +50,7 @@ const defaultConfig = computed(() => {
                 icon: FileX,
                 title: props.title || 'Tidak ada data',
                 description:
-                    props.description ||
-                    'Belum ada data untuk ditampilkan. Mulai dengan menambahkan data baru.',
+                    props.description || 'Belum ada data untuk periode ini.',
             };
     }
 });
@@ -81,7 +79,7 @@ const displayIcon = computed(() => props.icon || defaultConfig.value.icon);
 </script>
 
 <template>
-    <Card class="border-dashed">
+    <Card :role="type === 'error' ? 'alert' : 'status'" class="border-dashed">
         <CardContent
             :class="[
                 'flex flex-col items-center justify-center text-center',

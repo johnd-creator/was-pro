@@ -25,6 +25,7 @@ import {
     formatFabaStatus,
     matchesFabaTransaction,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type { FabaProductionMovement } from '@/types/faba';
@@ -276,10 +277,12 @@ const pendingEntries = computed(
                                             entry.movement_type,
                                         )
                                     }}</TableCell>
-                                    <TableCell
-                                        >{{ entry.quantity }}
-                                        {{ entry.unit }}</TableCell
-                                    >
+                                    <TableCell>{{
+                                        displayQuantity(
+                                            entry.quantity,
+                                            entry.unit,
+                                        )
+                                    }}</TableCell>
                                     <TableCell>
                                         <Badge
                                             variant="secondary"

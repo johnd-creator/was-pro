@@ -35,6 +35,7 @@ import InfoHint from '@/components/waste-management/InfoHint.vue';
 import StatusBadge from '@/components/waste-management/StatusBadge.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -546,8 +547,12 @@ const { scopedUrl } = useOrganizationContext();
                                     '-'
                                 }}
                                 •
-                                {{ Number(selectedRecord.quantity).toFixed(2) }}
-                                {{ selectedRecord.unit }}
+                                {{
+                                    displayQuantity(
+                                        selectedRecord.quantity,
+                                        selectedRecord.unit,
+                                    )
+                                }}
                             </p>
                             <p class="mt-1 text-xs text-muted-foreground">
                                 Diajukan oleh

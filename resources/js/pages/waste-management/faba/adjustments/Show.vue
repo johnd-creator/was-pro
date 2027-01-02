@@ -14,6 +14,7 @@ import {
     formatFabaMovementType,
     formatFabaStatus,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -114,7 +115,12 @@ const breadcrumbItems: BreadcrumbItem[] = [
                                 <p
                                     class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
                                 >
-                                    {{ entry.quantity }} {{ entry.unit }}
+                                    {{
+                                        displayQuantity(
+                                            entry.quantity,
+                                            entry.unit,
+                                        )
+                                    }}
                                 </p>
                             </div>
                         </div>
@@ -137,7 +143,12 @@ const breadcrumbItems: BreadcrumbItem[] = [
                                         entry.source_snapshot.movement_type,
                                     )
                                 }}
-                                · {{ entry.source_snapshot.quantity }}
+                                ·
+                                {{
+                                    displayQuantity(
+                                        entry.source_snapshot.quantity,
+                                    )
+                                }}
                                 {{ entry.source_snapshot.unit }}
                             </p>
                             <p v-if="entry.source_snapshot.document_number">
@@ -148,7 +159,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
                         <p v-else>Bukti historis tautan belum tersedia.</p>
                         <p v-if="entry.source_current">
                             Nilai sumber saat ini:
-                            {{ entry.source_current.quantity }}
+                            {{ displayQuantity(entry.source_current.quantity) }}
                             {{ entry.source_current.unit }}
                         </p>
                         <p v-else>Transaksi asal tidak tersedia.</p>
@@ -267,7 +278,9 @@ const breadcrumbItems: BreadcrumbItem[] = [
                             <p
                                 class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                {{ entry.quantity }} {{ entry.unit }}
+                                {{
+                                    displayQuantity(entry.quantity, entry.unit)
+                                }}
                             </p>
                         </div>
                         <div class="wm-surface-subtle rounded-[20px] p-4">

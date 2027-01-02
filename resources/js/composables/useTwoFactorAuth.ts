@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue';
 import { computed, ref } from 'vue';
+import { failureMessage } from '@/lib/visit-feedback';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
 export type UseTwoFactorAuthReturn = {
@@ -7,6 +8,7 @@ export type UseTwoFactorAuthReturn = {
     manualSetupKey: Ref<string | null>;
     recoveryCodesList: Ref<string[]>;
     errors: Ref<string[]>;
+    retryAllowed: Ref<boolean>;
     hasSetupData: ComputedRef<boolean>;
     clearSetupData: () => void;
     clearErrors: () => void;
@@ -17,13 +19,23 @@ export type UseTwoFactorAuthReturn = {
     fetchRecoveryCodes: () => Promise<void>;
 };
 
+const retryAllowed = ref(true);
+class ReadFailure extends Error {}
 const fetchJson = async <T>(url: string): Promise<T> => {
     const response = await fetch(url, {
         headers: { Accept: 'application/json' },
     });
 
     if (!response.ok) {
-        throw new Error(`Failed to fetch: ${response.status}`);
+        if (
+            !(
+                response.status === 408 ||
+                response.status === 429 ||
+                response.status >= 500
+            )
+        )
+            retryAllowed.value = false;
+        throw new ReadFailure(failureMessage(response.status, false));
     }
 
     return response.json();
@@ -46,8 +58,12 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             );
 
             qrCodeSvg.value = svg;
-        } catch {
-            errors.value.push('Failed to fetch QR code');
+        } catch (error) {
+            errors.value.push(
+                error instanceof ReadFailure
+                    ? error.message
+                    : 'Kode QR gagal dimuat. Coba lagi.',
+            );
             qrCodeSvg.value = null;
         }
     };
@@ -59,8 +75,12 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             );
 
             manualSetupKey.value = key;
-        } catch {
-            errors.value.push('Failed to fetch a setup key');
+        } catch (error) {
+            errors.value.push(
+                error instanceof ReadFailure
+                    ? error.message
+                    : 'Kunci pengaturan gagal dimuat. Coba lagi.',
+            );
             manualSetupKey.value = null;
         }
     };
@@ -72,6 +92,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
     };
 
     const clearErrors = (): void => {
+        retryAllowed.value = true;
         errors.value = [];
     };
 
@@ -87,8 +108,12 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             recoveryCodesList.value = await fetchJson<string[]>(
                 recoveryCodes.url(),
             );
-        } catch {
-            errors.value.push('Failed to fetch recovery codes');
+        } catch (error) {
+            errors.value.push(
+                error instanceof ReadFailure
+                    ? error.message
+                    : 'Kode pemulihan gagal dimuat. Coba lagi.',
+            );
             recoveryCodesList.value = [];
         }
     };
@@ -108,6 +133,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
         manualSetupKey,
         recoveryCodesList,
         errors,
+        retryAllowed,
         hasSetupData,
         clearSetupData,
         clearErrors,

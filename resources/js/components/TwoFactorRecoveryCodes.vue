@@ -14,7 +14,8 @@ import {
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
-const { recoveryCodesList, fetchRecoveryCodes, errors } = useTwoFactorAuth();
+const { recoveryCodesList, fetchRecoveryCodes, errors, retryAllowed } =
+    useTwoFactorAuth();
 const isRecoveryCodesVisible = ref<boolean>(false);
 const recoveryCodeSectionRef = useTemplateRef('recoveryCodeSectionRef');
 
@@ -27,7 +28,12 @@ const toggleRecoveryCodesVisibility = async () => {
 
     if (isRecoveryCodesVisible.value) {
         await nextTick();
-        recoveryCodeSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
+        recoveryCodeSectionRef.value?.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                .matches
+                ? 'instant'
+                : 'smooth',
+        });
     }
 };
 
@@ -90,7 +96,14 @@ onMounted(async () => {
                 ]"
             >
                 <div v-if="errors?.length" class="mt-6">
-                    <AlertError :errors="errors" />
+                    <AlertError :errors="errors" /><Button
+                        v-if="retryAllowed"
+                        type="button"
+                        variant="outline"
+                        class="mt-2"
+                        @click="fetchRecoveryCodes"
+                        >Coba lagi</Button
+                    >
                 </div>
                 <div v-else class="mt-3 space-y-3">
                     <div

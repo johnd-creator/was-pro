@@ -20,6 +20,7 @@ import {
     formatFabaMovementType,
     formatFabaStatus,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type { FabaUtilizationMovement } from '@/types/faba';
@@ -103,7 +104,12 @@ const breadcrumbItems: BreadcrumbItem[] = [
                                 <p
                                     class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
                                 >
-                                    {{ entry.quantity }} {{ entry.unit }}
+                                    {{
+                                        displayQuantity(
+                                            entry.quantity,
+                                            entry.unit,
+                                        )
+                                    }}
                                 </p>
                             </div>
                         </div>
@@ -291,7 +297,9 @@ const breadcrumbItems: BreadcrumbItem[] = [
                             <p
                                 class="mt-2 text-sm font-semibold text-slate-950 dark:text-slate-100"
                             >
-                                {{ entry.quantity }} {{ entry.unit }}
+                                {{
+                                    displayQuantity(entry.quantity, entry.unit)
+                                }}
                             </p>
                         </div>
                         <div

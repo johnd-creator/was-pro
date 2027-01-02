@@ -27,6 +27,7 @@ import {
     formatFabaStatus,
     getFabaDisplayWarnings,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -689,7 +690,11 @@ const { scopedUrl } = useOrganizationContext();
                                                 class="mt-2 text-base font-semibold text-slate-950 dark:text-slate-100"
                                             >
                                                 {{ item.stock_effect }}
-                                                {{ item.quantity }}
+                                                {{
+                                                    displayQuantity(
+                                                        item.quantity,
+                                                    )
+                                                }}
                                                 {{ item.unit }}
                                             </p>
                                         </div>
@@ -735,7 +740,12 @@ const { scopedUrl } = useOrganizationContext();
                                             >
                                             <span
                                                 class="text-sm text-slate-600 dark:text-slate-300"
-                                                >{{ item.quantity }} ton</span
+                                                >{{
+                                                    displayQuantity(
+                                                        item.quantity,
+                                                    )
+                                                }}
+                                                ton</span
                                             >
                                         </div>
                                     </div>
@@ -774,7 +784,12 @@ const { scopedUrl } = useOrganizationContext();
                                             >
                                             <span
                                                 class="text-sm text-slate-600 dark:text-slate-300"
-                                                >{{ item.quantity }} ton</span
+                                                >{{
+                                                    displayQuantity(
+                                                        item.quantity,
+                                                    )
+                                                }}
+                                                ton</span
                                             >
                                         </div>
                                     </div>
@@ -808,7 +823,12 @@ const { scopedUrl } = useOrganizationContext();
                                             >
                                             <span
                                                 class="text-sm text-slate-600 dark:text-slate-300"
-                                                >{{ item.quantity }} ton</span
+                                                >{{
+                                                    displayQuantity(
+                                                        item.quantity,
+                                                    )
+                                                }}
+                                                ton</span
                                             >
                                         </div>
                                     </div>

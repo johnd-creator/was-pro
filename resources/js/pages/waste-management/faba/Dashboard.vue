@@ -23,6 +23,7 @@ import {
 } from '@/lib/faba';
 import { ratio, destinations } from '@/lib/operations-metrics';
 import type { TrendMonth, Analysis } from '@/lib/operations-metrics';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 import type {
@@ -622,9 +623,10 @@ const { scopedUrl } = useOrganizationContext();
                                     </p>
                                     <p v-if="e.rate !== null">
                                         Kalender
-                                        {{ e.rate.toFixed(2) }} ton/hari · Hari
-                                        aktif
-                                        {{ e.active_rate?.toFixed(2) }} ton/hari
+                                        {{ displayQuantity(e.rate) }} ton/hari ·
+                                        Hari aktif
+                                        {{ displayQuantity(e.active_rate) }}
+                                        ton/hari
                                     </p>
                                     <p v-if="e.last_update">
                                         Transaksi diperbarui {{ e.last_update }}

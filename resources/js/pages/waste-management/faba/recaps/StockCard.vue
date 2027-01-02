@@ -28,6 +28,7 @@ import {
     formatFabaMaterial,
     formatFabaMovementType,
 } from '@/lib/faba';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -394,8 +395,12 @@ const { scopedUrl } = useOrganizationContext();
                                     }}</TableCell>
                                     <TableCell
                                         >{{ row.stock_effect }}
-                                        {{ row.quantity }}
-                                        {{ row.unit }}</TableCell
+                                        {{
+                                            displayQuantity(
+                                                row.quantity,
+                                                row.unit,
+                                            )
+                                        }}</TableCell
                                     >
                                     <TableCell
                                         >{{ row.running_balance }}

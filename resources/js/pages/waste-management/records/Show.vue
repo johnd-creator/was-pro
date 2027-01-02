@@ -29,6 +29,8 @@ import WastePassport from '@/components/waste-management/WastePassport.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { batchState } from '@/lib/batch-journey';
+import { displayDay } from '@/lib/date';
+import { displayQuantity } from '@/lib/quantity';
 import wasteManagementRoutes from '@/routes/waste-management';
 import type { BreadcrumbItem } from '@/types';
 
@@ -677,9 +679,9 @@ function deleteRecord(): void {
                                         class="text-slate-600 dark:text-slate-300"
                                     >
                                         {{
-                                            Number(
+                                            displayQuantity(
                                                 wasteRecord.quantity,
-                                            ).toFixed(2)
+                                            )
                                         }}
                                         {{ wasteRecord.unit }}
                                     </p>
@@ -690,9 +692,9 @@ function deleteRecord(): void {
                                         class="text-slate-600 dark:text-slate-300"
                                     >
                                         {{
-                                            Number(
+                                            displayQuantity(
                                                 wasteRecord.approved_hauled_quantity,
-                                            ).toFixed(2)
+                                            )
                                         }}
                                         {{ wasteRecord.unit }}
                                     </p>
@@ -703,9 +705,9 @@ function deleteRecord(): void {
                                         class="text-slate-600 dark:text-slate-300"
                                     >
                                         {{
-                                            Number(
+                                            displayQuantity(
                                                 wasteRecord.remaining_quantity,
-                                            ).toFixed(2)
+                                            )
                                         }}
                                         {{ wasteRecord.unit }}
                                     </p>
@@ -1008,8 +1010,13 @@ function deleteRecord(): void {
                             <div
                                 class="mt-2 text-slate-600 dark:text-slate-300"
                             >
-                                {{ hauling.hauling_date }} â€¢
-                                {{ hauling.quantity }} {{ hauling.unit }}
+                                {{ displayDay(hauling.hauling_date) }} &bull;
+                                {{
+                                    displayQuantity(
+                                        hauling.quantity,
+                                        hauling.unit,
+                                    )
+                                }}
                             </div>
                             <div
                                 v-if="hauling.notes"

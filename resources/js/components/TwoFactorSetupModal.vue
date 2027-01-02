@@ -35,8 +35,14 @@ const props = defineProps<Props>();
 const isOpen = defineModel<boolean>('isOpen');
 
 const { copy, copied } = useClipboard();
-const { qrCodeSvg, manualSetupKey, clearSetupData, fetchSetupData, errors } =
-    useTwoFactorAuth();
+const {
+    qrCodeSvg,
+    manualSetupKey,
+    clearSetupData,
+    fetchSetupData,
+    errors,
+    retryAllowed,
+} = useTwoFactorAuth();
 
 const showVerificationStep = ref(false);
 const code = ref<string>('');
@@ -152,7 +158,16 @@ watch(
                 class="relative flex w-auto flex-col items-center justify-center space-y-5"
             >
                 <template v-if="!showVerificationStep">
-                    <AlertError v-if="errors?.length" :errors="errors" />
+                    <div v-if="errors?.length">
+                        <AlertError :errors="errors" /><Button
+                            v-if="retryAllowed"
+                            type="button"
+                            variant="outline"
+                            class="mt-2"
+                            @click="fetchSetupData"
+                            >Coba lagi</Button
+                        >
+                    </div>
                     <template v-else>
                         <div
                             class="relative mx-auto flex max-w-md items-center overflow-hidden"

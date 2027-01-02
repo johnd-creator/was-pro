@@ -43,6 +43,7 @@ import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import { usePermissions } from '@/composables/usePermissions';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
 import { batchState } from '@/lib/batch-journey';
+import { displayQuantity } from '@/lib/quantity';
 import {
     changeRecordListState,
     parseRecordListState,
@@ -854,9 +855,7 @@ function handleCreateSuccess(): void {
                                         </TableCell>
                                         <TableCell>
                                             {{
-                                                parseFloat(
-                                                    String(record.quantity),
-                                                ).toFixed(2)
+                                                displayQuantity(record.quantity)
                                             }}
                                             {{ record.unit }}
                                         </TableCell>
@@ -864,19 +863,15 @@ function handleCreateSuccess(): void {
                                             <div class="space-y-1">
                                                 <div class="text-sm">
                                                     {{
-                                                        parseFloat(
-                                                            String(
-                                                                record.approved_hauled_quantity,
-                                                            ),
-                                                        ).toFixed(2)
+                                                        displayQuantity(
+                                                            record.approved_hauled_quantity,
+                                                        )
                                                     }}
                                                     /
                                                     {{
-                                                        parseFloat(
-                                                            String(
-                                                                record.quantity,
-                                                            ),
-                                                        ).toFixed(2)
+                                                        displayQuantity(
+                                                            record.quantity,
+                                                        )
                                                     }}
                                                     {{ record.unit }}
                                                 </div>
@@ -900,11 +895,9 @@ function handleCreateSuccess(): void {
                                                     >
                                                         Sisa
                                                         {{
-                                                            parseFloat(
-                                                                String(
-                                                                    record.remaining_quantity,
-                                                                ),
-                                                            ).toFixed(2)
+                                                            displayQuantity(
+                                                                record.remaining_quantity,
+                                                            )
                                                         }}
                                                         {{ record.unit }}
                                                     </span>

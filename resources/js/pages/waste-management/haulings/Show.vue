@@ -22,6 +22,8 @@ import GeoHistory from '@/components/waste-management/GeoHistory.vue';
 import InfoHint from '@/components/waste-management/InfoHint.vue';
 import { useOrganizationContext } from '@/composables/useOrganizationContext';
 import WasteManagementLayout from '@/layouts/waste-management/Layout.vue';
+import { displayDay } from '@/lib/date';
+import { displayQuantity } from '@/lib/quantity';
 import { show as showPlan } from '@/routes/waste-management/hauling-plans';
 import type { BreadcrumbItem } from '@/types';
 
@@ -293,11 +295,13 @@ const { scopedUrl } = useOrganizationContext();
                             <span class="text-muted-foreground"
                                 >Tanggal aktual angkut:</span
                             >
-                            {{ hauling.hauling_date }}
+                            {{ displayDay(hauling.hauling_date) }}
                         </div>
                         <div>
-                            <span class="text-muted-foreground">Quantity:</span>
-                            {{ hauling.quantity }} {{ hauling.unit }}
+                            <span class="text-muted-foreground">Jumlah:</span>
+                            {{
+                                displayQuantity(hauling.quantity, hauling.unit)
+                            }}
                         </div>
                         <div>
                             <span class="text-muted-foreground">Operator:</span>
@@ -439,7 +443,7 @@ const { scopedUrl } = useOrganizationContext();
                         </div>
                         <div>
                             <span class="text-muted-foreground">Total:</span>
-                            {{ record.quantity }} {{ record.unit }}
+                            {{ displayQuantity(record.quantity, record.unit) }}
                         </div>
                         <div>
                             <span class="text-muted-foreground"
@@ -588,10 +592,11 @@ const { scopedUrl } = useOrganizationContext();
                             </div>
                         </div>
                         <div class="mt-1 text-muted-foreground">
-                            {{ history.hauling_date }}
+                            {{ displayDay(history.hauling_date) }}
                             &bull;
-                            {{ history.quantity }}
-                            {{ history.unit }}
+                            {{
+                                displayQuantity(history.quantity, history.unit)
+                            }}
                         </div>
                     </div>
                 </CardContent>
